@@ -3724,3 +3724,11 @@ html body .avatar-overlay .overlay-image{
   max-height:none !important;
   width:auto;
 }
+
+
+/* ============ ПЕЧАТЬ: служебная навигация не печатается ============ */
+@media print{
+  .main-nav, .nav-menu, .m-slit, .site-header, .language-switcher,
+  .mobile-nav, .nav-rail, .scroll-hint { display:none !important; }
+  .main-nav *, .m-slit * { display:none !important; }
+}
