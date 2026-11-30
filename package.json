@@ -1,0 +1,14 @@
+{
+  "name": "viktor-fedoruk-cv",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Static CV / portfolio of Viktor Fedoruk — QA Engineer, Game Tester",
+  "type": "module",
+  "scripts": {
+    "build:css": "node scripts/build-css.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

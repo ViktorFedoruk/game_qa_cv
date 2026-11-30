@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{background:#05060a}
+  .card{width:1200px;height:630px;position:relative;overflow:hidden;background:#08090d;color:#e8f0f8;font-family:'Manrope',sans-serif;isolation:isolate;margin-bottom:10px}
+  .glow{position:absolute;inset:-20% -10% auto -10%;height:700px;background:radial-gradient(52% 62% at 76% 18%,rgba(103,232,249,.15),transparent 62%),radial-gradient(48% 60% at 8% 82%,rgba(120,255,214,.10),transparent 66%);filter:blur(10px);z-index:0}
+  .frame{position:absolute;inset:34px;border:1px solid rgba(160,235,250,.16);border-radius:6px;z-index:3}
+  .disc{position:absolute;left:-64px;top:50%;transform:translateY(-50%);width:600px;height:600px;border-radius:50%;overflow:hidden;z-index:1;
+    border:1px solid rgba(160,235,250,.3);box-shadow:0 40px 120px -30px rgba(0,0,0,.95),0 0 0 14px rgba(103,232,249,.035)}
+  .disc img{width:100%;height:100%;object-fit:cover;object-position:64% 30%;display:block}
+  .disc::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(80% 80% at 70% 30%,transparent 40%,rgba(8,9,13,.55) 100%)}
+  .inner{position:relative;z-index:2;height:100%;margin-left:47%;padding:0 56px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .name{font-family:'Jost',sans-serif;font-weight:500;font-size:96px;line-height:.9;letter-spacing:-.015em;color:#fff}
+  .name span{display:block}
+  .role{margin-top:22px;font-size:26px;color:rgba(232,240,248,.82);letter-spacing:.002em}
+  .line{margin-top:30px;width:56px;height:1px;background:linear-gradient(90deg,rgba(103,232,249,0),rgba(103,232,249,.9),rgba(103,232,249,0))}
+  .status{margin-top:22px;display:flex;align-items:center;gap:9px;font:500 10.5px/1 ui-monospace,monospace;letter-spacing:.22em;color:#67e8f9}
+  .dot{width:6px;height:6px;border-radius:50%;background:#67e8f9;box-shadow:0 0 10px rgba(103,232,249,.9)}
+</style></head><body>
+
+<div class="card" id="m1">
+  <div class="glow"></div>
+  <div class="disc"><img src="file:///D:/cv/assets/avatar.jpg"></div>
+  <div class="frame"></div>
+  <div class="inner">
+    <h1 class="name"><span>VIKTOR</span><span>FEDORUK</span></h1>
+    <div class="role">QA Engineer / Game Tester</div>
+  </div>
+</div>
+</body></html>

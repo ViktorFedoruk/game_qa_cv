@@ -95,7 +95,26 @@ window.BUGS.popup = (function () {
     el.querySelector('[data-action="restart"]').textContent = t('bugs.popup.restart', 'Play again');
     el.querySelector('.bug-popup-time').textContent =
       t('bugs.popup.time', 'Catch time: {time}').replace('{time}', window.BUGS.formatTime(timeMs));
-    el.querySelector('.bug-popup-breakdown').textContent = breakdown();
+    var bd = el.querySelector('.bug-popup-breakdown');
+    bd.textContent = '';
+    breakdown().split('·').forEach(function (part) {
+      var span = document.createElement('span');
+      span.className = 'breakdown-part';
+      var m = part.trim().match(/^(\d+)\s*(.+)$/);
+      if (m) {
+        var num = document.createElement('b');
+        num.className = 'breakdown-num';
+        num.textContent = m[1];
+        var lab = document.createElement('i');
+        lab.className = 'breakdown-lbl';
+        lab.textContent = m[2];
+        span.appendChild(num);
+        span.appendChild(lab);
+      } else {
+        span.textContent = part.trim();
+      }
+      bd.appendChild(span);
+    });
 
     el.classList.add('active');
     document.body.style.overflow = 'hidden';

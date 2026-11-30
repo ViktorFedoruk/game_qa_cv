@@ -37,9 +37,9 @@ window.__I18N__ = {
       "contacts": "Контакты"
     },
     "hero": {
-      "badge": "QA ИНЖЕНЕР",
+      "badge": "Открыт к предложениям",
       "title": "ВИКТОР ФЕДОРУК",
-      "subtitle": "Специалист по тестированию игр",
+      "subtitle": "QA-инженер в геймдеве",
       "description": "Специалист в области тестирования программного обеспечения и контроля качества в сфере игр. Обладаю глубокими знаниями в различных методологиях тестирования и богатым опытом работы с современными инструментами разработки.",
       "exp_label": "Опыт работы",
       "projects_label": "Проекты",
@@ -121,7 +121,7 @@ window.__I18N__ = {
     "experience": {
       "title": "ОПЫТ РАБОТЫ",
       "job1": {
-        "date": "Март 2021 – Настоящее время",
+        "date": "Март – настоящее время",
         "location": "Минск, Беларусь",
         "position": "QA Engineer / Тестировщик игр",
         "description": "Мануальное тестирование шутера для мобильных платформ (iOS/Android) и спортивного симулятора для консолей Xbox и PlayStation.",
@@ -136,7 +136,7 @@ window.__I18N__ = {
         "resp8": "Тестирование боевых механик и игровых режимов"
       },
       "job2": {
-        "date": "Март 2020 – Февраль 2021",
+        "date": "Март – февраль 2021",
         "location": "Брест, Беларусь",
         "position": "QA Engineer",
         "description": "Мануальное тестирование 6 мобильных приложений на платформах Android и iOS.",
@@ -172,11 +172,12 @@ window.__I18N__ = {
       "title": "ОБРАЗОВАНИЕ",
       "course": {
         "title": "Курс по тестированию ПО",
-        "desc": "Сертифицированная программа по основам тестирования программного обеспечения, включающая практические задания и проекты."
+        "desc": "Сертифицированная программа по тестированию ПО: тест-дизайн, тест-анализ, работа с баг-трекерами и тест-менеджментом. Практика на учебных проектах – от требований до регрессионного прогона; по итогам курса защищён итоговый проект и получен сертификат."
       },
       "university": {
         "name": "Брестский государственный технический университет",
-        "specialty": "Проектирование электротехники, электроники и систем связи"
+        "specialty": "Проектирование электротехники, электроники и систем связи",
+        "desc": "Инженерное образование: схемотехника, электроника, системы связи, основы проектирования и метрологии. Профильные дисциплины: теория цепей, цифровая схемотехника, системы передачи данных. Дипломная работа – проектирование электротехнического узла; навыки чтения технической документации и работы со схемами позже перенёс в тестирование."
       }
     },
     "contact": {
@@ -287,9 +288,9 @@ window.__I18N__ = {
       "contacts": "Contacts"
     },
     "hero": {
-      "badge": "QA ENGINEER",
+      "badge": "Open to offers",
       "title": "VIKTOR FEDORUK",
-      "subtitle": "Game Testing Specialist",
+      "subtitle": "QA engineer in game dev",
       "description": "Specialist in software testing and quality control in the field of games. Possess deep knowledge in various testing methodologies and extensive experience with modern development tools.",
       "exp_label": "Experience",
       "projects_label": "Projects",
@@ -371,7 +372,7 @@ window.__I18N__ = {
     "experience": {
       "title": "WORK EXPERIENCE",
       "job1": {
-        "date": "March 2021 – Present",
+        "date": "March – present",
         "location": "Minsk, Belarus",
         "position": "QA Engineer / Game Tester",
         "description": "Manual testing of a shooter for mobile platforms (iOS/Android) and a sports simulator for Xbox and PlayStation consoles.",
@@ -386,7 +387,7 @@ window.__I18N__ = {
         "resp8": "Testing combat mechanics and game modes"
       },
       "job2": {
-        "date": "March 2020 – February 2021",
+        "date": "March – February 2021",
         "location": "Brest, Belarus",
         "position": "QA Engineer",
         "description": "Manual testing of 6 mobile applications on Android and iOS platforms.",
@@ -422,11 +423,12 @@ window.__I18N__ = {
       "title": "EDUCATION",
       "course": {
         "title": "Software Testing Course",
-        "desc": "Certified program on software testing fundamentals, including practical assignments and projects."
+        "desc": "Certified software testing program: test design, test analysis, work with bug trackers and test management tools. Hands-on practice on training projects – from requirements to a regression run; finished with a final project and a certificate."
       },
       "university": {
         "name": "Brest State Technical University",
-        "specialty": "Electrical Engineering, Electronics and Communication Systems Design"
+        "specialty": "Electrical Engineering, Electronics and Communication Systems Design",
+        "desc": "Engineering education: circuit design, electronics, communication systems, fundamentals of design and metrology. Core subjects: circuit theory, digital circuitry, data transmission systems. Thesis – design of an electrical engineering unit; reading technical documentation and schematics later moved into testing."
       }
     },
     "contact": {

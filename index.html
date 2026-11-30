@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#0a0b10">
+    <meta name="theme-color" content="#08090d">
     <script>
         // Always open at the top: disable the browser's scroll restoration
         // so a reload never jumps back to a previous (mid/bottom) position.
@@ -13,6 +13,14 @@
     <noscript>
         <style>html:not(.i18n-ready) body { opacity: 1 !important; }</style>
     </noscript>
+    <script>
+        // Страховка: если i18n/скрипты не отработали за 2.5с — показываем страницу как есть,
+        // чтобы сбой JS не оставлял пустой экран.
+        setTimeout(function () {
+            var el = document.documentElement;
+            if (!el.classList.contains('i18n-ready')) el.classList.add('i18n-ready');
+        }, 2500);
+    </script>
     <title data-i18n="meta.title">Viktor Fedoruk — QA Game Tester</title>
 
     <!-- SEO и мета-теги -->
@@ -21,7 +29,7 @@
          безвредны и помогают части поисковиков/скорокаминных систем. -->
     <meta name="keywords" content="QA Game Tester, QA Engineer, game tester, game QA, manual testing, mobile game testing, console testing, PC game testing, regression testing, test documentation, Jira, TestRail, Qase, Viktor Fedoruk, Виктор Федорук, QA тестировщик, тестировщик игр">
     <meta name="author" content="Viktor Fedoruk">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="index, follow, max-image-preview:large">
 
     <!-- Canonical + hreflang (RU-версия доступна через ?lang=ru) -->
     <link rel="canonical" href="https://viktorfedoruk.github.io/game_qa_cv/" />
@@ -30,14 +38,14 @@
     <link rel="alternate" hreflang="x-default" href="https://viktorfedoruk.github.io/game_qa_cv/" />
 
     <!-- Open Graph (абсолютные URL — обязательны для корректного шаринга) -->
-    <meta property="og:site_name" content="Виктор Федорук — QA Game Tester">
+    <meta property="og:site_name" content="Viktor Fedoruk — QA Game Tester">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="ru_RU">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Viktor Fedoruk — QA Game Tester">
-    <meta property="og:description" content="Portfolio of a QA engineer specializing in testing mobile and console games.">
+    <meta property="og:description" content="Portfolio of Viktor Fedoruk, QA Tester / QA Engineer. Manual testing of mobile, PC and console games.">
     <meta property="og:url" content="https://viktorfedoruk.github.io/game_qa_cv/" />
-    <meta property="og:image" content="https://viktorfedoruk.github.io/game_qa_cv/assets/og-preview.jpg" />
+    <meta property="og:image" content="https://viktorfedoruk.github.io/game_qa_cv/assets/og-preview.jpg?v=8" />
     <meta property="og:image:alt" content="Viktor Fedoruk — QA Game Tester / QA Engineer">
     <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1200" />
@@ -46,25 +54,26 @@
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Viktor Fedoruk — QA Game Tester">
-    <meta name="twitter:description" content="Portfolio of a QA engineer specializing in testing mobile and console games.">
-    <meta name="twitter:image" content="https://viktorfedoruk.github.io/game_qa_cv/assets/og-preview.jpg" />
+    <meta name="twitter:description" content="Portfolio of Viktor Fedoruk, QA Tester / QA Engineer. Manual testing of mobile, PC and console games.">
+    <meta name="twitter:image" content="https://viktorfedoruk.github.io/game_qa_cv/assets/og-preview.jpg?v=8" />
     <meta name="twitter:image:alt" content="Viktor Fedoruk — QA Game Tester / QA Engineer" />
 
     <!-- Шрифты и стили.
          Иконки и шрифты — те же, что были на CDN: Font Awesome 6.5.0 и Google Fonts
-         (Unbounded + Manrope), просто подключены напрямую, без цепочки @import. -->
+         (Jost + Manrope), просто подключены напрямую, без цепочки @import. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@300;400;500;600;700;800&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@300;400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@300;400;500;600;700;800&display=swap"></noscript>
+    <link rel="preload" as="style" crossorigin href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@300;400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@300;400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@300;400;500;600;700;800&display=swap"></noscript>
     <link rel="stylesheet" href="style.css">
+    <link rel="preload" as="image" href="assets/avatar-640.webp" type="image/webp" fetchpriority="high">
     <link rel="stylesheet" href="src/bugs/bugs.css">
-    <!-- Иконки сайта: жук в фирменном градиенте.
+    <!-- Иконки сайта: монограмма V с акцентной «щелью» (знак новой версии).
          /favicon.ico лежит в корне — его браузеры и роботы поисковиков ищут
-         автоматически; остальные форматы указаны явно. -->
+         автоматически; остальные форматы указаны явно, SVG — приоритетный. -->
     <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
@@ -72,16 +81,19 @@
     <link rel="icon" type="image/png" sizes="96x96" href="assets/favicon-96x96.png">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192x192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+    <link rel="mask-icon" href="assets/safari-pinned-tab.svg" color="#67e8f9">
+    <link rel="manifest" href="site.webmanifest">
 
     <!-- Schema.org: профиль человека (Person) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "Person",
+      "@id": "https://viktorfedoruk.github.io/game_qa_cv/#person",
       "name": "Viktor Fedoruk",
       "jobTitle": "QA Game Tester / QA Engineer",
       "url": "https://viktorfedoruk.github.io/game_qa_cv/",
-      "image": "https://viktorfedoruk.github.io/game_qa_cv/assets/avatar.jpg",
+      "image": "https://viktorfedoruk.github.io/game_qa_cv/assets/avatar-640.webp",
       "description": "Portfolio of a QA engineer specializing in testing mobile, PC and console games.",
       "alternateName": ["Виктор Федорук", "Виктор Федорук QA", "Viktor Fedoruk QA"],
       "knowsLanguage": ["en", "ru"],
@@ -121,17 +133,13 @@
       "@context": "https://schema.org",
       "@type": "WebSite",
       "@id": "https://viktorfedoruk.github.io/game_qa_cv/#website",
-      "name": "Виктор Федорук — QA Game Tester",
-      "alternateName": "Viktor Fedoruk — QA Game Tester",
+      "name": "Viktor Fedoruk — QA Game Tester",
+      "alternateName": "Виктор Федорук — QA Game Tester",
       "description": "Портфолио QA Game Tester / QA Engineer Виктора Федорука: тестирование мобильных, ПК и консольных игр.",
       "url": "https://viktorfedoruk.github.io/game_qa_cv/",
       "image": "https://viktorfedoruk.github.io/game_qa_cv/assets/og-preview.jpg",
       "inLanguage": ["ru", "en"],
-      "author": {
-        "@type": "Person",
-        "name": "Viktor Fedoruk",
-        "url": "https://viktorfedoruk.github.io/game_qa_cv/"
-      }
+      "author": { "@id": "https://viktorfedoruk.github.io/game_qa_cv/#person" }
     }
     </script>
 </head>
@@ -187,8 +195,8 @@
             </li>
             <li>
                 <a href="#skills" class="nav-link">
-                    <i class="fas fa-cogs" aria-hidden="true"></i>
-                    <span class="nav-label" data-i18n="nav.skills">Skills</span>
+                    <i class="fas fa-code" aria-hidden="true"></i>
+                        <span class="nav-label" data-i18n="nav.skills">Skills</span>
                 </a>
             </li>
             <li>
@@ -253,6 +261,31 @@
 
                         </div>
 
+                    </div>
+
+                    <div class="hero-info">
+                        <div class="hero-badge">
+                            <span class="badge-dot"></span>
+                            <span data-i18n="hero.badge">Open to offers</span>
+                        </div>
+
+                        <h1 class="hero-title" data-i18n="hero.title">VIKTOR FEDORUK</h1>
+                        <h2 class="hero-subtitle" data-i18n="hero.subtitle">QA engineer in game dev</h2>
+                        <!-- Для поисковиков: обычный текст с профессией и ключевыми словами,
+                             визуально не отображается (SEO без вреда для дизайна). -->
+                        <p class="sr-only">Viktor Fedoruk — QA Game Tester, QA Engineer. Manual testing of mobile (iOS, Android), PC and console (Xbox, PlayStation) games: gameplay, UI/UX, regression, localization, purchases and multiplayer. Виктор Федорук — тестировщик игр (QA Game Tester / QA Engineer), Минск.</p>
+
+                        <div class="hero-contacts print-only">
+                            <span>victor.fedoruk1997@gmail.com</span>
+                            <span>linkedin.com/in/vfedoruk</span>
+                            <span>t.me/mr_Bristle</span>
+                            <span data-i18n="contact.location">Minsk, Belarus</span>
+                        </div>
+
+                        <p class="hero-description" data-i18n="hero.description">
+                            Specialist in software testing and quality control in the field of games. Possess deep knowledge in various testing methodologies and extensive experience with modern development tools.
+                        </p>
+
                         <div class="hero-stats">
                             <a href="#experience" class="stat-pill" data-experience-start="2020-03-01">
                                 <div class="stat-pill-header">
@@ -276,30 +309,6 @@
                                 <span class="status-value">6</span>
                             </a>
                         </div>
-                    </div>
-
-                    <div class="hero-info">
-                        <div class="hero-badge">
-                            <span class="badge-dot"></span>
-                            <span data-i18n="hero.badge">QA ENGINEER</span>
-                        </div>
-
-                        <h1 class="hero-title" data-i18n="hero.title">VIKTOR FEDORUK</h1>
-                        <h2 class="hero-subtitle" data-i18n="hero.subtitle">Game Testing Specialist</h2>
-                        <!-- Для поисковиков: обычный текст с профессией и ключевыми словами,
-                             визуально не отображается (SEO без вреда для дизайна). -->
-                        <p class="sr-only">Viktor Fedoruk — QA Game Tester, QA Engineer. Manual testing of mobile (iOS, Android), PC and console (Xbox, PlayStation) games: gameplay, UI/UX, regression, localization, purchases and multiplayer. Виктор Федорук — тестировщик игр (QA Game Tester / QA Engineer), Минск.</p>
-
-                        <div class="hero-contacts print-only">
-                            <span>victor.fedoruk1997@gmail.com</span>
-                            <span>linkedin.com/in/vfedoruk</span>
-                            <span>t.me/mr_Bristle</span>
-                            <span data-i18n="contact.location">Minsk, Belarus</span>
-                        </div>
-
-                        <p class="hero-description" data-i18n="hero.description">
-                            Specialist in software testing and quality control in the field of games. Possess deep knowledge in various testing methodologies and extensive experience with modern development tools.
-                        </p>
 
                         <div class="hero-tags">
                             <span class="tag"><i class="fas fa-bug" aria-hidden="true"></i> <span data-i18n="hero.tags.game_testing">Game Testing</span></span>
@@ -516,6 +525,7 @@
 
                 <div class="experience-card timeline-card glass">
                     <div class="timeline-node"></div>
+                    <div class="exp-year" aria-hidden="true">2021</div>
                     <div class="exp-header">
                         <div>
                             <h3 class="company-name"><i class="fas fa-building" aria-hidden="true"></i> Press Fire Games</h3>
@@ -547,6 +557,7 @@
 
                 <div class="experience-card timeline-card glass">
                     <div class="timeline-node"></div>
+                    <div class="exp-year" aria-hidden="true">2020</div>
                     <div class="exp-header">
                         <div>
                             <h3 class="company-name"><i class="fas fa-building" aria-hidden="true"></i> Orangesoft</h3>
@@ -600,7 +611,7 @@
                         <p class="project-role" data-i18n="projects.project1.role">My role: testing gameplay mechanics, match networking and matchmaking functions, UI/UX and audio support, content validation, testing game bots, performing regression tests, and verifying cross‑platform compatibility.</p>
                     </div>
                     <a href="https://portal.uflgame.com/" target="_blank" rel="noopener noreferrer" class="project-banner">
-                        <img src="assets/project1-banner.jpg" alt="UFL Banner" loading="lazy" decoding="async">
+                        <img src="assets/project1-banner.jpg" alt="UFL Banner" width="616" height="353" loading="lazy" decoding="async">
                     </a>
                 </div>
 
@@ -619,7 +630,7 @@
                         <p class="project-role" data-i18n="projects.project2.role">My role: content validation, testing gameplay mechanics, combat modes, UI/UX, and in‑game transactions, localization testing, testing game bots and game quests.</p>
                     </div>
                     <a href="https://www.battleprime.com/" target="_blank" rel="noopener noreferrer" class="project-banner">
-                        <img src="assets/project2-banner.jpeg" alt="Battle Prime Banner" loading="lazy" decoding="async">
+                        <img src="assets/project2-banner.jpeg" alt="Battle Prime Banner" width="854" height="485" loading="lazy" decoding="async">
                     </a>
                 </div>
             </div>
@@ -716,6 +727,7 @@
                         <h3 data-i18n="education.university.name">Brest State Technical University</h3>
                         <div class="edu-sub" data-i18n="education.university.specialty">Electrical Engineering, Electronics and Communication Systems Design</div>
                         <span class="edu-year">2012 - 2016</span>
+                        <p data-i18n="education.university.desc">Engineering education: circuit design, electronics, communication systems, fundamentals of design and metrology. Core subjects: circuit theory, digital circuitry, data transmission systems. Thesis – design of an electrical engineering unit; reading technical documentation and schematics later moved into testing.</p>
                     </div>
                 </div>
             </div>
@@ -791,12 +803,13 @@
             </div>
         </section>
 
-        <!-- ФУТЕР -->
-        <footer class="main-footer">
-            <p data-i18n="footer.copyright" data-i18n-year="true">© 2026 Viktor Fedoruk. All rights reserved.</p>
-            <p data-i18n="footer.subtitle">Portfolio of a QA engineer specializing in game testing</p>
-        </footer>
     </main>
+
+    <!-- ФУТЕР -->
+    <footer class="main-footer">
+        <p data-i18n="footer.copyright" data-i18n-year="true">© 2026 Viktor Fedoruk. All rights reserved.</p>
+        <p data-i18n="footer.subtitle">Portfolio of a QA engineer specializing in game testing</p>
+    </footer>
 
     <!-- Скрипты.
          В критическом пути — только переводы: i18n применяется до первого кадра
@@ -811,6 +824,7 @@
     <script src="src/bugs/popup.js" defer></script>
     <script src="src/bugs/secret.js" defer></script>
     <script src="src/bugs/bugs.js" defer></script>
+    <script src="src/desktop/drum.js" defer></script>
     <script src="script.js" defer></script>
 
     <!-- Всплывающее изображение аватара -->

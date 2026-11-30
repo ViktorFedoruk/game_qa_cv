@@ -1,0 +1,387 @@
+// src/desktop/drum.js — навбар-барабан и шапка (только десктоп ≥1081px)
+// Активный пункт стоит в центре: при раскрытии едут высота, верх и скролл.
+(function () {
+  'use strict';
+  var mq = window.matchMedia('(min-width: 1081px)');
+  var menu = document.querySelector('.nav-menu');
+  var nav = document.getElementById('mainNav');
+  if (!menu || !nav) return;
+
+  var logo = nav.querySelector('.nav-logo');
+  if (logo) {
+    var header = document.createElement('header');
+    header.className = 'site-header';
+    header.appendChild(logo);
+    document.body.insertBefore(header, document.body.firstChild);
+  }
+
+  // появление блоков: один раз при входе раздела
+  document.documentElement.classList.add('has-js');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.3 });
+    Array.prototype.forEach.call(document.querySelectorAll('.landing-section'), function (s) { io.observe(s); });
+  } else {
+    Array.prototype.forEach.call(document.querySelectorAll('.landing-section'), function (s) { s.classList.add('is-in'); });
+  }
+
+  var SLOT = 44;
+  var CLOSED = 220;
+  var OPEN = 528;
+  var HALF = 110;
+  var CONTENT = 528;
+  var DUR_OPEN = 300;
+  var DUR_CLOSE = 420;
+  var raf = null;
+  var opened = false;
+
+  function links() { return Array.prototype.slice.call(menu.querySelectorAll('.nav-link')); }
+  function activeIndex() {
+    var i = links().findIndex(function (a) { return a.classList.contains('active'); });
+    return i < 0 ? 0 : i;
+  }
+  function centerY() { return window.innerHeight / 2; }
+  function closedTop() { return centerY() - HALF; }
+  function openTop() { return closedTop() - activeIndex() * SLOT; }
+  function maxScroll(h) { return Math.max(0, CONTENT - h); }
+  function ease(t) { return 1 - Math.pow(1 - t, 2); }
+  var navAnimating = false;
+  function stop() { if (raf) { cancelAnimationFrame(raf); raf = null; } navAnimating = false; }
+
+  function animate(h1, t1, s1, dur, h0, t0, s0, done) {
+    stop();
+    navAnimating = true;
+    var t0ms = performance.now();
+    menu.style.height = h0 + 'px';
+    function step(t) {
+      var p = Math.min(1, (t - t0ms) / dur);
+      var e = ease(p);
+      var h = h0 + (h1 - h0) * e;
+      nav.style.top = (t0 + (t1 - t0) * e).toFixed(2) + 'px';
+      menu.style.height = h.toFixed(1) + 'px';
+      nav.style.height = h.toFixed(1) + 'px';
+      menu.scrollTop = Math.round(Math.max(0, Math.min(maxScroll(h), s0 + (s1 - s0) * e)));
+      if (p < 1) { raf = requestAnimationFrame(step); return; }
+      raf = null;
+      menu.style.height = '';
+      nav.style.height = '';
+      navAnimating = false;
+      if (done) done();
+    }
+    raf = requestAnimationFrame(step);
+  }
+
+  function open() {
+    if (gameActive()) return;
+    if (!mq.matches || opened) return;
+    var h0 = menu.getBoundingClientRect().height;
+    var t0 = nav.getBoundingClientRect().top;
+    var s0 = menu.scrollTop;
+    menu.style.height = h0 + 'px';
+    nav.style.height = h0 + 'px';
+    var k = activeIndex();
+    opened = true;
+    menu.classList.add('is-open');
+    menu.classList.add('is-expanded');
+    // высота, верх и прокрутка едут вместе: ни один пункт не перепрыгивает
+    animate(OPEN, openTop(), 0, DUR_OPEN, h0, t0, s0);
+  }
+
+  function close() {
+    if (!mq.matches || !opened) return;
+    var h0 = menu.getBoundingClientRect().height;
+    var t0 = nav.getBoundingClientRect().top;
+    var s0 = menu.scrollTop;
+    menu.style.height = h0 + 'px';
+    nav.style.height = h0 + 'px';
+    opened = false;
+    menu.classList.remove('is-expanded');
+    menu.classList.remove('is-open');
+    links().forEach(function (a) { a.classList.remove('reveal-in'); });
+    animate(CLOSED, closedTop(), activeIndex() * SLOT, DUR_CLOSE, h0, t0, s0, function () {
+      menu.scrollTop = activeIndex() * SLOT;
+    });
+  }
+
+  function recenter(animated) {
+    if (!mq.matches || opened || navAnimating) return;
+    var s = activeIndex() * SLOT;
+    if (animated) {
+      var h0 = menu.getBoundingClientRect().height;
+      if (h0 < 1) h0 = CLOSED;
+      animate(CLOSED, closedTop(), s, 150, h0, nav.getBoundingClientRect().top, menu.scrollTop);
+    } else {
+      stop();
+      menu.style.height = '';
+      nav.style.top = Math.round(closedTop()) + 'px';
+      menu.scrollTop = s;
+    }
+  }
+
+  // мягкий триггер по приближению курсора
+  var NEAR = 30, FAR = 56;
+  var nearX = 0, nearY = 0, queued = false;
+  function navZone() {
+    var mid = window.innerHeight / 2;
+    var pad = 26;
+    if (opened) {
+      var r = nav.getBoundingClientRect();
+      var top = Math.min(r.top, openTop());
+      return { left: r.left - 18, right: r.right + 18, top: top - pad, bottom: top + OPEN + pad };
+    }
+    return { left: nav.offsetLeft - 12, right: nav.offsetLeft + nav.offsetWidth + 12,
+             top: mid - HALF - 44, bottom: mid + HALF + 44 };
+  }
+  function distanceToNav() {
+    var r = navZone();
+    var dx = Math.max(r.left - nearX, 0, nearX - r.right);
+    var dy = Math.max(r.top - nearY, 0, nearY - r.bottom);
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function gameActive() { return !!document.querySelector('.bug-layer'); }
+  function checkProximity() {
+    // nav-scroll-guard
+    queued = false;
+    if (!mq.matches) return;
+    if (gameActive()) { if (opened) close(); return; }   // во время пасхалки барабан не раскрываем
+    var d = distanceToNav();
+    if (d <= NEAR) { if (!opened) open(); }
+    else if (d >= FAR) { if (opened) close(); }
+  }
+  document.addEventListener('mousemove', function (e) {
+    nearX = e.clientX; nearY = e.clientY;
+    if (!queued) { queued = true; requestAnimationFrame(checkProximity); }
+  }, { passive: true });
+
+  nav.addEventListener('focusin', function () { if (!gameActive()) open(); });
+  nav.addEventListener('focusout', function (e) { if (!nav.contains(e.relatedTarget)) close(); });
+
+  function updateDists() {
+    var all = links();
+    var k = activeIndex();
+    for (var i = 0; i < all.length; i++) all[i].setAttribute("data-dist", String(Math.min(4, Math.abs(i - k))));
+  }
+  var gameObs = new MutationObserver(function () {
+    if (gameActive() && opened) close();
+  });
+  gameObs.observe(document.body, { childList: true });
+  var obs = new MutationObserver(function () {
+    updateDists();
+    if (opened) { if (!navAnimating) nav.style.top = Math.round(openTop()) + 'px'; }
+    else recenter(true);
+  });
+  updateDists();
+  links().forEach(function (a) { obs.observe(a, { attributes: true, attributeFilter: ['class'] }); });
+
+  function reset() {
+    stop();
+    menu.classList.remove('is-open');
+    menu.classList.remove('is-expanded');
+    menu.style.height = '';
+    nav.style.height = '';
+    opened = false;
+    if (mq.matches) { nav.style.transform = 'none'; recenter(false); }
+    else { nav.style.transform = ''; nav.style.top = ''; menu.scrollTop = 0; }
+  }
+
+  window.addEventListener('resize', reset);
+  mq.addEventListener('change', reset);
+  window.addEventListener('load', function () { recenter(false); });
+
+  if (mq.matches) { nav.style.transform = 'none'; recenter(false); }
+
+})();
+
+
+
+// мягкая прокрутка разделов: один контроллер для колеса, клавиш и меню
+(function () {
+  'use strict';
+  var mq = window.matchMedia('(min-width: 1081px)');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.landing-section'));
+  if (!sections.length) return;
+
+  var root = document.documentElement;
+  var animating = false, raf = 0, jumpRaf = 0, queued = 0;
+
+  var DUR_MIN = 650, DUR_MAX = 810, DUR_FACTOR = 0.69;
+
+  function indexAt(y) {
+    var best = 0, bestD = Infinity;
+    for (var i = 0; i < sections.length; i++) {
+      var d = Math.abs(sections[i].offsetTop - y);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+
+  function setActive(i) {
+    var links = document.querySelectorAll('.nav-menu .nav-link');
+    for (var k = 0; k < links.length; k++) links[k].classList.toggle('active', k === i);
+  }
+
+  function flush() {
+    if (!queued) return;
+    var q = queued; queued = 0;
+    goTo(indexAt(window.pageYOffset) + q);
+  }
+
+  // прыжок через несколько разделов: один кадр растворения, без пролёта
+  function snapshot(el) {
+    var clone = el.cloneNode(true);
+    if (clone.id) clone.removeAttribute('id');
+    var ids = clone.querySelectorAll('[id]');
+    for (var i = 0; i < ids.length; i++) ids[i].removeAttribute('id');
+    clone.setAttribute('aria-hidden', 'true');
+    clone.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;margin:0;' +
+      'z-index:60;pointer-events:none;opacity:1;transform:none;background:#070a0e;' +
+      'transition:opacity 650ms ease, transform 650ms ease, filter 650ms ease;filter:blur(0px);';
+    document.body.appendChild(clone);
+    return clone;
+  }
+
+  function jumpTo(i, from, target, delta) {
+    var fromEl = sections[from];
+    var dirUp = delta > 0;
+    var DUR = 650;
+
+    var out = snapshot(fromEl);
+    var t0 = performance.now();
+
+    root.classList.add('snap-off');
+    root.style.scrollBehavior = 'auto';
+    window.scrollTo(0, target);
+
+    function frame(t) {
+      var p = Math.min(1, (t - t0) / DUR);
+      out.style.transform = 'scale(' + (1 + (dirUp ? -1 : 1) * 0.09 * Math.pow(p, 0.5)).toFixed(4) + ')';
+      out.style.opacity = String(Math.max(0, 1 - 0.82 * p));
+      out.style.filter = 'blur(' + (12 * Math.pow(p, 0.55)).toFixed(1) + 'px)';
+      if (p < 1) { jumpRaf = requestAnimationFrame(frame); return; }
+      if (out.parentNode) out.parentNode.removeChild(out);
+      root.classList.remove('snap-off');
+      animating = false;
+      flush();
+    }
+    cancelAnimationFrame(jumpRaf);
+    jumpRaf = requestAnimationFrame(frame);
+  }
+
+  function goTo(i) {
+    if (i < 0 || i >= sections.length) return;
+    var target = sections[i].offsetTop;
+    var start = window.pageYOffset;
+    var delta = target - start;
+    if (Math.abs(delta) < 1) { flush(); return; }
+    if (reduce.matches) { window.scrollTo(0, target); flush(); return; }
+
+    var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
+    var dur = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.abs(delta) * FACTOR));
+    var t0 = performance.now();
+    var from = indexAt(start);
+    var fromEl = sections[from];
+    var back = delta < 0;
+    fromEl.style.transformOrigin = back ? '50% 100%' : '50% 0%';
+    fromEl.style.willChange = 'transform, opacity, filter';
+    var far = Math.abs(i - from) > 1;
+    var toEl = sections[i];
+    var incomingBlur = !far && from !== i;
+    var scene = document.querySelector('.main-content') || document.body;
+    animating = true;
+    root.classList.add('snap-off');
+
+    function frame(t) {
+      var p = Math.min(1, (t - t0) / dur);
+      window.scrollTo(0, start + delta * ease(p));
+      if (far) { var bp = Math.min(1, p / 0.82);
+        scene.style.filter = 'blur(' + (10 * Math.sin(Math.PI * bp)).toFixed(2) + 'px)'; }
+      if (from !== i) {
+        var k = p;
+        fromEl.style.opacity = String(Math.max(0, 1 - 0.82 * k));
+        fromEl.style.filter = 'blur(' + (12 * Math.pow(k, 0.55)).toFixed(1) + 'px)';
+        fromEl.style.transform = 'scale(' + (1 + (back ? 1 : -1) * 0.125 * Math.pow(k, 0.5)).toFixed(4) + ')';
+        if (incomingBlur) {
+          var ip = Math.min(1, p / 0.7);
+          var ie = 1 - Math.pow(1 - ip, 3);
+          toEl.style.filter = 'blur(' + (7 * (1 - ie)).toFixed(2) + 'px)';
+          toEl.style.opacity = String((0.55 + 0.45 * ie).toFixed(3));
+        }
+      }
+      if (p < 1) { raf = requestAnimationFrame(frame); return; }
+      animating = false;
+      root.classList.remove('snap-off');
+      fromEl.style.opacity = '';
+      fromEl.style.filter = '';
+      fromEl.style.transform = '';
+      fromEl.style.willChange = '';
+      toEl.style.opacity = '';
+      toEl.style.filter = '';
+      // resync-after-tween
+      if (typeof checkProximity === 'function') checkProximity();
+      scene.style.filter = '';
+      flush();
+    }
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+  }
+
+  function intent(dir) {
+    if (!mq.matches || !dir) return;
+    if (animating) return;   // без цепочек: один жест = один переход
+    goTo(indexAt(window.pageYOffset) + dir);
+  }
+
+  // catch-nav-click
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('.nav-menu .nav-link[href^="#"]') : null;
+    if (!a || !mq.matches) return;
+    var sec = document.getElementById(a.getAttribute('href').slice(1));
+    if (!sec) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var i = sections.indexOf(sec);
+    var from = indexAt(window.pageYOffset);
+    if (i < 0) return;
+    if (i === from) return;
+    if (animating) return;
+    animating = true;
+    var target = sections[i].offsetTop;
+    goTo(i);
+  }, true);
+  window.addEventListener('wheel', function (e) {
+    if (!mq.matches || e.ctrlKey || !e.deltaY) return;
+    e.preventDefault();
+    intent(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+
+  var lastKeyIntent = 0;
+  window.addEventListener('keydown', function (e) {
+    if (!mq.matches || e.metaKey || e.altKey) return;
+    var k = e.key;
+    if (k === 'Home') { e.preventDefault(); goTo(0); return; }
+    if (k === 'End') { e.preventDefault(); goTo(sections.length - 1); return; }
+    var dir = 0;
+    if (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) dir = 1;
+    else if (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey)) dir = -1;
+    if (!dir) return;
+    e.preventDefault();
+    if (performance.now() - lastKeyIntent < 150) return;
+    lastKeyIntent = performance.now();
+    intent(dir);
+  }, { passive: false });
+
+
+  // мост для script.js: клики по элементам (в т.ч. из хиро) идут через тот же переход
+  window.__deckGoTo = function (i) {
+    if (!mq || !mq.matches) return false;
+    if (typeof i !== 'number' || i < 0 || i >= sections.length) return false;
+    if (animating) return true;
+    goTo(i);
+    return true;
+  };
+})();
