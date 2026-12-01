@@ -254,6 +254,9 @@
   // тихий режим (script.js включает его на слабом GPU): переход без blur и scale —
   // на Retina blur всего main-content в программном композиторе съедает кадры целиком
   function liteMode() { return root.classList.contains('perf-lite'); }
+  // ?step=instant — переход без анимации (один композит экрана вместо серии).
+  // Нужно, чтобы на слабом GPU подобрать: анимированный переход или мгновенный.
+  var STEP_INSTANT = /[?&]step=instant(&|$)/.test(location.search);
 
   var DUR_MIN = 650, DUR_MAX = 810, DUR_FACTOR = 0.69;
 
@@ -328,7 +331,7 @@
     var start = window.pageYOffset;
     var delta = target - start;
     if (Math.abs(delta) < 1) { flush(); return; }
-    if (reduce.matches) { window.scrollTo(0, target); flush(); return; }
+    if (reduce.matches || STEP_INSTANT) { window.scrollTo(0, target); flush(); return; }
 
     var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
     var dur = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.abs(delta) * FACTOR));
