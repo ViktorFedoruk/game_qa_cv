@@ -3784,3 +3784,27 @@ html body .avatar-overlay .overlay-image{
   transition: color .30s cubic-bezier(.4,0,.2,1), opacity .30s cubic-bezier(.4,0,.2,1),
               scale .30s cubic-bezier(.4,0,.2,1), transform .30s cubic-bezier(.4,0,.2,1) !important;
 }
+
+
+
+/* ============ Контакты: ровные отступы у «Время ответа» ============ */
+#contact .availability-card .avail-time{
+  padding-left:0 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:0 !important;
+}
+#contact .availability-card .avail-time i{
+  flex:0 0 13px !important;
+  width:13px !important;
+  margin:0 6px 0 0 !important;
+  text-align:center !important;
+  font-size:11px !important;
+}
+#contact .availability-card{ column-gap:12px !important; }
+@media screen and (max-width:1080px){
+  #contact .availability-card{ column-gap:11px !important; }
+  #contact .availability-card .avail-time i{ margin:0 !important; }
+}
+
+#contact .availability-card .avail-time::before{ content:none !important; }
