@@ -795,6 +795,13 @@
             if (switcher) switcher.inert = inert;
         }
 
+        // Морф аватара: фиксированный контейнер, анимируются transform + clip-path.
+        // Старт и финиш совпадают с превью (тот же центральный кроп).
+        var frame = document.createElement('div');
+        frame.className = 'overlay-frame';
+        overlayImage.parentNode.insertBefore(frame, overlayImage);
+        frame.appendChild(overlayImage);
+
         function thumbRect() { return avatar.getBoundingClientRect(); }
 
         function targetRect() {
@@ -807,88 +814,119 @@
             return { w: w, h: h, left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2 };
         }
 
-        function place(r, radius, opacity) {
-            overlayImage.style.position = 'fixed';
-            overlayImage.style.left = r.left + 'px';
-            overlayImage.style.top = r.top + 'px';
-            overlayImage.style.width = r.w + 'px';
-            overlayImage.style.height = r.h + 'px';
-            overlayImage.style.borderRadius = radius;
-            overlayImage.style.opacity = opacity;
+        function thumbState(r, t) {
+            var s0 = t.width / r.w;
+            var tx = (t.left + t.width / 2) - (r.left + r.w / 2);
+            var ty = (t.top + t.height / 2) - (r.top + r.h / 2);
+            var insetY = Math.max(0, (r.h - r.w) / 2);
+            return {
+                transform: 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + s0.toFixed(4) + ')',
+                clip: 'inset(' + insetY.toFixed(2) + 'px 0px round 50%)'
+            };
         }
 
-        var EASE_IN = 'cubic-bezier(.62,.02,.24,1)';
-        var EASE_OUT = 'cubic-bezier(.45,.05,.25,1)';
-        var DUR_IN = '560ms';
-        var DUR_OUT = '680ms';
-        var closeTimer = 0;
+        var OPEN_CLIP = 'inset(0px 0px round 18px)';
+        var SHADOW = '0 40px 120px -28px rgba(0,0,0,.85), 0 0 0 1px rgba(160,235,250,.18)';
+        var EASE = 'cubic-bezier(.22,1,.36,1)';
+        var anims = [];
+        var inertTimer = 0;
+
+        function stopAnims() {
+            anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+            anims = [];
+        }
+
+        function placeFrame(r) {
+            frame.style.left = r.left + 'px';
+            frame.style.top = r.top + 'px';
+            frame.style.width = r.w + 'px';
+            frame.style.height = r.h + 'px';
+        }
 
         function open() {
             lastFocus = document.activeElement;
             overlayImage.src = avatar.currentSrc || avatar.src;
-            clearTimeout(closeTimer);
-
-            var t = thumbRect();
-            overlayImage.style.transition = 'none';
-            overlayImage.style.objectFit = 'cover';
-            overlayImage.style.transform = '';
-            overlayImage.style.transformOrigin = 'center center';
-            overlayImage.style.filter = 'blur(8px)';
-            place({ w: t.width, h: t.height, left: t.left, top: t.top }, Math.round(t.width / 2) + 'px', '0');
             overlay.classList.remove('closing');
             overlay.classList.add('active');
-            document.body.style.overflow = 'hidden';
-            setBackgroundInert(true);
             closeBtn.focus();
+            stopAnims();
+            clearTimeout(inertTimer);
 
-            var grow = function () {
+            var run = function () {
+                var r = targetRect();
+                var t = thumbRect();
+                var st = thumbState(r, t);
+                var dur = window.matchMedia('(max-width:1080px)').matches ? 380 : 440;
+
+                placeFrame(r);
+                frame.style.borderRadius = '18px';
+                frame.style.boxShadow = 'none';
+                frame.style.transform = st.transform;
+                frame.style.clipPath = st.clip;
+                overlayImage.style.opacity = '1';
+
+                var anim = frame.animate([
+                    { transform: st.transform, clipPath: st.clip },
+                    { transform: 'translate3d(0,0,0) scale(1)', clipPath: OPEN_CLIP }
+                ], { duration: dur, easing: EASE, fill: 'both' });
+                anims = [anim];
+
                 requestAnimationFrame(function () {
-                    var r = targetRect();
-                    overlayImage.style.transition =
-                        'opacity .34s ease, width ' + DUR_IN + ' ' + EASE_IN + ', height ' + DUR_IN + ' ' + EASE_IN +
-                        ', left ' + DUR_IN + ' ' + EASE_IN + ', top ' + DUR_IN + ' ' + EASE_IN +
-                        ', border-radius ' + DUR_IN + ' ' + EASE_IN + ', filter ' + DUR_IN + ' ' + EASE_IN;
-                    overlayImage.style.filter = 'blur(0px)';
-                    place(r, '18px', '1');
+                    document.body.style.overflow = 'hidden';
+                    // inert — после анимации, чтобы не ловить полный пересчёт стилей в первом кадре
+                    inertTimer = setTimeout(function () { setBackgroundInert(true); }, dur);
                 });
+
+                anim.finished.then(function () {
+                    if (!overlay.classList.contains('active')) return;
+                    frame.style.transform = '';
+                    frame.style.clipPath = '';
+                    frame.style.boxShadow = SHADOW;
+                    stopAnims();
+                }).catch(function () {});
             };
-            if (overlayImage.complete && overlayImage.naturalWidth) grow();
+            if (overlayImage.complete && overlayImage.naturalWidth) run();
             else overlayImage.addEventListener('load', function once() {
                 overlayImage.removeEventListener('load', once);
-                grow();
+                run();
             });
         }
 
         function close() {
+            var r = targetRect();
             var t = thumbRect();
-            var r = overlayImage.getBoundingClientRect();
+            var st = thumbState(r, t);
+            var dur = window.matchMedia('(max-width:1080px)').matches ? 360 : 440;
 
-            overlayImage.style.transition = 'none';
-            place({ w: r.width, h: r.height, left: r.left, top: r.top }, '18px', '1');
-            overlayImage.style.transform = '';
-            overlayImage.style.transformOrigin = '';
-            overlayImage.style.filter = 'blur(0px)';
-
-            overlay.classList.remove('active');
+            stopAnims();
+            clearTimeout(inertTimer);
             overlay.classList.add('closing');
-            document.body.style.overflow = '';
-            setBackgroundInert(false);
+            placeFrame(r);
+            frame.style.transform = '';
+            frame.style.clipPath = '';
+            frame.style.boxShadow = 'none';
+
             if (lastFocus && lastFocus.focus) lastFocus.focus();
 
-            requestAnimationFrame(function () {
-                overlayImage.style.transition =
-                    'opacity .26s ease .42s, width ' + DUR_OUT + ' ' + EASE_OUT + ', height ' + DUR_OUT + ' ' + EASE_OUT +
-                    ', left ' + DUR_OUT + ' ' + EASE_OUT + ', top ' + DUR_OUT + ' ' + EASE_OUT +
-                    ', border-radius ' + DUR_OUT + ' ' + EASE_OUT + ', filter ' + DUR_OUT + ' ' + EASE_OUT;
-                place({ w: t.width, h: t.height, left: t.left, top: t.top }, Math.round(t.width / 2) + 'px', '0');
-                overlayImage.style.filter = 'blur(3px)';
-            });
+            var anim = frame.animate([
+                { transform: 'translate3d(0,0,0) scale(1)', clipPath: OPEN_CLIP },
+                { transform: st.transform, clipPath: st.clip }
+            ], { duration: dur, easing: 'cubic-bezier(.2,.9,.26,1)', fill: 'both' });
+            anims = [anim];
 
-            closeTimer = setTimeout(function () {
+            // страницу открываем в последней трети, когда фото уже почти село в аватар
+            setTimeout(function () { overlay.classList.remove('active'); }, Math.round(dur * 0.62));
+
+            anim.finished.then(function () {
+                overlay.classList.remove('active');
                 overlay.classList.remove('closing');
-                overlayImage.style.transition = 'none';
-                overlayImage.style.filter = '';
-            }, 760);
+                frame.style.transform = '';
+                frame.style.clipPath = '';
+                frame.style.boxShadow = SHADOW;
+                stopAnims();
+                document.body.style.overflow = '';
+                setBackgroundInert(false);
+            }).catch(function () {});
         }
 
         avatar.addEventListener('click', open);
@@ -1218,28 +1256,37 @@
             var thumb = document.createElement("i");
             bar.appendChild(thumb);
             sec.appendChild(bar);
-            bars.push({ sec: sec, el: bar, thumb: thumb });
-            sec.addEventListener("scroll", function () { paint(sec); }, { passive: true });
-            paint(sec);
+            var rec = { sec: sec, el: bar, thumb: thumb, on: false, travel: 0, max: 0, raf: 0 };
+            bars.push(rec);
+            sec.addEventListener("scroll", function () {
+                if (rec.raf) return;
+                rec.raf = requestAnimationFrame(function () { rec.raf = 0; paint(rec); });
+            }, { passive: true });
+            measure(rec);
         });
     }
 
-    function paint(sec) {
-        var rec = bars.filter(function (b) { return b.sec === sec; })[0];
-        if (!rec) return;
+    // Размеры считаем только при сборке/ресайзе, на скролле — один transform.
+    function measure(rec) {
+        var sec = rec.sec;
         var sh = sec.scrollHeight, ch = sec.clientHeight;
         var scrollable = sh - ch > 32;
-        sec.classList.toggle("has-scroll", scrollable);
+        if (rec.on !== scrollable) { rec.on = scrollable; sec.classList.toggle("has-scroll", scrollable); }
         if (!scrollable) return;
         var trackH = rec.el.clientHeight;
         var thumbH = Math.min(Math.round(trackH * 0.34), Math.max(28, Math.round(trackH * ch / sh)));
-        var max = sh - ch;
-        var top = Math.round((trackH - thumbH) * (sec.scrollTop / max));
+        rec.max = sh - ch;
+        rec.travel = Math.max(0, trackH - thumbH);
         rec.thumb.style.height = thumbH + "px";
-        rec.thumb.style.top = top + "px";
     }
 
-    function refreshIndicators() { bars.forEach(function (b) { paint(b.sec); }); }
+    function paint(rec) {
+        if (!rec.on || !rec.max) return;
+        var k = Math.min(1, Math.max(0, rec.sec.scrollTop / rec.max));
+        rec.thumb.style.transform = 'translate3d(0,' + (rec.travel * k).toFixed(1) + 'px,0)';
+    }
+
+    function refreshIndicators() { bars.forEach(function (b) { measure(b); paint(b); }); }
 
     if (mq.matches) build();
     setTimeout(refreshIndicators, 600);
@@ -1248,7 +1295,7 @@
     }, true);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { setTimeout(refreshIndicators, 200); });
     mq.addEventListener("change", build);
-    window.addEventListener("resize", function () { bars.forEach(function (b) { paint(b.sec); }); });
+    window.addEventListener("resize", function () { bars.forEach(function (b) { measure(b); paint(b); }); });
 })();
 
 // Мобильный копирайт внизу контактов
@@ -1340,7 +1387,7 @@
             var scale = outgoing ? 1 - 0.09 * e : 1 - 0.04 * e;
             o.inner.style.transform = 'scale(' + scale.toFixed(4) + ')';
             o.inner.style.opacity = (1 - (outgoing ? 0.70 : 0.50) * e).toFixed(3);
-            o.inner.style.filter = e > 0.01 ? 'blur(' + (4.2 * e).toFixed(2) + 'px)' : '';
+            // Блюр убран: это paint-свойство, на мобилке съедало кадры. Фокус — масштабом и прозрачностью.
         });
         clearTimeout(arrivalTimer);
         arrivalTimer = setTimeout(arrival, 170);
@@ -1399,26 +1446,14 @@
     var image = document.getElementById('overlayImage');
     var closeBtn = document.getElementById('overlayClose');
     var backdrop = overlay ? overlay.querySelector('.overlay-backdrop') : null;
-    if (!overlay || !image || !closeBtn) return;
+    var frame = image ? image.closest('.overlay-frame') : null;
+    if (!overlay || !image || !closeBtn || !frame) return;
     var RM = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-    var popTimer = 0;
-    function pop() {
-        if (RM.matches) return;
-        image.animate([
-            { transform: 'scale(.986)' },
-            { transform: 'scale(1)' }
-        ], { duration: 320, easing: 'cubic-bezier(.34,1.12,.36,1)' });
-    }
 
     new MutationObserver(function () {
         var on = overlay.classList.contains('active');
-        document.documentElement.classList.toggle('avatar-open', on);
-        if (on) {
-            clearTimeout(popTimer);
-        } else {
-            clearTimeout(popTimer);
-            image.style.transform = '';
+        if (!on) {
+            frame.style.transform = '';
             if (backdrop) backdrop.style.opacity = '';
         }
     }).observe(overlay, { attributes: true, attributeFilter: ['class'] });
@@ -1437,7 +1472,7 @@
         dy = e.clientY - startY;
         var d = Math.min(Math.abs(dy), 220);
         var scale = 1 - d / 2600;
-        image.style.transform = 'translate3d(0,' + dy + 'px,0) scale(' + scale.toFixed(4) + ')';
+        frame.style.transform = 'translate3d(0,' + dy + 'px,0) scale(' + scale.toFixed(4) + ')';
         if (backdrop) backdrop.style.opacity = String(Math.max(0.35, 1 - d / 320));
     });
 
@@ -1450,7 +1485,7 @@
             closeBtn.click();
             return;
         }
-        image.style.transform = '';
+        frame.style.transform = '';
         if (backdrop) backdrop.style.opacity = '';
     }
 

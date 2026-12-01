@@ -5241,3 +5241,37 @@ html body .avatar-overlay .overlay-image{
   .mobile-nav, .nav-rail, .scroll-hint { display:none !important; }
   .main-nav *, .m-slit * { display:none !important; }
 }
+/* ============ Просмотр аватара: композитный морф ============ */
+.overlay-frame{
+  position:fixed; z-index:2; overflow:hidden; background:#08090d;
+  border-radius:18px; transform-origin:center center;
+  will-change:transform, clip-path; pointer-events:none;
+  backface-visibility:hidden;
+}
+.overlay-frame .overlay-image{
+  position:static !important; width:100% !important; height:100% !important;
+  object-fit:cover !important; object-position:center center !important;
+  margin:0 !important; border:0 !important; border-radius:0 !important;
+  box-shadow:none !important; max-width:none !important; max-height:none !important;
+  transform:none !important; filter:none !important;
+}
+.avatar-overlay:not(.active):not(.closing) .overlay-frame{ opacity:0; }
+@media print{ .overlay-frame, .avatar-overlay{ display:none !important; } }
+
+
+/* ============ Плавность на мобилке: только композитные свойства ============ */
+@media (max-width:1080px){
+  .mtr-inner{
+    will-change:transform, opacity !important;
+    transition:none !important;
+  }
+  /* нижняя панель: убираем пересчёт backdrop-filter на каждом кадре скролла */
+  .m-slit{
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+    background:linear-gradient(180deg, rgba(8,9,13,0), rgba(8,9,13,.94) 34%, #08090d 68%) !important;
+  }
+  .m-scrollbar i{
+    top:0 !important; will-change:transform !important;
+    transition:none !important;
+  }
+}
