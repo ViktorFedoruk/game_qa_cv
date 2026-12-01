@@ -5421,9 +5421,16 @@ html body .avatar-overlay .overlay-image{
    а вся цена - полный композит экрана при прокрутке. Поэтому в тихом режиме эффекты
    остаются, а гасятся только дорогие вещи: ambient-цикл и анимация перехода.
    Если машине совсем тяжело - ?fx=none убирает и декор. */
-html.perf-lite.fx-none .aurora{ animation-play-state: paused !important; will-change: auto !important; }
-html.perf-lite.fx-none .cursor-glow{ display: none !important; }
-html.perf-lite.fx-none #dustCanvas{ display: none !important; }
+/* В тихом режиме замораживаем фон: замер на 1440x900 DPR2 с программным композитом
+   показал 30 fps с живым декором и 60 fps, когда стоят и авроры, и пыль.
+   Картинка при этом не меняется — авроры просто не дышат. */
+html.perf-lite .aurora{ animation-play-state: paused !important; will-change: auto !important; }
+html.perf-lite .cursor-glow{ display: none !important; }
+html.perf-lite #dustCanvas{ display: none !important; }
+html.perf-lite .bg-grain{ will-change: auto !important; }
+
+/* ?fx=none — убрать декор совсем, а не заморозить */
+html.perf-lite.fx-none .aurora{ display: none !important; }
 
 /* ===== ВАРИАНТ: ЗАПЕЧЁННЫЙ ФОН (?bg=baked) =====
    Три авроры + зерно сведены в одну картинку 7 КБ: в кадре вместо четырёх слоёв один.

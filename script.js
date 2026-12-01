@@ -1675,7 +1675,8 @@
 // Меряем кадры сразу после загрузки: если 60 fps не держатся — гасим фоновое движение.
 (function adaptToWeakGpu() {
     var root = document.documentElement;
-    try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+    var reduceMotion = false;
+    try { reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
     // ?fx=none — в тихом режиме убрать и декор. По умолчанию эффекты остаются:
     // замеры на Mac-трейсах показали, что пыль+фонарик+дрейф стоят ~2 fps из 31,
     // а вся цена — полный композит экрана при прокрутке (поэтому гасим ambient и переход).
@@ -1685,7 +1686,9 @@
 
     function enable() {
         root.classList.add("perf-lite");
-        if (fxNone) { root.classList.add("fx-none"); if (window.__dustStop) window.__dustStop(); }
+        // пыль рисуется каждый кадр на canvas — в тихом режиме останавливаем цикл целиком
+        if (window.__dustStop) window.__dustStop();
+        if (fxNone) root.classList.add("fx-none");
         window.__perfLite = true;
     }
 
@@ -1719,12 +1722,16 @@
     // Дрейф аврор при этом пропадает, поэтому это опция, а не поведение по умолчанию.
     if (/[?&]bg=baked(&|$)/.test(location.search) || root.classList.contains("bg-baked")) {
         root.classList.add("bg-baked");
-        if (window.__dustStop === undefined) { /* пыль остаётся живой */ }
     }
 
     // ручное включение для проверки на конкретной машине: ?lite=1
     var forced = /[?&]lite=1(&|$)/.test(location.search) || /(^|#)lite$/.test(location.hash);
     if (forced) {
+        if (document.readyState === "complete") enable(); else window.addEventListener("load", enable);
+        return;
+    }
+
+    if (reduceMotion) {
         if (document.readyState === "complete") enable(); else window.addEventListener("load", enable);
         return;
     }
