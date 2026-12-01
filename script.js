@@ -843,6 +843,17 @@
             frame.style.height = r.h + 'px';
         }
 
+        function lockScroll(on) {
+            if (on) {
+                var sb = window.innerWidth - document.documentElement.clientWidth;
+                if (sb > 0) document.body.style.paddingRight = sb + 'px';
+                document.body.style.overflow = 'hidden';
+            } else {
+                document.body.style.overflow = '';
+                document.body.style.paddingRight = '';
+            }
+        }
+
         function open() {
             lastFocus = document.activeElement;
             overlayImage.src = avatar.currentSrc || avatar.src;
@@ -865,17 +876,15 @@
                 frame.style.clipPath = st.clip;
                 overlayImage.style.opacity = '1';
 
+                // фиксируем фон до старта анимации: сдвиг из-за скроллбара скрыт подложкой
+                lockScroll(true);
+                setBackgroundInert(true);
+
                 var anim = frame.animate([
                     { transform: st.transform, clipPath: st.clip },
                     { transform: 'translate3d(0,0,0) scale(1)', clipPath: OPEN_CLIP }
                 ], { duration: dur, easing: EASE, fill: 'both' });
                 anims = [anim];
-
-                requestAnimationFrame(function () {
-                    document.body.style.overflow = 'hidden';
-                    // inert — после анимации, чтобы не ловить полный пересчёт стилей в первом кадре
-                    inertTimer = setTimeout(function () { setBackgroundInert(true); }, dur);
-                });
 
                 anim.finished.then(function () {
                     if (!overlay.classList.contains('active')) return;
@@ -914,8 +923,15 @@
             ], { duration: dur, easing: 'cubic-bezier(.2,.9,.26,1)', fill: 'both' });
             anims = [anim];
 
-            // страницу открываем в последней трети, когда фото уже почти село в аватар
-            setTimeout(function () { overlay.classList.remove('active'); }, Math.round(dur * 0.62));
+            // разблокируем страницу сразу: пересчёт происходит под непрозрачной подложкой,
+            // поэтому в конце не будет ни скачка скроллбара, ни вспышки
+            requestAnimationFrame(function () {
+                lockScroll(false);
+                setBackgroundInert(false);
+            });
+
+            // подложку гасим раньше, чтобы к финишу она уже была прозрачной
+            setTimeout(function () { overlay.classList.remove('active'); }, Math.round(dur * 0.5));
 
             anim.finished.then(function () {
                 overlay.classList.remove('active');
@@ -924,8 +940,6 @@
                 frame.style.clipPath = '';
                 frame.style.boxShadow = SHADOW;
                 stopAnims();
-                document.body.style.overflow = '';
-                setBackgroundInert(false);
             }).catch(function () {});
         }
 
@@ -1081,7 +1095,7 @@
     var sections = Array.prototype.slice.call(track.querySelectorAll('.landing-section'));
     var current = 0, accentX = null, navLock = false;
     var RM = window.matchMedia('(prefers-reduced-motion: reduce)');
-    function bezier(t) { return 1 - Math.pow(1 - t, 5); }
+    function bezier(t) { return t * t * (3 - 2 * t); }
 
     function build() {
         if (bar) bar.remove();
@@ -1117,8 +1131,9 @@
         var r = items[i].getBoundingClientRect();
         var m = menu.getBoundingClientRect();
         var target = menu.scrollLeft + (r.left - m.left) - (m.width - r.width) / 2;
-        if (RM.matches || dragging) { menu.scrollLeft = target; placeAccent(current); return; }
+        if (RM.matches) { menu.scrollLeft = target; placeAccent(current); return; }
         cancelAnimationFrame(tween);
+        var dur = dragging ? 300 : 520;
         var from = menu.scrollLeft, delta = target - from, t0 = 0;
         if (!menu.dataset.accBound) {
             menu.dataset.accBound = '1';
@@ -1130,7 +1145,7 @@
         menu.style.scrollSnapType = 'none';
         function step(ts) {
             if (!t0) t0 = ts;
-            var t = Math.min(1, (ts - t0) / 480);
+            var t = Math.min(1, (ts - t0) / dur);
             menu.scrollLeft = from + delta * bezier(t);
             placeAccent(current);
             if (t < 1) tween = requestAnimationFrame(step);
@@ -1205,7 +1220,7 @@
 
     var sraf = 0, dragging = false;
     track.addEventListener('touchstart', function () { dragging = true; }, { passive: true });
-    track.addEventListener('touchend', function () { dragging = false; centerNav(current); }, { passive: true });
+    track.addEventListener('touchend', function () { dragging = false; }, { passive: true });
     track.addEventListener('touchcancel', function () { dragging = false; }, { passive: true });
 
     track.addEventListener('scroll', function () {
