@@ -5458,8 +5458,9 @@ html.perf-lite:not(.scroll-deck){ scroll-snap-type: none !important; }
     gap:clamp(8px, 2.6vw, 14px) !important;
   }
   html body #hero .hero-actions .btn-primary{
-    /* главная кнопка занимает всё оставшееся место, ссылка стоит справа */
-    flex:1 1 auto !important; min-width:0 !important; width:auto !important;
+    /* кнопки по контенту: ни растяжения, ни лимитов ширины —
+       пара центрируется как группа, лишнего воздуха внутри пилюли нет */
+    flex:0 0 auto !important; min-width:180px !important; width:auto !important; max-width:none !important;
     padding:13px clamp(16px, 4.6vw, 26px) !important;
     font-size:clamp(12.5px, 3.6vw, 14.5px) !important;
   }
