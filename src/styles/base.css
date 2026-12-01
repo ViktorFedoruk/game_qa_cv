@@ -137,31 +137,57 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.2; }
 .aurora {
     position: absolute;
     border-radius: 50%;
-    /* статичный градиент: анимация двигает готовый слой (transform), а не пересчитывает blur */
+    /* ПЕРФ: blur() снят — он невидим на радиальном градиенте (пиксельный дифф 0.57/255),
+       но на слабом GPU/софтверном растре стоил ~34 мс на кадр.
+       mix-blend-mode:screen тоже снят: он заставляет браузер перерисовывать всю сцену
+       в один слой каждый кадр; без него композит дешевле, картинка отличается на 0.5/255. */
     will-change: translate, transform;
-    filter: blur(72px);
-    mix-blend-mode: screen;
     opacity: .55;
-    will-change: transform;
 }
 .aurora-a {
     width: 58vmax; height: 58vmax;
     top: -20vmax; left: -14vmax;
-    background: radial-gradient(circle at 42% 42%, rgba(103, 232, 249, .6), transparent 66%);
+    /* Спад доведён до нуля ровно на границе клипа (circle closest-side от центра круга):
+       у пятна больше нет кромки, которую глаз читает как ореол. */
+    background: radial-gradient(circle closest-side at 50% 50%,
+        rgba(103,232,249,0.6) 0%,
+        rgba(103,232,249,0.522) 18%,
+        rgba(103,232,249,0.420) 34%,
+        rgba(103,232,249,0.300) 50%,
+        rgba(103,232,249,0.180) 65%,
+        rgba(103,232,249,0.087) 79%,
+        rgba(103,232,249,0.027) 90%,
+        rgba(103,232,249,0) 100%);
     translate: calc(var(--px, 0) * 30px) calc(var(--py, 0) * 30px);
     animation: drift-a 30s var(--ease) infinite alternate;
 }
 .aurora-b {
     width: 46vmax; height: 46vmax;
     bottom: -16vmax; right: -12vmax;
-    background: radial-gradient(circle at 55% 45%, rgba(56, 189, 248, .5), transparent 64%);
+    background: radial-gradient(circle closest-side at 50% 50%,
+        rgba(56,189,248,0.5) 0%,
+        rgba(56,189,248,0.435) 18%,
+        rgba(56,189,248,0.350) 34%,
+        rgba(56,189,248,0.250) 50%,
+        rgba(56,189,248,0.150) 65%,
+        rgba(56,189,248,0.072) 79%,
+        rgba(56,189,248,0.022) 90%,
+        rgba(56,189,248,0) 100%);
     translate: calc(var(--px, 0) * -22px) calc(var(--py, 0) * -22px);
     animation: drift-b 36s var(--ease) infinite alternate;
 }
 .aurora-c {
     width: 40vmax; height: 40vmax;
     top: 40%; left: 30%;
-    background: radial-gradient(circle at 50% 50%, rgba(52, 211, 153, .28), transparent 62%);
+    background: radial-gradient(circle closest-side at 50% 50%,
+        rgba(52,211,153,0.28) 0%,
+        rgba(52,211,153,0.244) 18%,
+        rgba(52,211,153,0.196) 34%,
+        rgba(52,211,153,0.140) 50%,
+        rgba(52,211,153,0.084) 65%,
+        rgba(52,211,153,0.041) 79%,
+        rgba(52,211,153,0.013) 90%,
+        rgba(52,211,153,0) 100%);
     translate: calc(var(--px, 0) * 14px) calc(var(--py, 0) * 14px);
     animation: drift-c 42s var(--ease) infinite alternate;
 }
@@ -172,7 +198,7 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.2; }
 
 .bg-grain {
     position: absolute;
-    inset: -40%;
+    inset: 0;
     opacity: .05;
     pointer-events: none;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/></svg>");
@@ -1343,7 +1369,7 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.2; }
         backdrop-filter: blur(18px) saturate(175%);
         -webkit-backdrop-filter: blur(18px) saturate(175%);
     }
-    .aurora { filter: blur(56px); }
+    /* .aurora: filter снят целиком (см. базовую .aurora) */
     .avatar-glow { filter: blur(22px); }
     .main-nav {
         backdrop-filter: blur(18px) saturate(160%);

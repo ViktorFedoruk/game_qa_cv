@@ -429,6 +429,21 @@
             }, { threshold: 0 }).observe(canvas);
         }
 
+        // ПЕРФ: раньше на каждый «шарик» каждый кадр создавался createRadialGradient.
+        // Теперь градиент рисуется один раз в спрайт на каждый цвет — результат тот же.
+        const ORB_SPRITES = SPEC.map(spec => {
+            const S = 64;
+            const c = document.createElement('canvas');
+            c.width = S; c.height = S;
+            const g2 = c.getContext('2d');
+            const grd = g2.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+            grd.addColorStop(0, spec.rgba + '1)');
+            grd.addColorStop(1, spec.rgba + '0)');
+            g2.fillStyle = grd;
+            g2.fillRect(0, 0, S, S);
+            return c;
+        });
+
         function draw(t, dt) {
             if (!dustVisible) return;
             ctx.clearRect(0, 0, W, H);
@@ -449,14 +464,9 @@
 
                 if (p.orb) {
                     const rad = p.r * 5;
-                    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
-                    g.addColorStop(0, p.spec.rgba + a.toFixed(3) + ')');
-                    g.addColorStop(1, p.spec.rgba + '0)');
-                    ctx.globalAlpha = 1;
-                    ctx.fillStyle = g;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-                    ctx.fill();
+                    const spr = ORB_SPRITES[SPEC.indexOf(p.spec)];
+                    ctx.globalAlpha = a;
+                    ctx.drawImage(spr, p.x - rad, p.y - rad, rad * 2, rad * 2);
                 }
 
                 ctx.globalAlpha = a;
@@ -544,15 +554,40 @@
             lastMove = performance.now();
         }, { passive: true });
 
+        // ПЕРФ: раньше каждый кадр писались :root-переменные --px/--py/--angle.
+        // Запись в :root инвалидирует стили всех, кто читает var() (на слабом CPU это
+        // главный источник пересчёта стилей при движении курсора), а смена --angle
+        // пересобирает conic-gradient у каждого .glass::before.
+        // Теперь parallax пишется прямо на 4 элемента сцены, а --angle обновляется
+        // только когда угол реально сдвинулся на 0.3° — на 24-секундном обороте это невидимо.
+        const PARALLAX = [
+            ['.aurora-a', 30],
+            ['.aurora-b', -22],
+            ['.aurora-c', 14],
+            ['#dustCanvas', 10]
+        ].map(([sel, k]) => [document.querySelector(sel), k]).filter(p => p[0]);
+
+        let angleApplied = -999;
+        let pxApplied = 999;
+        let pyApplied = 999;
+
         function ambient(ts) {
             const moving = performance.now() - lastMove < FULL_MS;
             angle = (angle + (moving ? STEP : STEP * IDLE_STEP / 16.7)) % 360;
-            root.style.setProperty('--angle', angle.toFixed(2) + 'deg');
+            if (Math.abs(angle - angleApplied) >= 0.3) {
+                angleApplied = angle;
+                root.style.setProperty('--angle', angle.toFixed(2) + 'deg');
+            }
 
             const nx = (px / window.innerWidth) * 2 - 1;
             const ny = (py / window.innerHeight) * 2 - 1;
-            root.style.setProperty('--px', nx.toFixed(3));
-            root.style.setProperty('--py', ny.toFixed(3));
+            if (Math.abs(nx - pxApplied) > 0.002 || Math.abs(ny - pyApplied) > 0.002) {
+                pxApplied = nx;
+                pyApplied = ny;
+                for (const [el, k] of PARALLAX) {
+                    el.style.translate = (nx * k).toFixed(2) + 'px ' + (ny * k).toFixed(2) + 'px';
+                }
+            }
 
             if (moving) requestAnimationFrame(ambient);
             else setTimeout(() => requestAnimationFrame(ambient), IDLE_STEP);
@@ -1557,7 +1592,7 @@
     if (!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    var SIZE = 420, HALF = SIZE / 2, K = 40;
+    var SIZE = 280, HALF = SIZE / 2, K = 40;
     var glow = document.createElement('div');
     glow.className = 'cursor-glow';
     glow.setAttribute('aria-hidden', 'true');

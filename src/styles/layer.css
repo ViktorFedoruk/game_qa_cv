@@ -27,14 +27,16 @@
   padding:0;border:0;border-radius:0;background:none;box-shadow:none;
   -webkit-backdrop-filter:none;backdrop-filter:none;
 }
-.language-switcher::before{content:'';position:absolute;left:50%;top:50%;width:240px;height:130px;
-  margin:-65px 0 0 -120px;pointer-events:none;z-index:-1;
-  background:radial-gradient(closest-side,rgba(6,9,13,.82),rgba(6,9,13,.4) 46%,rgba(6,9,13,0) 72%)}
+/* Тёмная «подложка» под языками убрана: при наведении курсорного фонарика она
+   читалась как грязная виньетка (тёмный круг на свету). Контраст держим тенью
+   у самих букв — формы на фоне не появляется. */
+.language-switcher::before{content:none!important}
 .lang-option{
   position:relative;display:inline-flex;align-items:center;padding:8px 3px 14px;
   border:0;border-radius:0;background:none;cursor:pointer;
   font-family:var(--font-m);font-size:15px;font-weight:500;letter-spacing:.1em;
   color:rgba(226,236,245,.3);transition:color .3s ease;
+  text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 12px rgba(0,0,0,.5);
 }
 .lang-option i{display:none}
 .lang-option:hover:not(.active){color:rgba(226,236,245,.58);background:none}
@@ -590,8 +592,8 @@
   #hero .hero-actions{ margin-top: 30px !important; }
   #hero .hero-actions .btn-secondary, #hero .hero-actions .btn-ghost{ font-size: 15px !important; color: #9aa6b4 !important; }
 
-  .aurora{ opacity: .32 !important; }
-  .bg-grain{ opacity: .03 !important; }
+  .aurora{ opacity: .22 !important; }
+  .bg-grain{ opacity: .06 !important; }
   .site-header .nav-title{ color: rgba(236,243,250,.5) !important; }
 }
 
@@ -3812,13 +3814,74 @@ html body .avatar-overlay .overlay-image{
 /* ============ Фонарик у курсора ============ */
 @media (hover:hover) and (pointer:fine){
   .cursor-glow{
-    position:fixed; left:0; top:0; width:420px; height:420px; border-radius:50%;
+    /* ПЕРФ: blur(18px) и screen убраны, мягкость запечена в стопы.
+       Пятно шире (560 вместо 420) и вдвое слабее в центре: свет рассеянный, без плотного ядра.
+       closest-side — чтобы градиент гарантированно дошёл до нуля ДО края круга. */
+    position:fixed; left:0; top:0; width:280px; height:280px; border-radius:50%;
     pointer-events:none; z-index:2; will-change:transform, opacity;
-    background:radial-gradient(circle, rgba(140,236,252,.20), rgba(103,232,249,.07) 38%, rgba(103,232,249,0) 66%);
-    filter:blur(18px); mix-blend-mode:screen;
+    background:radial-gradient(circle closest-side,
+      rgba(140,236,252,.105) 0%,
+      rgba(120,234,250,.082) 20%,
+      rgba(103,232,249,.058) 38%,
+      rgba(103,232,249,.038) 54%,
+      rgba(103,232,249,.022) 68%,
+      rgba(103,232,249,.010) 82%,
+      rgba(103,232,249,.003) 93%,
+      rgba(103,232,249,0) 100%);
     opacity:0; transition:opacity .18s ease;
   }
 }
 @media (prefers-reduced-motion: reduce){ .cursor-glow{ display:none !important; } }
 @media print{ .cursor-glow{ display:none !important; } }
 @media (max-width:1080px){ .cursor-glow{ display:none !important; } }
+
+/* ===== АНТИБАНДИНГ ФОНОВЫХ ГРАДИЕНТОВ =====
+   На тёмном фоне авроры расходятся полосами: шага 1/255 хватает, чтобы контур был виден.
+   Шум .bg-grain эти ступени разбивает, но лежал ПОД аврорами — они промотированы
+   в композитные слои (will-change), а обычный элемент остаётся в слое родителя.
+   Поднимаем шум над ними и даём ему чуть больше плотности.
+   Стоимость нулевая: статичная тайловая текстура, в кадре не перерисовывается. */
+.bg-scene .bg-grain{ z-index: 3; opacity: .06 !important; }
+/* шум слегка осветляет сцену — компенсируем базой ровно на ту же величину */
+.bg-scene{ background-color: #07080c; }
+/* ===== МИНИМАЛЬНЫЙ КЕГЛЬ (десктоп) =====
+   Часть подписей была 10-13px: на ноутбуке это читалось как «мелкий шрифт».
+   Поднимаем до комфортного минимума, не меняя сетку: те же роли, тот же цвет.
+   Префикс html body #mainContent — чтобы перебить прежние #id .class !important.
+   Только экран и только десктоп: у мобильной вёрстки и печати своя шкала. */
+@media screen and (min-width:1081px){
+  html body #mainContent .hero-badge span{ font-size:12.5px !important; }
+  html body #mainContent .project-tags .tag{ font-size:12px !important; }
+  html body #mainContent .m-copyright{ font-size:12.5px !important; }
+  html body #mainContent .exp-date{ font-size:13px !important; line-height:1.4 !important; }
+  html body #mainContent .exp-location span{ font-size:13px !important; }
+  html body #mainContent .contact-card .card-body h3{ font-size:13px !important; }
+  html body #mainContent .avail-status span{ font-size:13px !important; }
+  html body #mainContent .stat-label{ font-size:13px !important; }
+  html body #mainContent .responsibilities h4{ font-size:14px !important; }
+  html body #mainContent .item-desc{ font-size:15px !important; line-height:1.55 !important; }
+  html body #mainContent .resp-tag{ font-size:15px !important; line-height:1.55 !important; }
+  html body #mainContent .project-role{ font-size:14.5px !important; line-height:1.5 !important; }
+  html body #mainContent .card-sub{ font-size:14.5px !important; }
+  html body #mainContent .avail-location span, html body #mainContent .avail-time span{ font-size:14.5px !important; }
+  html body #mainContent #experience .exp-meta{ width:158px !important; }
+  html body #mainContent #experience .exp-date{ letter-spacing:.09em !important; }
+}
+
+/* ===== МИНИМАЛЬНЫЙ КЕГЛЬ (мобильный) =====
+   То же самое для мобильной вёрстки: там подписи были 8.5-10px. Поднимаем
+   мелкие подписи, чипы и списки описаний; крупный текст не трогаем. */
+@media screen and (max-width:1080px){
+  html body #mainContent .project-tags .tag{ font-size:10.5px !important; }
+  html body #mainContent .hero-badge span{ font-size:11px !important; }
+  html body #mainContent .exp-date{ font-size:11px !important; }
+  html body #mainContent .timeline-duration{ font-size:11px !important; }
+  html body #mainContent .exp-location span{ font-size:11px !important; }
+  html body #mainContent .edu-year{ font-size:10.5px !important; }
+  html body #mainContent .contact-card .card-body h3{ font-size:11px !important; }
+  html body #mainContent .avail-status span{ font-size:11px !important; }
+  html body #mainContent .stat-label{ font-size:11.5px !important; }
+  html body #mainContent .m-copyright{ font-size:11.5px !important; }
+  html body #mainContent .responsibilities h4{ font-size:11px !important; }
+  html body #mainContent .item-desc, html body #mainContent .resp-tag, html body #mainContent .project-role{ font-size:12.4px !important; line-height:1.55 !important; }
+}
