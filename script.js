@@ -1701,16 +1701,16 @@
         requestAnimationFrame(tick);
     }
 
-    // ?fx=dust,glow,aurora — поштучно вернуть эффекты в тихом режиме (для подбора на живом железе).
-    // Через URLSearchParams: сайт дописывает ?lang=ru и кодирует запятую как %2C.
+    // ?fx=none — в тихом режиме убрать и декор. По умолчанию эффекты остаются:
+    // замеры на Mac-трейсах показали, что пыль+фонарик+дрейф стоят ~2 fps из 31,
+    // а вся цена — полный композит экрана при прокрутке (поэтому гасим ambient и переход).
     var fx = "";
     try { fx = new URLSearchParams(location.search).get("fx") || ""; } catch (e) {}
-    fx.split(/[,\s+]+/).forEach(function (n) { if (n) root.classList.add("fx-" + n.trim()); });
+    var fxNone = fx.split(/[,\s+]+/).indexOf("none") >= 0;
 
     function enable() {
         root.classList.add("perf-lite");
-        if (root.classList.contains("fx-dust")) { if (window.__dustResume) window.__dustResume(); }
-        else if (window.__dustStop) window.__dustStop();
+        if (fxNone) { root.classList.add("fx-none"); if (window.__dustStop) window.__dustStop(); }
         window.__perfLite = true;
     }
 

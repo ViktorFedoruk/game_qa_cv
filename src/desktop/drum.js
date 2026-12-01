@@ -365,7 +365,8 @@
     var delta = target - start;
     if (Math.abs(delta) < 1) { flush(); return; }
     if (STEP_DIP) { dipTo(target, flush); return; }
-    if (reduce.matches || STEP_INSTANT) { window.scrollTo(0, target); flush(); return; }
+    // в тихом режиме переход мгновенный: на слабом GPU анимированный скролл всё равно рвётся
+    if (reduce.matches || STEP_INSTANT || liteMode()) { window.scrollTo(0, target); flush(); return; }
 
     var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
     var dur = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.abs(delta) * FACTOR));
@@ -461,7 +462,8 @@
   // Тачпад шлёт десятки мелких событий, а после пальцев ещё и инерцию. Без накопления
   // дельты и «хвоста» после анимации один жест прокрутки проскакивал 2-3 раздела подряд.
   var wheelAcc = 0, wheelDir = 0, wheelLastT = 0, wheelLocked = false;
-  var WHEEL_STEP = 90;      // порог «осознанного» жеста; у мыши один щелчок ≈100
+  var WHEEL_STEP = 35;      // накопленная дельта жеста: тачпад шлёт 1-3px за событие
+  var WHEEL_NOTCH = 90;     // одно крупное событие (щелчок колеса) = жест сразу
   var WHEEL_GAP = 250;      // тишина, после которой жест считается законченным
   window.addEventListener('wheel', function (e) {
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;
@@ -475,6 +477,7 @@
     if (quiet > WHEEL_GAP) { wheelAcc = 0; wheelLocked = false; }   // начался новый жест
     if (wheelLocked || animating) return;
     if (dir !== wheelDir) { wheelAcc = 0; wheelDir = dir; }
+    if (Math.abs(d) >= WHEEL_NOTCH) wheelAcc = WHEEL_STEP;   // колесо мыши: один щелчок = переход
     wheelAcc += Math.abs(d);
     if (wheelAcc < WHEEL_STEP) return;
     wheelAcc = 0;
