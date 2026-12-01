@@ -102,7 +102,8 @@
     menu.classList.remove('is-open');
     links().forEach(function (a) { a.classList.remove('reveal-in'); });
     animate(CLOSED, closedTop(), activeIndex() * SLOT, DUR_CLOSE, h0, t0, s0, function () {
-      menu.scrollTop = activeIndex() * SLOT;
+      // после закрытия доводим ленту до актуального пункта мягко, а не прыжком
+      recenter(true);
     });
   }
 
@@ -112,7 +113,7 @@
     if (animated) {
       var h0 = menu.getBoundingClientRect().height;
       if (h0 < 1) h0 = CLOSED;
-      animate(CLOSED, closedTop(), s, 150, h0, nav.getBoundingClientRect().top, menu.scrollTop);
+      animate(CLOSED, closedTop(), s, 260, h0, nav.getBoundingClientRect().top, menu.scrollTop);
     } else {
       stop();
       menu.style.height = '';
@@ -156,6 +157,13 @@
     if (!queued) { queued = true; requestAnimationFrame(checkProximity); }
   }, { passive: true });
 
+  // тап по пункту в раскрытом барабане: сначала мягко сворачиваем его,
+  // затем контроллер разделов делает переход
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('.nav-menu .nav-link[href^="#"]') : null;
+    if (a && opened) close();
+  }, true);
+
   nav.addEventListener('focusin', function () { if (!gameActive()) open(); });
   nav.addEventListener('focusout', function (e) { if (!nav.contains(e.relatedTarget)) close(); });
 
@@ -170,8 +178,9 @@
   gameObs.observe(document.body, { childList: true });
   var obs = new MutationObserver(function () {
     updateDists();
-    if (opened) { if (!navAnimating) nav.style.top = Math.round(openTop()) + 'px'; }
-    else recenter(true);
+    // в раскрытом состоянии не двигаем барабан: он уже показывает все пункты,
+    // а прыжок на 44px при смене активного и был тем самым «скачком»
+    if (!opened) recenter(true);
   });
   updateDists();
   links().forEach(function (a) { obs.observe(a, { attributes: true, attributeFilter: ['class'] }); });
@@ -350,7 +359,6 @@
     if (i === from) return;
     if (animating) return;
     animating = true;
-    var target = sections[i].offsetTop;
     goTo(i);
   }, true);
   window.addEventListener('wheel', function (e) {

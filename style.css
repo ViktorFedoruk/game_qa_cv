@@ -5285,3 +5285,11 @@ html body .avatar-overlay .overlay-image{
   }
   .m-slit-menu a.active{ transform: translateY(-1px); }
 }
+
+/* ============ Десктопный барабан: мягкая смена активного пункта ============ */
+.nav-menu .nav-link,
+.nav-menu .nav-link i,
+.nav-menu .nav-link .nav-label{
+  transition: color .30s cubic-bezier(.4,0,.2,1), opacity .30s cubic-bezier(.4,0,.2,1),
+              scale .30s cubic-bezier(.4,0,.2,1), transform .30s cubic-bezier(.4,0,.2,1) !important;
+}
