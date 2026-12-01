@@ -46,12 +46,6 @@
 
   nav.style.setProperty('--rail-win', WIN + 'px');
 
-  // засечка слота: стоит на месте, пока мимо едут пункты
-  var slotMarker = document.createElement('span');
-  slotMarker.className = 'nav-slot-marker';
-  slotMarker.setAttribute('aria-hidden', 'true');
-  nav.appendChild(slotMarker);
-
   function links() { return Array.prototype.slice.call(menu.querySelectorAll('.nav-link')); }
   function activeIndex() {
     var all = links();
@@ -382,10 +376,18 @@
     var target = sections[i].offsetTop;
     var start = window.pageYOffset;
     var delta = target - start;
-    if (Math.abs(delta) < 1) { flush(); return; }
+    if (Math.abs(delta) < 1) { animating = false; flush(); return; }
     if (STEP_DIP) { dipTo(target, flush); return; }
     // в тихом режиме переход мгновенный: на слабом GPU анимированный скролл всё равно рвётся
-    if (reduce.matches || STEP_INSTANT || liteMode()) { window.scrollTo(0, target); flush(); return; }
+    if (reduce.matches || STEP_INSTANT || liteMode()) {
+      window.scrollTo(0, target);
+      // без этого флаг пролёта оставался включённым: барабан замирал и переставал
+      // закрываться и реагировать на клики (мгновенный переход не запускает frame())
+      if (window.__drumFlightEnd) window.__drumFlightEnd();
+      animating = false;   // мгновенный путь не гоняет frame(), поэтому сбрасываем флаг вручную
+      flush();
+      return;
+    }
 
     var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
     var dur = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.abs(delta) * FACTOR));
