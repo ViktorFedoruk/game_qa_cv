@@ -257,6 +257,10 @@
   // ?step=instant — переход без анимации (один композит экрана вместо серии).
   // Нужно, чтобы на слабом GPU подобрать: анимированный переход или мгновенный.
   var STEP_INSTANT = /[?&]step=instant(&|$)/.test(location.search);
+  // ?scroll=native — обычная свободная прокрутка вместо переходов по разделам.
+  // На слабом GPU серия мгновенных прыжков на 768px читается хуже, чем плавный скролл.
+  var SCROLL_NATIVE = /[?&]scroll=native(&|$)/.test(location.search);
+  if (SCROLL_NATIVE) root.classList.add('scroll-native');
   // ?step=dip — мягкий переход «через затемнение»: дорогой композит экрана только один,
   // остальное — плавное изменение прозрачности одной шторки (её композитор тянет легче).
   var STEP_DIP = /[?&]step=dip(&|$)/.test(location.search);
@@ -466,6 +470,7 @@
   var WHEEL_NOTCH = 90;     // одно крупное событие (щелчок колеса) = жест сразу
   var WHEEL_GAP = 250;      // тишина, после которой жест считается законченным
   window.addEventListener('wheel', function (e) {
+    if (SCROLL_NATIVE) return;   // свободная прокрутка: отдаём событие браузеру
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
     var now = performance.now();

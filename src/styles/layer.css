@@ -3902,3 +3902,7 @@ html.bg-baked .bg-scene{
 }
 html.bg-baked .bg-scene .aurora,
 html.bg-baked .bg-scene .bg-grain{ display: none !important; }
+
+/* ?scroll=native — свободная прокрутка (для слабого GPU: лучше плавный скролл,
+   чем серия мгновенных прыжков на раздел). Снап при этом выключаем. */
+html.scroll-native{ scroll-snap-type: none !important; }
