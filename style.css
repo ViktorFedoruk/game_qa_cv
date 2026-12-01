@@ -5317,3 +5317,25 @@ html body .avatar-overlay .overlay-image{
 }
 
 #contact .availability-card .avail-time::before{ content:none !important; }
+
+/* ============ Фонарик у курсора ============ */
+@media (hover:hover) and (pointer:fine){
+  .cursor-glow{
+    position:fixed; left:0; top:0; width:420px; height:420px; border-radius:50%;
+    pointer-events:none; z-index:2; will-change:transform, opacity;
+    background:radial-gradient(circle, rgba(140,236,252,.20), rgba(103,232,249,.07) 38%, rgba(103,232,249,0) 66%);
+    filter:blur(18px); mix-blend-mode:screen;
+    opacity:0; transition:opacity .18s ease;
+  }
+  .sheen{ position:relative; }
+  .sheen-layer{
+    position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+    background:radial-gradient(240px circle at var(--lx,50%) var(--ly,50%),
+      rgba(160,235,250,.18), rgba(160,235,250,.05) 45%, transparent 68%);
+    opacity:0; transition:opacity .35s ease;
+  }
+  .sheen:hover .sheen-layer{ opacity:1; }
+}
+@media (prefers-reduced-motion: reduce){ .cursor-glow, .sheen-layer{ display:none !important; } }
+@media print{ .cursor-glow, .sheen-layer{ display:none !important; } }
+@media (max-width:1080px){ .cursor-glow, .sheen-layer{ display:none !important; } }

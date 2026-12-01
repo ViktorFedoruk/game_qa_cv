@@ -1546,3 +1546,73 @@
     image.addEventListener('pointerup', endDrag);
     image.addEventListener('pointercancel', endDrag);
 })();
+
+
+// «Фонарик» у курсора: мягкое пятно по странице и блик внутри карточек.
+// Только точный указатель, без reduced-motion, не на печати.
+(function cursorLight() {
+    if (!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    var SIZE = 420, HALF = SIZE / 2, K = 40;
+    var glow = document.createElement('div');
+    glow.className = 'cursor-glow';
+    glow.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(glow);
+
+    var gx = innerWidth / 2, gy = innerHeight / 2;
+    var tx = gx, ty = gy, raf = 0, last = 0, visible = false;
+
+    function place() {
+        glow.style.transform = 'translate3d(' + (gx - HALF).toFixed(1) + 'px,' + (gy - HALF).toFixed(1) + 'px,0)';
+    }
+    // экспоненциальное сглаживание по времени кадра: одинаково на 60 и 120 Гц
+    function frame(now) {
+        var dt = Math.min(48, last ? now - last : 16) / 1000;
+        last = now;
+        var a = 1 - Math.exp(-K * dt);
+        gx += (tx - gx) * a;
+        gy += (ty - gy) * a;
+        place();
+        if (Math.abs(tx - gx) > 0.35 || Math.abs(ty - gy) > 0.35) {
+            raf = requestAnimationFrame(frame);
+        } else {
+            raf = 0; last = 0; gx = tx; gy = ty; place();
+        }
+    }
+    function show() { visible = true; glow.style.opacity = '1'; }
+    function hide() { visible = false; glow.style.opacity = '0'; }
+
+    window.addEventListener('pointermove', function (e) {
+        tx = e.clientX; ty = e.clientY;
+        if (!visible) show();
+        if (!raf) raf = requestAnimationFrame(frame);
+    }, { passive: true });
+
+    // курсор ушёл из окна/вкладки — фонарик гаснет, а не висит в последней точке
+    document.addEventListener('pointerleave', hide);
+    window.addEventListener('pointerleave', hide);
+    document.addEventListener('pointerout', function (e) { if (!e.relatedTarget) hide(); });
+    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && !e.toElement) hide(); });
+    window.addEventListener('blur', hide);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) hide(); });
+    window.addEventListener('pointerenter', function () { if (!visible) show(); });
+
+    place();
+    show();
+
+    // блик внутри карточек: локальные координаты курсора в --lx/--ly
+    var hosts = document.querySelectorAll('.glass, .contact-card, .project-card, .availability-card');
+    Array.prototype.forEach.call(hosts, function (card) {
+        card.classList.add('sheen');
+        var layer = document.createElement('div');
+        layer.className = 'sheen-layer';
+        layer.setAttribute('aria-hidden', 'true');
+        card.appendChild(layer);
+        card.addEventListener('pointermove', function (e) {
+            var r = card.getBoundingClientRect();
+            card.style.setProperty('--lx', (((e.clientX - r.left) / r.width) * 100).toFixed(2) + '%');
+            card.style.setProperty('--ly', (((e.clientY - r.top) / r.height) * 100).toFixed(2) + '%');
+        }, { passive: true });
+    });
+})();
