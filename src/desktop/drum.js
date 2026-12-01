@@ -74,6 +74,47 @@
     raf = requestAnimationFrame(step);
   }
 
+  // «Барабан» в раскрытом виде: при переходе между разделами активная ячейка
+  // стоит на месте, а сквозь неё проезжают промежуточные пункты.
+  var flightRaf = 0;
+  function setActiveOnly(i) {
+    var all = links();
+    for (var k = 0; k < all.length; k++) all[k].classList.toggle('active', k === i);
+  }
+  function openTopFor(i) { return closedTop() - i * SLOT; }
+  function startDrumFlight(to) {
+    var from = activeIndex();
+    if (from === to) return;
+    var secs = Array.prototype.slice.call(document.querySelectorAll('.landing-section'));
+    if (!secs[to]) return;
+    var startY = window.pageYOffset;
+    var endY = secs[to].offsetTop;
+    var lastIdx = -1;
+    window.__drumFlight = true;
+    cancelAnimationFrame(flightRaf);
+    function step() {
+      var span = endY - startY;
+      var t = span === 0 ? 1 : (window.pageYOffset - startY) / span;
+      t = Math.max(0, Math.min(1, t));
+      var idxF = from + (to - from) * t;
+      nav.style.top = (closedTop() - idxF * SLOT).toFixed(2) + 'px';
+      var idx = Math.round(idxF);
+      if (idx !== lastIdx) { lastIdx = idx; setActiveOnly(idx); }
+      if (window.__drumFlight) { flightRaf = requestAnimationFrame(step); }
+      else {
+        setActiveOnly(to);
+        nav.style.top = Math.round(openTopFor(to)) + 'px';
+        checkProximity();
+      }
+    }
+    flightRaf = requestAnimationFrame(step);
+  }
+  window.__drumFlightEnd = function () {
+    window.__drumFlight = false;
+  };
+  window.__drumIsOpen = function () { return opened; };
+  window.__drumFlightStart = startDrumFlight;
+
   function open() {
     if (gameActive()) return;
     if (!mq.matches || opened) return;
@@ -91,6 +132,7 @@
   }
 
   function close() {
+    if (window.__drumFlight) return;
     if (!mq.matches || !opened) return;
     var h0 = menu.getBoundingClientRect().height;
     var t0 = nav.getBoundingClientRect().top;
@@ -156,13 +198,6 @@
     nearX = e.clientX; nearY = e.clientY;
     if (!queued) { queued = true; requestAnimationFrame(checkProximity); }
   }, { passive: true });
-
-  // тап по пункту в раскрытом барабане: сначала мягко сворачиваем его,
-  // затем контроллер разделов делает переход
-  document.addEventListener('click', function (e) {
-    var a = e.target && e.target.closest ? e.target.closest('.nav-menu .nav-link[href^="#"]') : null;
-    if (a && opened) close();
-  }, true);
 
   nav.addEventListener('focusin', function () { if (!gameActive()) open(); });
   nav.addEventListener('focusout', function (e) { if (!nav.contains(e.relatedTarget)) close(); });
@@ -329,6 +364,7 @@
       }
       if (p < 1) { raf = requestAnimationFrame(frame); return; }
       animating = false;
+      if (window.__drumFlight && window.__drumFlightEnd) window.__drumFlightEnd();
       window.__deckLockId = null;
       window.__deckLockUntil = 0;
       root.classList.remove('snap-off');
@@ -367,7 +403,12 @@
     if (i === from) return;
     if (animating) return;
     animating = true;
-    goTo(i, true);
+    if (window.__drumIsOpen && window.__drumIsOpen()) {
+      window.__drumFlightStart(i);
+      goTo(i, false);
+    } else {
+      goTo(i, true);
+    }
   }, true);
   window.addEventListener('wheel', function (e) {
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;

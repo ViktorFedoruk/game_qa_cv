@@ -310,6 +310,8 @@
             if (ticking) return;
             ticking = true;
             requestAnimationFrame(() => {
+                // в раскрытом барабане подсветкой управляет сам барабан
+                if (window.__drumFlight) { ticking = false; return; }
                 // десктопный барабан на время пролёта фиксирует выбранный раздел
                 if (window.__deckLockId) {
                     if (activeId !== window.__deckLockId) setActive(window.__deckLockId);
