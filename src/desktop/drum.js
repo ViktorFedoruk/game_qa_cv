@@ -410,10 +410,29 @@
       goTo(i, true);
     }
   }, true);
+  // Колесо и тачпад: один жест = один переход.
+  // Тачпад шлёт десятки мелких событий, а после пальцев ещё и инерцию. Без накопления
+  // дельты и «хвоста» после анимации один жест прокрутки проскакивал 2-3 раздела подряд.
+  var wheelAcc = 0, wheelDir = 0, wheelLastT = 0, wheelLocked = false;
+  var WHEEL_STEP = 90;      // порог «осознанного» жеста; у мыши один щелчок ≈100
+  var WHEEL_GAP = 250;      // тишина, после которой жест считается законченным
   window.addEventListener('wheel', function (e) {
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
-    intent(e.deltaY > 0 ? 1 : -1);
+    var now = performance.now();
+    // deltaMode: 0 — пиксели, 1 — строки, 2 — страницы
+    var d = e.deltaMode === 1 ? e.deltaY * 16 : (e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY);
+    var dir = d > 0 ? 1 : -1;
+    var quiet = now - wheelLastT;
+    wheelLastT = now;
+    if (quiet > WHEEL_GAP) { wheelAcc = 0; wheelLocked = false; }   // начался новый жест
+    if (wheelLocked || animating) return;
+    if (dir !== wheelDir) { wheelAcc = 0; wheelDir = dir; }
+    wheelAcc += Math.abs(d);
+    if (wheelAcc < WHEEL_STEP) return;
+    wheelAcc = 0;
+    wheelLocked = true;   // до конца жеста (пауза ≥250мс) больше не прыгаем
+    intent(dir);
   }, { passive: false });
 
   var lastKeyIntent = 0;
