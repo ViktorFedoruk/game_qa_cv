@@ -3746,7 +3746,7 @@ html body .avatar-overlay .overlay-image{
   box-shadow:none !important; max-width:none !important; max-height:none !important;
   transform:none !important; filter:none !important;
 }
-.avatar-overlay:not(.active):not(.closing) .overlay-frame{ opacity:0; }
+.avatar-overlay:not(.active) .overlay-frame{ opacity:0; }
 @media print{ .overlay-frame, .avatar-overlay{ display:none !important; } }
 
 

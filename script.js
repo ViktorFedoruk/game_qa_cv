@@ -821,7 +821,7 @@
             var insetY = Math.max(0, (r.h - r.w) / 2);
             return {
                 transform: 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + s0.toFixed(4) + ')',
-                clip: 'inset(' + insetY.toFixed(2) + 'px 0px round 50%)'
+                clip: 'inset(' + insetY.toFixed(2) + 'px 0px round ' + (r.w / 2).toFixed(1) + 'px)'
             };
         }
 
@@ -880,17 +880,27 @@
                 lockScroll(true);
                 setBackgroundInert(true);
 
+                // трансформ и маска живут с разными таймингами: маска приходит к кругу
+                // раньше, чтобы на финише не было «таблетки» и скачка в аватар
                 var anim = frame.animate([
-                    { transform: st.transform, clipPath: st.clip },
-                    { transform: 'translate3d(0,0,0) scale(1)', clipPath: OPEN_CLIP }
+                    { transform: st.transform },
+                    { transform: 'translate3d(0,0,0) scale(1)' }
                 ], { duration: dur, easing: EASE, fill: 'both' });
-                anims = [anim];
+                var clipAnim = frame.animate([
+                    { clipPath: st.clip },
+                    { clipPath: OPEN_CLIP }
+                ], { duration: Math.round(dur * 0.55), easing: 'ease-out', fill: 'both' });
+
+                frame.style.opacity = '0';
+                var fadeIn = frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out', fill: 'both' });
+                anims = [anim, clipAnim, fadeIn];
 
                 anim.finished.then(function () {
                     if (!overlay.classList.contains('active')) return;
                     frame.style.transform = '';
                     frame.style.clipPath = '';
                     frame.style.boxShadow = SHADOW;
+                    frame.style.opacity = '1';
                     stopAnims();
                 }).catch(function () {});
             };
@@ -909,7 +919,6 @@
 
             stopAnims();
             clearTimeout(inertTimer);
-            overlay.classList.add('closing');
             placeFrame(r);
             frame.style.transform = '';
             frame.style.clipPath = '';
@@ -917,11 +926,18 @@
 
             if (lastFocus && lastFocus.focus) lastFocus.focus();
 
+            frame.style.opacity = '1';
             var anim = frame.animate([
-                { transform: 'translate3d(0,0,0) scale(1)', clipPath: OPEN_CLIP },
-                { transform: st.transform, clipPath: st.clip }
+                { transform: 'translate3d(0,0,0) scale(1)' },
+                { transform: st.transform }
             ], { duration: dur, easing: 'cubic-bezier(.2,.9,.26,1)', fill: 'both' });
-            anims = [anim];
+            var clipAnim = frame.animate([
+                { clipPath: OPEN_CLIP },
+                { clipPath: st.clip }
+            ], { duration: Math.round(dur * 0.68), easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'both' });
+
+            var fadeOut = frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.round(dur * 0.34), delay: Math.round(dur * 0.58), easing: 'ease-in', fill: 'both' });
+            anims = [anim, clipAnim, fadeOut];
 
             // разблокируем страницу сразу: пересчёт происходит под непрозрачной подложкой,
             // поэтому в конце не будет ни скачка скроллбара, ни вспышки
@@ -930,15 +946,14 @@
                 setBackgroundInert(false);
             });
 
-            // подложку гасим раньше, чтобы к финишу она уже была прозрачной
-            setTimeout(function () { overlay.classList.remove('active'); }, Math.round(dur * 0.5));
+
 
             anim.finished.then(function () {
                 overlay.classList.remove('active');
-                overlay.classList.remove('closing');
                 frame.style.transform = '';
                 frame.style.clipPath = '';
                 frame.style.boxShadow = SHADOW;
+                frame.style.opacity = '0';
                 stopAnims();
             }).catch(function () {});
         }
