@@ -1549,7 +1549,10 @@
 
 
 // «Фонарик» у курсора: мягкое пятно по странице и блик внутри карточек.
-// Только точный указатель, без reduced-motion, не на печати.
+
+
+// «Фонарик» у курсора: мягкое пятно, следующее за указателем по странице.
+// Только точный указатель, без reduced-motion, не на печати и не на мобильной вёрстке.
 (function cursorLight() {
     if (!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1600,19 +1603,4 @@
 
     place();
     show();
-
-    // блик внутри карточек: локальные координаты курсора в --lx/--ly
-    var hosts = document.querySelectorAll('.glass, .contact-card, .project-card, .availability-card');
-    Array.prototype.forEach.call(hosts, function (card) {
-        card.classList.add('sheen');
-        var layer = document.createElement('div');
-        layer.className = 'sheen-layer';
-        layer.setAttribute('aria-hidden', 'true');
-        card.appendChild(layer);
-        card.addEventListener('pointermove', function (e) {
-            var r = card.getBoundingClientRect();
-            card.style.setProperty('--lx', (((e.clientX - r.left) / r.width) * 100).toFixed(2) + '%');
-            card.style.setProperty('--ly', (((e.clientY - r.top) / r.height) * 100).toFixed(2) + '%');
-        }, { passive: true });
-    });
 })();

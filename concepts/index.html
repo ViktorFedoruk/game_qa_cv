@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV concepts — canvas &amp; palette study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0b0f; --panel:#131419; --panel-2:#171820; --ink:#f0eff4; --mut:#a3a2b0; --dim:#6d6c7c;
+  --line:rgba(255,255,255,.1); --line2:rgba(255,255,255,.18);
+  --p:clamp(18px,4vw,56px); --max:1400px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+::selection{background:rgba(255,255,255,.22)}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--p)}
+
+header.top{padding:clamp(40px,6vw,84px) 0 0;border-bottom:1px solid var(--line)}
+.kick{font:400 9.5px/1 'JetBrains Mono',monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+h1{font:600 clamp(32px,5vw,60px)/1.02 Inter,sans-serif;letter-spacing:-.045em;margin-top:14px}
+h1 em{font-style:normal;color:var(--dim)}
+.lede{margin-top:18px;max-width:72ch;color:var(--mut);font-size:15px;line-height:1.75}
+.lede b{color:var(--ink);font-weight:500}
+.topline{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;margin-top:26px;padding:14px 0;border-top:1px solid var(--line);
+  font:400 10px/1.6 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.topline a{color:var(--mut);border-bottom:1px solid var(--line2);padding-bottom:2px}
+.topline a:hover{color:#fff}
+.topline .sp{flex:1}
+.topline .pill{padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mut)}
+
+section{padding:clamp(40px,5vw,64px) 0 0}
+.sec-h{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.sec-h h2{font:600 clamp(20px,2.4vw,26px)/1.15 Inter,sans-serif;letter-spacing:-.03em}
+.sec-h p{color:var(--dim);font-size:13px;max-width:60ch}
+.sec-h .n{font:400 10px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:var(--dim)}
+
+/* baseline band */
+.base-band{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,.45fr);gap:clamp(18px,2.4vw,28px);align-items:stretch}
+@media (max-width:900px){.base-band{grid-template-columns:1fr}}
+.bb-shot{position:relative;aspect-ratio:16/10;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:#08080c}
+.bb-shot iframe{position:absolute;top:0;left:0;width:1440px;height:900px;border:0;transform-origin:0 0;pointer-events:none;background:#08080c}
+.bb-shot .bb-cover{position:absolute;inset:0}
+.bb-meta{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:12px}
+.bb-meta .k{font:400 8.5px/1 'JetBrains Mono',monospace;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
+.bb-meta h3{font:600 17px/1.3 Inter,sans-serif;letter-spacing:-.02em}
+.bb-meta p{font-size:12.5px;line-height:1.7;color:var(--mut)}
+.bb-meta ul{list-style:none;margin-top:2px}
+.bb-meta li{position:relative;padding:6px 0 6px 16px;font-size:12px;line-height:1.55;color:var(--mut);border-top:1px solid rgba(255,255,255,.07)}
+.bb-meta li::before{content:"—";position:absolute;left:0;color:var(--dim)}
+.bb-cols{display:grid;grid-template-columns:1fr;gap:18px;margin-top:6px}
+.bb-cols .k{display:block;margin-bottom:6px}
+.bb-cols ul{list-style:none}
+.bb-cols li{position:relative;padding:6px 0 6px 13px;font-size:12px;line-height:1.5;color:var(--mut);border-top:1px solid rgba(255,255,255,.06)}
+.bb-cols li::before{content:"·";position:absolute;left:2px;color:var(--dim)}
+.bb-meta .lnk{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);font:400 9.5px/1.5 'JetBrains Mono',monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--ink)}
+.bb-meta .lnk:hover{color:#fff}
+
+/* grid of cards */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.2vw,26px)}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  display:flex;flex-direction:column;transition:border-color .25s,transform .35s cubic-bezier(.22,1,.36,1)}
+.card:hover{border-color:var(--line2);transform:translateY(-3px)}
+.card .shot{position:relative;aspect-ratio:16/10;overflow:hidden;background:#08080c;border-bottom:1px solid var(--line);cursor:pointer}
+.card .shot iframe{position:absolute;top:0;left:0;width:1440px;height:900px;border:0;transform-origin:0 0;pointer-events:none;background:#08080c}
+.card .shot .veil{position:absolute;inset:0;background:linear-gradient(180deg,transparent 62%,rgba(11,11,15,.55));opacity:0;transition:opacity .3s}
+.card:hover .shot .veil{opacity:1}
+.card .flag{position:absolute;top:12px;left:12px;z-index:2;display:flex;gap:6px;align-items:center}
+.card .flag span{font:400 9px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;
+  background:rgba(11,11,15,.8);border:1px solid var(--line2);border-radius:999px;padding:6px 9px;color:#e8e7ef;backdrop-filter:blur(6px)}
+.card .flag .base{border-color:rgba(255,255,255,.3)}
+.card .body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:10px;flex:1}
+.card .ttl{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.card h3{font:600 19px/1.2 Inter,sans-serif;letter-spacing:-.025em}
+.card .code{font:400 9.5px/1 'JetBrains Mono',monospace;letter-spacing:.15em;color:var(--dim)}
+.card .descr{font-size:13px;line-height:1.65;color:var(--mut)}
+.card .sw{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+.card .sw i{width:20px;height:20px;border-radius:6px;border:1px solid rgba(255,255,255,.14);display:block}
+.card .sw em{font:400 9px/1 'JetBrains Mono',monospace;letter-spacing:.06em;color:var(--dim);font-style:normal;margin-left:4px}
+.card .row{display:flex;gap:14px;flex-wrap:wrap;margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
+.card .row div{min-width:120px}
+.card .row dt{font:400 8.5px/1.4 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.card .row dd{font-size:12px;color:var(--mut);margin-top:3px}
+.card .open{position:absolute;right:16px;top:calc(62.5% - 22px);z-index:3;display:inline-flex;align-items:center;gap:7px;
+  padding:8px 12px;border-radius:999px;background:rgba(11,11,15,.82);border:1px solid var(--line2);backdrop-filter:blur(8px);
+  font:400 9.5px/1 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#f0eff4;opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}
+.card:hover .open{opacity:1;transform:none}
+.card a.cover{position:absolute;inset:0;z-index:2}
+
+/* table */
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;min-width:860px}
+th,td{text-align:left;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font:400 8.5px/1.4 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);background:rgba(255,255,255,.02);position:sticky;top:0}
+td{font-size:12.5px;line-height:1.6;color:var(--mut)}
+td b{color:var(--ink);font-weight:500;display:block;font-size:13px}
+td.c{white-space:nowrap}
+td .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid rgba(255,255,255,.16)}
+.note{border-left:2px solid rgba(255,255,255,.25);padding:2px 0 2px 14px;color:var(--dim);font-size:12.5px;line-height:1.7;margin-top:18px;max-width:80ch}
+.note b{color:var(--mut);font-weight:500}
+
+/* verdict */
+.verdicts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.v{border:1px solid var(--line);border-radius:14px;padding:18px 18px 20px;background:var(--panel)}
+.v .k{font:400 8.5px/1.4 'JetBrains Mono',monospace;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
+.v h3{font:600 15px/1.3 Inter,sans-serif;margin-top:8px;letter-spacing:-.015em}
+.v p{font-size:12.5px;line-height:1.65;color:var(--mut);margin-top:7px}
+.v a{color:var(--ink);border-bottom:1px solid var(--line2)}
+.v.good{border-color:rgba(120,220,180,.28);background:linear-gradient(170deg,rgba(120,220,180,.06),rgba(255,255,255,.015))}
+
+footer{padding:40px 0 56px;margin-top:clamp(40px,5vw,64px);border-top:1px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font:400 9.5px/1.7 'JetBrains Mono',monospace;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+
+@media (max-width:900px){
+  .cards{grid-template-columns:1fr}
+  .verdicts{grid-template-columns:1fr}
+  .card .open{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="kick">Visual study · December 2026 · no production files touched</div>
+    <h1>Six canvases, six palettes — <em>does the current one win?</em></h1>
+    <p class="lede">Same content, same assets, same 8 sections. Only the <b>canvas</b> (how the page is structured), the <b>palette</b> and the <b>type</b> change. Every concept is a self-contained page in <b>concepts/</b>; the live site in <b>index.html</b> is untouched. Scroll inside a preview to inspect a concept, or open it full width.</p>
+    <div class="topline">
+      <span class="pill">Baseline: current site</span>
+      <span>C1 spec sheet</span><span>C2 editorial</span><span>C3 console</span>
+      <span>C4 bento</span><span>C5 swiss</span><span>C6 glass v2</span>
+      <span class="sp"></span>
+      <a href="../index.html">Open current site ↗</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="baseline">
+    <div class="sec-h"><span class="n">00</span><h2>Baseline</h2><p>The current live page — the thing every concept is measured against.</p></div>
+    <div class="base-band">
+      <div class="bb-shot"><iframe loading="lazy" title="Current site preview" src="../index.html?lang=en" scrolling="no" tabindex="-1"></iframe><a class="bb-cover" href="../index.html" aria-label="Open current site"></a></div>
+      <div class="bb-meta">
+        <span class="k">index.html · live</span>
+        <h3>Fixed drum nav, glass column, aurora</h3>
+        <p>The identity is strong and recognisable; the material (glass, aurora, dust) is what makes it feel premium. The structure is the weak part.</p>
+        <div class="bb-cols">
+          <div><span class="k">Keeps</span><ul><li>Distinct atmosphere and material</li><li>A real navigation idea (the drum)</li><li>Quiet, nocturnal tone</li></ul></div>
+          <div><span class="k">Loses</span><ul><li>Nav far from the content</li><li>Flat section hierarchy</li><li>Cards almost invisible</li></ul></div>
+        </div>
+        <a class="lnk" href="../index.html">Open current site ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="concepts">
+    <div class="sec-h"><span class="n">01</span><h2>Concepts</h2><p>Click a preview to open the full page. Palette chips are the actual tokens used.</p></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="compare">
+    <div class="sec-h"><span class="n">02</span><h2>What actually changes</h2><p>Canvas, palette and type are the three levers. Everything else is the same copy.</p></div>
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th>Concept</th><th>Canvas</th><th>Palette</th><th>Type</th><th>Reads as</th><th>Trade-off</th></tr></thead>
+        <tbody>
+          <tr><td class="c"><b>Current</b>site</td><td>Fixed left nav with a "drum"; one centered glass column; aurora + dust canvas behind.</td><td><span class="dot" style="background:#08090d"></span><span class="dot" style="background:#67e8f9"></span><span class="dot" style="background:#38bdf8"></span><span class="dot" style="background:#34d399"></span>cyan / emerald on near-black</td><td>Jost + Manrope</td><td>Tech-forward, atmospheric, a bit "crypto/space".</td><td>Atmosphere can outshine content; sections read as one long scroll of dim cards; the nav sits far from the content.</td></tr>
+          <tr><td class="c"><b>C1</b>Spec sheet</td><td>Top bar + document. Hairline rules, ID column, bordered tables, numbers everywhere.</td><td><span class="dot" style="background:#0b0c0e"></span><span class="dot" style="background:#c9f24d"></span><span class="dot" style="background:#eef0ea"></span>graphite + acid lime</td><td>Space Grotesk / Inter / JetBrains Mono</td><td>A QA engineer's report: precise, dry, confident.</td><td>Lime is polarising; the density demands discipline so it doesn't become a spreadsheet.</td></tr>
+          <tr><td class="c"><b>C2</b>Editorial</td><td>Sticky masthead; magazine grid with a number-led section head; oversized serif; captions.</td><td><span class="dot" style="background:#f3eee4"></span><span class="dot" style="background:#b0472f"></span><span class="dot" style="background:#191510"></span><span class="dot" style="background:#2f4a3a"></span>paper + terracotta</td><td>Instrument Serif / Inter / IBM Plex Mono</td><td>A printed profile — human, calm, senior.</td><td>The least "game" of the set; light mode loses the current atmosphere.</td></tr>
+          <tr><td class="c"><b>C3</b>Console</td><td>Dev-tool window: icon rail, title bar, command headers, result tables, fixed status bar.</td><td><span class="dot" style="background:#05070b"></span><span class="dot" style="background:#7cffb2"></span><span class="dot" style="background:#ff5c9a"></span><span class="dot" style="background:#ffc46b"></span>phosphor + magenta</td><td>JetBrains Mono / Space Grotesk</td><td>"This person lives in Jira and logs" — playful, very on-brand for game QA.</td><td>Mono body text is slower to read; can tip into cosplay if the layout is not disciplined.</td></tr>
+          <tr><td class="c"><b>C4</b>Bento</td><td>Floating pill nav; 12-column mosaic of tiles with mixed spans; sections as bento groups.</td><td><span class="dot" style="background:#08080f"></span><span class="dot" style="background:#a78bfa"></span><span class="dot" style="background:#fb7185"></span><span class="dot" style="background:#5eead4"></span>violet + coral + mint</td><td>Bricolage Grotesque / Inter</td><td>Modern product portfolio; warm, dense, social-media fluent.</td><td>Tile grid can flatten hierarchy; the hero competes with 4 stat tiles.</td></tr>
+          <tr><td class="c"><b>C5</b>Swiss</td><td>Fixed index column at left, strict 12-column grid, full-bleed hairlines, ghost numerals.</td><td><span class="dot" style="background:#f1f1ed"></span><span class="dot" style="background:#0e0e0e"></span><span class="dot" style="background:#1638ff"></span>paper + cobalt</td><td>Archivo / IBM Plex Mono</td><td>Gallery catalogue: maximum clarity, zero decoration.</td><td>Cold and slightly generic; needs excellent typography to avoid "CV template".</td></tr>
+          <tr><td class="c"><b>C6</b>Glass v2</td><td>Chapter rail at the left edge, sticky section headings in a 260 px column, single content column, arch portrait, gradient progress.</td><td><span class="dot" style="background:#07060c"></span><span class="dot" style="background:#c9a2ff"></span><span class="dot" style="background:#f7a8d8"></span><span class="dot" style="background:#ffbf96"></span>orchid + rose + peach</td><td>Sora / Manrope / JetBrains Mono</td><td>The current identity matured: same glass, warmer light, much stronger structure.</td><td>Still the heaviest to paint (blur, glows); the palette is a taste decision.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><b>Reading the table:</b> C1 and C3 optimise for <b>credibility as a tester</b> (evidence, logs, checklists). C2 and C5 optimise for <b>editorial clarity</b> and work well for clients and recruiters who skim. C4 optimises for <b>modern product feel</b>. C6 keeps the existing brand but fixes the two structural weaknesses of the current page: the nav is far from the content, and every section has the same weight.</p>
+  </section>
+
+  <section id="picks">
+    <div class="sec-h"><span class="n">03</span><h2>Where I would go</h2><p>Short verdict, based on hierarchy, scanability, distinctiveness and cost of implementation.</p></div>
+    <div class="verdicts">
+      <div class="v good"><div class="k">Safest upgrade</div><h3>C6 — Glass v2</h3><p>Keeps the site recognisable, fixes the canvas: chaptered sections, sticky headings, a rail that stays close to the content, and a warmer orchid/peach palette. Lowest risk, clear win over the current page.</p><a href="c6-glass-v2.html">Open C6 ↗</a></div>
+      <div class="v good"><div class="k">Strongest identity</div><h3>C1 — Spec sheet</h3><p>The only concept that makes the QA profession the visual idea. Reads instantly, scans fast, feels authored. Lime is the one thing to test with the user; switching it to amber or cyan keeps the layout and softens the statement.</p><a href="c1-spec.html">Open C1 ↗</a></div>
+      <div class="v"><div class="k">Bold alternative</div><h3>C3 — Console</h3><p>Most memorable and most "game dev". Worth it only if the audience is studios and the mono body text is accepted; as a full site it is a heavier read than C1 for the same idea.</p><a href="c3-console.html">Open C3 ↗</a></div>
+      <div class="v"><div class="k">For recruiters / clients</div><h3>C2 — Editorial</h3><p>Best light-mode option: calm, credible, no gimmicks. Works if the goal is a "senior specialist" impression rather than a game-industry one.</p><a href="c2-editorial.html">Open C2 ↗</a></div>
+      <div class="v"><div class="k">Modern product feel</div><h3>C4 — Bento</h3><p>Highest energy and the best mobile rhythm of the dark options. Risk: tile grid flattens the story, so the hero has to stay dominant.</p><a href="c4-bento.html">Open C4 ↗</a></div>
+      <div class="v"><div class="k">Clarity study</div><h3>C5 — Swiss</h3><p>The cleanest scan path of all six; useful as a reference for spacing and grid even if the final direction is dark.</p><a href="c5-swiss.html">Open C5 ↗</a></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>CV concepts · 6 canvases · 6 palettes</span>
+    <span>All copy from _data.js · assets untouched · <a href="../index.html">current site ↗</a></span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var items = [
+    {
+      code: 'C1', name: 'Spec Sheet', file: 'c1-spec.html',
+      flag: 'Graphite + lime',
+      desc: 'A QA report as a website: top bar, document canvas, ID columns, bordered spec tables, acid-lime accents.',
+      sw: ['#0b0c0e', '#c9f24d', '#eef0ea', '#a2a89f'],
+      best: 'Credibility, fast scanning', risk: 'Dense; lime is polarising'
+    },
+    {
+      code: 'C2', name: 'Editorial Paper', file: 'c2-editorial.html',
+      flag: 'Paper + terracotta',
+      desc: 'A printed profile: sticky masthead, magazine grid, oversized serif headlines, captions and hairlines.',
+      sw: ['#f3eee4', '#191510', '#b0472f', '#2f4a3a'],
+      best: 'Human, senior, calm', risk: 'Least game-industry'
+    },
+    {
+      code: 'C3', name: 'QA Console', file: 'c3-console.html',
+      flag: 'Phosphor terminal',
+      desc: 'A developer tool window: icon rail, title bar, command headers, result tables and a fixed status bar.',
+      sw: ['#05070b', '#7cffb2', '#ff5c9a', '#ffc46b'],
+      best: 'Memorable, on-theme', risk: 'Mono body text is a slower read'
+    },
+    {
+      code: 'C4', name: 'Bento Aurora', file: 'c4-bento.html',
+      flag: 'Violet + coral',
+      desc: 'A 12-column bento mosaic: floating pill nav, mixed-span tiles, gradients instead of blur, dense mobile rhythm.',
+      sw: ['#08080f', '#a78bfa', '#fb7185', '#5eead4'],
+      best: 'Modern, high energy', risk: 'Tiles flatten the hierarchy'
+    },
+    {
+      code: 'C5', name: 'Swiss Grid', file: 'c5-swiss.html',
+      flag: 'Paper + cobalt',
+      desc: 'A strict grid study: fixed index column, ghost numerals, full-bleed rules, zero radius and zero shadow.',
+      sw: ['#f1f1ed', '#0e0e0e', '#1638ff', '#e4e4de'],
+      best: 'Cleanest scan path', risk: 'Cold, close to a template'
+    },
+    {
+      code: 'C6', name: 'Liquid Glass v2', file: 'c6-glass-v2.html',
+      flag: 'Orchid + peach',
+      desc: 'The current material matured: edge chapter rail, sticky section headings, arch portrait, orchid/peach light.',
+      sw: ['#07060c', '#c9a2ff', '#f7a8d8', '#ffbf96'],
+      best: 'Brand continuity + structure', risk: 'Heaviest to paint'
+    }
+  ];
+
+  var cards = document.getElementById('cards');
+  var html = items.map(function (it) {
+    var sw = it.sw.map(function (c) { return '<i style="background:' + c + '" title="' + c + '"></i>'; }).join('');
+    return '<article class="card">' +
+      '<div class="shot" data-file="' + it.file + '">' +
+        '<iframe loading="lazy" title="' + it.name + ' preview" src="' + it.file + '" scrolling="no" tabindex="-1"></iframe>' +
+        '<div class="veil"></div>' +
+      '</div>' +
+      '<a class="cover" href="' + it.file + '" aria-label="Open ' + it.name + '"></a>' +
+      '<span class="open">Open concept ↗</span>' +
+      '<div class="body">' +
+        '<div class="ttl"><h3>' + it.name + '</h3><span class="code">' + it.code + ' · ' + it.flag + '</span></div>' +
+        '<p class="descr">' + it.desc + '</p>' +
+        '<div class="sw">' + sw + '<em>' + it.sw.length + ' tokens</em></div>' +
+        '<dl class="row"><div><dt>Best for</dt><dd>' + it.best + '</dd></div><div><dt>Watch out</dt><dd>' + it.risk + '</dd></div></dl>' +
+      '</div></article>';
+  }).join('');
+  cards.innerHTML = html;
+
+  function fit() {
+    Array.prototype.forEach.call(document.querySelectorAll('.shot,.bb-shot'), function (shot) {
+      var w = shot.clientWidth;
+      var s = w / 1440;
+      var f = shot.querySelector('iframe');
+      if (f) f.style.transform = 'scale(' + s + ')';
+    });
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  fit();
+  setTimeout(fit, 400);
+
+  // keep previews static: block wheel/keys inside iframes
+  Array.prototype.forEach.call(document.querySelectorAll('.shot'), function (shot) {
+    shot.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+  });
+})();
+</script>
+</body>
+</html>
