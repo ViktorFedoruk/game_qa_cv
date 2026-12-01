@@ -478,10 +478,26 @@
             ctx.globalAlpha = 1;
         }
 
+        // На слабом железе (в т.ч. когда браузер уходит в программный композитор)
+        // пыль — самый дорогой слой: полноэкранный canvas перерисовывается каждый кадр.
+        // Даём снаружи ручку, чтобы перевести её в «редкий» режим.
+        let dustStopped = false;
+        window.__dustStop = function () {
+            dustStopped = true;
+            if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        };
+        window.__dustResume = function () {
+            if (!dustStopped) return;
+            dustStopped = false;
+            lastT = 0;
+            if (!rafId) rafId = requestAnimationFrame(loop);
+        };
+
         function loop(t) {
             const dt = lastT ? Math.min(50, t - lastT) / 16.667 : 1;
             lastT = t;
             draw(t, dt);
+            if (dustStopped) { rafId = null; return; }
             rafId = requestAnimationFrame(loop);
         }
 
@@ -1638,4 +1654,77 @@
 
     place();
     show();
+})();
+
+// ==================== АДАПТАЦИЯ ПОД СЛАБОЕ ЖЕЛЕЗО ====================
+// Бывает, что браузер уходит в программный композитор (Chrome на старых Mac/Intel
+// с выключенным GPU-композитингом). Тогда каждый кадр — копирование всех слоёв,
+// и анимированные авроры + полноэкранный canvas пыли съедают кадры.
+// Меряем кадры сразу после загрузки: если 60 fps не держатся — гасим фоновое движение.
+(function adaptToWeakGpu() {
+    var root = document.documentElement;
+    try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+    var attempts = 0;
+
+    function measure(done) {
+        var frames = [], last = 0, cancelled = false;
+        function onInput() { cancelled = true; }
+        function stopListen() {
+            window.removeEventListener("wheel", onInput, true);
+            window.removeEventListener("keydown", onInput, true);
+            window.removeEventListener("touchstart", onInput, true);
+        }
+        window.addEventListener("wheel", onInput, true);
+        window.addEventListener("keydown", onInput, true);
+        window.addEventListener("touchstart", onInput, true);
+        function tick(t) {
+            if (cancelled) { stopListen(); done(null); return; }
+            if (last) frames.push(t - last);
+            last = t;
+            if (frames.length < 45) { requestAnimationFrame(tick); return; }
+            stopListen();
+            frames.sort(function (a, b) { return a - b; });
+            done(frames[Math.floor(frames.length / 2)]);
+        }
+        requestAnimationFrame(tick);
+    }
+
+    function enable() {
+        root.classList.add("perf-lite");
+        if (window.__dustStop) window.__dustStop();
+        window.__perfLite = true;
+    }
+
+    function start() {
+        attempts++;
+        setTimeout(function () {
+            measure(function (med) {
+                if (med === null) { if (attempts < 3) start(); return; }
+                if (med > 21) enable();   // медиана хуже ~48 fps — гасим фон
+            });
+        }, 900);
+    }
+
+    // ручное включение для проверки на конкретной машине: ?lite=1
+    var forced = /[?&]lite=1(&|$)/.test(location.search) || /(^|#)lite$/.test(location.hash);
+    if (forced) {
+        if (document.readyState === "complete") enable(); else window.addEventListener("load", enable);
+        return;
+    }
+
+    // плюс страховка: если первый же жест/переход оказался медленным — тоже гасим фон
+    var probed = false;
+    function probeOnce() {
+        if (probed) return;
+        probed = true;
+        measure(function (med) { if (med !== null && med > 21) enable(); });
+    }
+    window.addEventListener("wheel", probeOnce, { passive: true, once: true });
+    window.addEventListener("touchstart", probeOnce, { passive: true, once: true });
+    window.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") probeOnce();
+    }, { once: true });
+
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start);
 })();

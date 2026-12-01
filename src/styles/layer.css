@@ -3885,3 +3885,11 @@ html body .avatar-overlay .overlay-image{
   html body #mainContent .responsibilities h4{ font-size:11px !important; }
   html body #mainContent .item-desc, html body #mainContent .resp-tag, html body #mainContent .project-role{ font-size:12.4px !important; line-height:1.55 !important; }
 }
+
+/* ===== РЕЖИМ ДЛЯ СЛАБОГО ЖЕЛЕЗА (включается из script.js по факту просадки) =====
+   Когда браузер не держит кадры (программный композитор и т.п.), гасим фоновое
+   движение: дрейф аврор, пыль и фонарик перестают стоить по кадру. Обычные машины
+   этот режим не получают — там визуал остаётся прежним. */
+html.perf-lite .aurora{ animation-play-state: paused !important; will-change: auto !important; }
+html.perf-lite .cursor-glow{ display: none !important; }
+html.perf-lite #dustCanvas{ display: none !important; }
