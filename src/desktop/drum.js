@@ -36,7 +36,11 @@
   // ---------------------------------------------------------------------------
   var SLOT = 44;
   var N = links().length;
-  var WIN = N * SLOT + SLOT;          // прорезь: n слотов + по половине сверху и снизу
+  // Окно под полный список: при раскрытии трек не двигается, поэтому активный
+  // пункт не уезжает из-под курсора. На коротких экранах — fallback на центрирование.
+  var FULL = 2 * ((N - 1) * SLOT + SLOT / 2);
+  function fits() { return FULL <= window.innerHeight - 80; }
+  var WIN = fits() ? FULL : N * SLOT + SLOT;
   var opened = false;
   var flightRaf = 0;
 
@@ -55,7 +59,7 @@
     return 0;
   }
   function yClosed(i) { return -(i * SLOT + SLOT / 2); }
-  function yOpen() { return -(N * SLOT) / 2; }
+  function yOpen() { return fits() ? yClosed(activeIndex()) : -(N * SLOT) / 2; }
   function centerY() { return window.innerHeight / 2; }
 
   function applyY(y) {
@@ -119,6 +123,11 @@
     menu.classList.remove('is-expanded', 'is-open');
     clearIntent();
     suppressUntil = performance.now() + 700;
+    // ставим трек в закрытую позицию мгновенно, чтобы пролёт не разворачивал закрытие
+    menu.classList.add('is-snap');
+    applyY(yClosed(activeIndex()));
+    void menu.offsetHeight;
+    menu.classList.remove('is-snap');
   };
   window.__drumSync = function (animate) { sync(animate); };
 
@@ -151,8 +160,8 @@
     return {
       left: nav.offsetLeft - 12,
       right: nav.offsetLeft + nav.offsetWidth + 12,
-      top: mid - WIN / 2 - 24,
-      bottom: mid + WIN / 2 + 24
+      top: mid - (SLOT * 5) / 2 - 24,
+      bottom: mid + (SLOT * 5) / 2 + 24
     };
   }
   function distanceToNav() {
