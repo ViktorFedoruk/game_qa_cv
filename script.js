@@ -859,6 +859,9 @@
             overlayImage.src = avatar.currentSrc || avatar.src;
             overlay.classList.remove('closing');
             overlay.classList.add('active');
+            // подложка сразу непрозрачная и без CSS-перехода: гаснет только вручную, в такт морфу
+            backdrop.style.transition = 'none';
+            backdrop.style.opacity = '1';
             closeBtn.focus();
             stopAnims();
             clearTimeout(inertTimer);
@@ -937,7 +940,16 @@
             ], { duration: Math.round(dur * 0.68), easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'both' });
 
             var fadeOut = frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.round(dur * 0.34), delay: Math.round(dur * 0.58), easing: 'ease-in', fill: 'both' });
-            anims = [anim, clipAnim, fadeOut];
+
+            // затемнение уходим плавно и ДО конца морфа, чтобы в момент посадки страница
+            // уже проявлялась, а не вспыхивала после снятия класса
+            backdrop.style.transition = 'none';
+            var fadeBackdrop = backdrop.animate([
+                { opacity: 1 },
+                { opacity: 0 }
+            ], { duration: Math.round(dur * 0.55), delay: Math.round(dur * 0.38), easing: 'ease-in-out', fill: 'both' });
+
+            anims = [anim, clipAnim, fadeOut, fadeBackdrop];
 
             // разблокируем страницу сразу: пересчёт происходит под непрозрачной подложкой,
             // поэтому в конце не будет ни скачка скроллбара, ни вспышки
@@ -954,6 +966,7 @@
                 frame.style.clipPath = '';
                 frame.style.boxShadow = SHADOW;
                 frame.style.opacity = '0';
+                backdrop.style.opacity = '0';
                 stopAnims();
             }).catch(function () {});
         }
@@ -1484,7 +1497,9 @@
         var on = overlay.classList.contains('active');
         if (!on) {
             frame.style.transform = '';
-            if (backdrop) backdrop.style.opacity = '';
+            // не сбрасываем в '', иначе на мобилке без своей opacity-правил
+            // подложка остаётся opacity:1 и экран «темнеет» после закрытия
+            if (backdrop) backdrop.style.opacity = '0';
         }
     }).observe(overlay, { attributes: true, attributeFilter: ['class'] });
 
