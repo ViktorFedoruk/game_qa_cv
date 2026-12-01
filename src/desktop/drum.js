@@ -260,7 +260,9 @@
   // ?scroll=native — обычная свободная прокрутка вместо переходов по разделам.
   // На слабом GPU серия мгновенных прыжков на 768px читается хуже, чем плавный скролл.
   var SCROLL_NATIVE = /[?&]scroll=native(&|$)/.test(location.search);
-  if (SCROLL_NATIVE) root.classList.add('scroll-native');
+  // ?scroll=deck — вернуть прыжки по разделам даже в тихом режиме
+  var SCROLL_DECK = /[?&]scroll=deck(&|$)/.test(location.search);
+  if (SCROLL_NATIVE || SCROLL_DECK) root.classList.add(SCROLL_DECK ? 'scroll-deck' : 'scroll-native');
   // ?step=dip — мягкий переход «через затемнение»: дорогой композит экрана только один,
   // остальное — плавное изменение прозрачности одной шторки (её композитор тянет легче).
   var STEP_DIP = /[?&]step=dip(&|$)/.test(location.search);
@@ -470,7 +472,9 @@
   var WHEEL_NOTCH = 90;     // одно крупное событие (щелчок колеса) = жест сразу
   var WHEEL_GAP = 250;      // тишина, после которой жест считается законченным
   window.addEventListener('wheel', function (e) {
-    if (SCROLL_NATIVE) return;   // свободная прокрутка: отдаём событие браузеру
+    // В тихом режиме прокрутка по умолчанию свободная (как на обычных сайтах):
+    // перехват колеса на слабом GPU даёт «нужно уверенно проводить по тачпаду».
+    if (SCROLL_NATIVE || (liteMode() && !SCROLL_DECK)) return;
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
     var now = performance.now();
