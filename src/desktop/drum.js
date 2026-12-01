@@ -28,60 +28,59 @@
     Array.prototype.forEach.call(document.querySelectorAll('.landing-section'), function (s) { s.classList.add('is-in'); });
   }
 
+  // ---------------------------------------------------------------------------
+  // Барабан: окно фиксированной высоты + трек на transform.
+  // Раньше каждый кадр писались nav.top, height меню, height нава и scrollTop —
+  // это пересчёт раскладки в кадре (18 layout на раскрытие). Теперь двигается
+  // только transform у одного трека.
+  // ---------------------------------------------------------------------------
   var SLOT = 44;
-  var CLOSED = 220;
-  var OPEN = 528;
-  var HALF = 110;
-  var CONTENT = 528;
-  var DUR_OPEN = 300;
-  var DUR_CLOSE = 420;
-  var raf = null;
+  var N = links().length;
+  var WIN = N * SLOT + SLOT;          // прорезь: n слотов + по половине сверху и снизу
   var opened = false;
+  var flightRaf = 0;
+
+  nav.style.setProperty('--rail-win', WIN + 'px');
+
+  // засечка слота: стоит на месте, пока мимо едут пункты
+  var slotMarker = document.createElement('span');
+  slotMarker.className = 'nav-slot-marker';
+  slotMarker.setAttribute('aria-hidden', 'true');
+  nav.appendChild(slotMarker);
 
   function links() { return Array.prototype.slice.call(menu.querySelectorAll('.nav-link')); }
   function activeIndex() {
-    var i = links().findIndex(function (a) { return a.classList.contains('active'); });
-    return i < 0 ? 0 : i;
-  }
-  function centerY() { return window.innerHeight / 2; }
-  function closedTop() { return centerY() - HALF; }
-  function openTop() { return closedTop() - activeIndex() * SLOT; }
-  function maxScroll(h) { return Math.max(0, CONTENT - h); }
-  function ease(t) { return 1 - Math.pow(1 - t, 2); }
-  var navAnimating = false;
-  function stop() { if (raf) { cancelAnimationFrame(raf); raf = null; } navAnimating = false; }
-
-  function animate(h1, t1, s1, dur, h0, t0, s0, done) {
-    stop();
-    navAnimating = true;
-    var t0ms = performance.now();
-    menu.style.height = h0 + 'px';
-    function step(t) {
-      var p = Math.min(1, (t - t0ms) / dur);
-      var e = ease(p);
-      var h = h0 + (h1 - h0) * e;
-      nav.style.top = (t0 + (t1 - t0) * e).toFixed(2) + 'px';
-      menu.style.height = h.toFixed(1) + 'px';
-      nav.style.height = h.toFixed(1) + 'px';
-      menu.scrollTop = Math.round(Math.max(0, Math.min(maxScroll(h), s0 + (s1 - s0) * e)));
-      if (p < 1) { raf = requestAnimationFrame(step); return; }
-      raf = null;
-      menu.style.height = '';
-      nav.style.height = '';
-      navAnimating = false;
-      if (done) done();
-    }
-    raf = requestAnimationFrame(step);
-  }
-
-  // «Барабан» в раскрытом виде: при переходе между разделами активная ячейка
-  // стоит на месте, а сквозь неё проезжают промежуточные пункты.
-  var flightRaf = 0;
-  function setActiveOnly(i) {
     var all = links();
-    for (var k = 0; k < all.length; k++) all[k].classList.toggle('active', k === i);
+    for (var k = 0; k < all.length; k++) if (all[k].classList.contains('active')) return k;
+    return 0;
   }
-  function openTopFor(i) { return closedTop() - i * SLOT; }
+  function yClosed(i) { return -(i * SLOT + SLOT / 2); }
+  function yOpen() { return -(N * SLOT) / 2; }
+  function centerY() { return window.innerHeight / 2; }
+
+  function applyY(y) {
+    menu.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
+  }
+  function sync(animate) {
+    if (!mq.matches) return;
+    if (animate === false) menu.classList.add('is-snap');
+    applyY(opened ? yOpen() : yClosed(activeIndex()));
+    if (animate === false) { void menu.offsetHeight; menu.classList.remove('is-snap'); }
+  }
+
+  function setActive(i) {
+    var all = links();
+    for (var k = 0; k < all.length; k++) {
+      var a = all[k];
+      a.classList.toggle('active', k === i);
+      if (k === i) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+      a.setAttribute('data-dist', String(Math.min(4, Math.abs(k - i))));
+    }
+  }
+  function setActiveOnly(i) { setActive(i); }
+
+  // пролёт: трек едет по прогрессу прокрутки, а не по своему таймеру
   function startDrumFlight(to) {
     var from = activeIndex();
     if (from === to) return;
@@ -91,92 +90,70 @@
     var endY = secs[to].offsetTop;
     var lastIdx = -1;
     window.__drumFlight = true;
+    menu.classList.add('is-flight');
     cancelAnimationFrame(flightRaf);
     function step() {
       var span = endY - startY;
       var t = span === 0 ? 1 : (window.pageYOffset - startY) / span;
       t = Math.max(0, Math.min(1, t));
       var idxF = from + (to - from) * t;
-      nav.style.top = (closedTop() - idxF * SLOT).toFixed(2) + 'px';
+      applyY(yClosed(idxF));
       var idx = Math.round(idxF);
-      if (idx !== lastIdx) { lastIdx = idx; setActiveOnly(idx); }
+      if (idx !== lastIdx) { lastIdx = idx; setActive(idx); }
       if (window.__drumFlight) { flightRaf = requestAnimationFrame(step); }
       else {
-        setActiveOnly(to);
-        nav.style.top = Math.round(openTopFor(to)) + 'px';
-        checkProximity();
+        setActive(to);
+        menu.classList.remove('is-flight');
+        sync(true);
       }
     }
     flightRaf = requestAnimationFrame(step);
   }
-  window.__drumFlightEnd = function () {
-    window.__drumFlight = false;
-  };
+  window.__drumFlightEnd = function () { window.__drumFlight = false; };
   window.__drumIsOpen = function () { return opened; };
   window.__drumFlightStart = startDrumFlight;
+  // закрыть рейл немедленно, но не трогать трек: им будет управлять пролёт
+  window.__drumCloseNow = function () {
+    opened = false;
+    nav.classList.remove('is-open');
+    menu.classList.remove('is-expanded', 'is-open');
+    clearIntent();
+    suppressUntil = performance.now() + 700;
+  };
+  window.__drumSync = function (animate) { sync(animate); };
 
   function open() {
-    if (gameActive()) return;
-    if (!mq.matches || opened) return;
-    var h0 = menu.getBoundingClientRect().height;
-    var t0 = nav.getBoundingClientRect().top;
-    var s0 = menu.scrollTop;
-    menu.style.height = h0 + 'px';
-    nav.style.height = h0 + 'px';
-    var k = activeIndex();
+    if (gameActive() || !mq.matches || opened) return;
     opened = true;
-    menu.classList.add('is-open');
-    menu.classList.add('is-expanded');
-    // высота, верх и прокрутка едут вместе: ни один пункт не перепрыгивает
-    animate(OPEN, openTop(), 0, DUR_OPEN, h0, t0, s0);
+    nav.classList.add('is-open');
+    menu.classList.add('is-open', 'is-expanded');
+    sync(true);
   }
 
   function close() {
-    if (window.__drumFlight) return;
-    if (!mq.matches || !opened) return;
-    var h0 = menu.getBoundingClientRect().height;
-    var t0 = nav.getBoundingClientRect().top;
-    var s0 = menu.scrollTop;
-    menu.style.height = h0 + 'px';
-    nav.style.height = h0 + 'px';
+    if (window.__drumFlight || !mq.matches || !opened) return;
     opened = false;
-    menu.classList.remove('is-expanded');
-    menu.classList.remove('is-open');
-    links().forEach(function (a) { a.classList.remove('reveal-in'); });
-    animate(CLOSED, closedTop(), activeIndex() * SLOT, DUR_CLOSE, h0, t0, s0, function () {
-      // после закрытия доводим ленту до актуального пункта мягко, а не прыжком
-      recenter(true);
-    });
+    nav.classList.remove('is-open');
+    menu.classList.remove('is-expanded', 'is-open');
+    sync(true);
   }
 
-  function recenter(animated) {
-    if (!mq.matches || opened || navAnimating) return;
-    var s = activeIndex() * SLOT;
-    if (animated) {
-      var h0 = menu.getBoundingClientRect().height;
-      if (h0 < 1) h0 = CLOSED;
-      animate(CLOSED, closedTop(), s, 260, h0, nav.getBoundingClientRect().top, menu.scrollTop);
-    } else {
-      stop();
-      menu.style.height = '';
-      nav.style.top = Math.round(closedTop()) + 'px';
-      menu.scrollTop = s;
-    }
-  }
-
-  // мягкий триггер по приближению курсора
-  var NEAR = 30, FAR = 56;
-  var nearX = 0, nearY = 0, queued = false;
+  // намерение вместо «проезда»: 140 мс на вход, 320 мс на выход
+  var NEAR = 24, FAR = 60, IN_DELAY = 140, OUT_DELAY = 320;
+  var suppressUntil = 0;
+  var nearX = 0, nearY = 0, queued = false, inTimer = 0, outTimer = 0;
   function navZone() {
-    var mid = window.innerHeight / 2;
-    var pad = 26;
+    var mid = centerY();
     if (opened) {
       var r = nav.getBoundingClientRect();
-      var top = Math.min(r.top, openTop());
-      return { left: r.left - 18, right: r.right + 18, top: top - pad, bottom: top + OPEN + pad };
+      return { left: r.left - 18, right: r.right + 18, top: r.top - 26, bottom: r.bottom + 26 };
     }
-    return { left: nav.offsetLeft - 12, right: nav.offsetLeft + nav.offsetWidth + 12,
-             top: mid - HALF - 44, bottom: mid + HALF + 44 };
+    return {
+      left: nav.offsetLeft - 12,
+      right: nav.offsetLeft + nav.offsetWidth + 12,
+      top: mid - WIN / 2 - 24,
+      bottom: mid + WIN / 2 + 24
+    };
   }
   function distanceToNav() {
     var r = navZone();
@@ -185,58 +162,82 @@
     return Math.sqrt(dx * dx + dy * dy);
   }
   function gameActive() { return !!document.querySelector('.bug-layer'); }
+  function clearIntent() {
+    if (inTimer) { clearTimeout(inTimer); inTimer = 0; }
+    if (outTimer) { clearTimeout(outTimer); outTimer = 0; }
+  }
   function checkProximity() {
-    // nav-scroll-guard
     queued = false;
     if (!mq.matches) return;
-    if (gameActive()) { if (opened) close(); return; }   // во время пасхалки барабан не раскрываем
+    if (gameActive()) { clearIntent(); if (opened) close(); return; }
     var d = distanceToNav();
-    if (d <= NEAR) { if (!opened) open(); }
-    else if (d >= FAR) { if (opened) close(); }
+    if (d <= NEAR) {
+      if (outTimer) { clearTimeout(outTimer); outTimer = 0; }
+      if (!opened && !inTimer) inTimer = setTimeout(function () { inTimer = 0; open(); }, IN_DELAY);
+    } else if (d >= FAR) {
+      if (inTimer) { clearTimeout(inTimer); inTimer = 0; }
+      if (opened && !outTimer) outTimer = setTimeout(function () { outTimer = 0; close(); }, OUT_DELAY);
+    }
   }
   document.addEventListener('mousemove', function (e) {
     nearX = e.clientX; nearY = e.clientY;
     if (!queued) { queued = true; requestAnimationFrame(checkProximity); }
   }, { passive: true });
 
-  nav.addEventListener('focusin', function () { if (!gameActive()) open(); });
-  nav.addEventListener('focusout', function (e) { if (!nav.contains(e.relatedTarget)) close(); });
+  nav.addEventListener('focusin', function (e) {
+    if (gameActive()) return;
+    var a = e.target.closest ? e.target.closest('.nav-link') : null;
+    if (a) {
+      var i = links().indexOf(a);
+      if (i >= 0 && i !== activeIndex()) setActive(i);
+      if (!opened) {
+        opened = true;
+        nav.classList.add('is-open');
+        menu.classList.add('is-open', 'is-expanded');
+        sync(false);          // трек ставим мгновенно — иначе фокус «в пустоте»
+        return;
+      }
+    }
+    open();
+  });
+  nav.addEventListener('focusout', function (e) {
+    if (!nav.contains(e.relatedTarget)) { clearIntent(); close(); }
+  });
 
   function updateDists() {
     var all = links();
     var k = activeIndex();
-    for (var i = 0; i < all.length; i++) all[i].setAttribute("data-dist", String(Math.min(4, Math.abs(i - k))));
+    for (var i = 0; i < all.length; i++) all[i].setAttribute('data-dist', String(Math.min(4, Math.abs(i - k))));
   }
+
   var gameObs = new MutationObserver(function () {
     if (gameActive() && opened) close();
   });
   gameObs.observe(document.body, { childList: true });
+
   var obs = new MutationObserver(function () {
     updateDists();
-    // в раскрытом состоянии не двигаем барабан: он уже показывает все пункты,
-    // а прыжок на 44px при смене активного и был тем самым «скачком»
-    if (!opened) recenter(true);
+    if (!window.__drumFlight) sync(true);
   });
   updateDists();
   links().forEach(function (a) { obs.observe(a, { attributes: true, attributeFilter: ['class'] }); });
 
   function reset() {
-    stop();
-    menu.classList.remove('is-open');
-    menu.classList.remove('is-expanded');
-    menu.style.height = '';
-    nav.style.height = '';
+    clearIntent();
+    cancelAnimationFrame(flightRaf);
+    window.__drumFlight = false;
+    menu.classList.remove('is-flight', 'is-snap', 'is-open', 'is-expanded');
+    nav.classList.remove('is-open');
     opened = false;
-    if (mq.matches) { nav.style.transform = 'none'; recenter(false); }
-    else { nav.style.transform = ''; nav.style.top = ''; menu.scrollTop = 0; }
+    menu.style.transform = '';
+    if (mq.matches) sync(false);
   }
 
   window.addEventListener('resize', reset);
   mq.addEventListener('change', reset);
-  window.addEventListener('load', function () { recenter(false); });
+  window.addEventListener('load', function () { sync(false); });
 
-  if (mq.matches) { nav.style.transform = 'none'; recenter(false); }
-
+  if (mq.matches) sync(false);
 })();
 
 
@@ -461,6 +462,7 @@
     if (animating) return;
     animating = true;
     if (window.__drumIsOpen && window.__drumIsOpen()) {
+      if (window.__drumCloseNow) window.__drumCloseNow();
       window.__drumFlightStart(i);
       goTo(i, false);
     } else {
