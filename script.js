@@ -390,7 +390,9 @@
         ];
 
         function resize() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            // Пыль — мягкие точки 0.4–4 px: держать под неё текстуру в 2× (Retina)
+            // дорого для GPU (5.2 млн пикселей на слой), а разницы не видно.
+            const dpr = 1;
             W = window.innerWidth;
             H = window.innerHeight;
             canvas.width = Math.round(W * dpr);
@@ -493,9 +495,14 @@
             if (!rafId) rafId = requestAnimationFrame(loop);
         };
 
+        // 30 кадров в секунду достаточно: пыль дрейфует по 0.05–0.15 px за кадр.
+        // Это вдвое меньше отрисовок и upload'ов текстуры canvas.
+        let lastDraw = 0;
         function loop(t) {
+            if (t - lastDraw < 32) { rafId = requestAnimationFrame(loop); return; }
             const dt = lastT ? Math.min(50, t - lastT) / 16.667 : 1;
             lastT = t;
+            lastDraw = t;
             draw(t, dt);
             if (dustStopped) { rafId = null; return; }
             rafId = requestAnimationFrame(loop);
