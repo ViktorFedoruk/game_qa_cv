@@ -3893,3 +3893,12 @@ html body .avatar-overlay .overlay-image{
 html.perf-lite.fx-none .aurora{ animation-play-state: paused !important; will-change: auto !important; }
 html.perf-lite.fx-none .cursor-glow{ display: none !important; }
 html.perf-lite.fx-none #dustCanvas{ display: none !important; }
+
+/* ===== ВАРИАНТ: ЗАПЕЧЁННЫЙ ФОН (?bg=baked) =====
+   Три авроры + зерно сведены в одну картинку 7 КБ: в кадре вместо четырёх слоёв один.
+   Дрейф аврор при этом пропадает (статичная картинка), поэтому это опция, а не дефолт. */
+html.bg-baked .bg-scene{
+  background: var(--bg-0) url("assets/bg-scene.webp") center / cover no-repeat;
+}
+html.bg-baked .bg-scene .aurora,
+html.bg-baked .bg-scene .bg-grain{ display: none !important; }

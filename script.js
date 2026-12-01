@@ -1676,31 +1676,6 @@
 (function adaptToWeakGpu() {
     var root = document.documentElement;
     try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
-    var attempts = 0;
-
-    function measure(done) {
-        var frames = [], last = 0, cancelled = false;
-        function onInput() { cancelled = true; }
-        function stopListen() {
-            window.removeEventListener("wheel", onInput, true);
-            window.removeEventListener("keydown", onInput, true);
-            window.removeEventListener("touchstart", onInput, true);
-        }
-        window.addEventListener("wheel", onInput, true);
-        window.addEventListener("keydown", onInput, true);
-        window.addEventListener("touchstart", onInput, true);
-        function tick(t) {
-            if (cancelled) { stopListen(); done(null); return; }
-            if (last) frames.push(t - last);
-            last = t;
-            if (frames.length < 45) { requestAnimationFrame(tick); return; }
-            stopListen();
-            frames.sort(function (a, b) { return a - b; });
-            done(frames[Math.floor(frames.length / 2)]);
-        }
-        requestAnimationFrame(tick);
-    }
-
     // ?fx=none — в тихом режиме убрать и декор. По умолчанию эффекты остаются:
     // замеры на Mac-трейсах показали, что пыль+фонарик+дрейф стоят ~2 fps из 31,
     // а вся цена — полный композит экрана при прокрутке (поэтому гасим ambient и переход).
@@ -1714,14 +1689,32 @@
         window.__perfLite = true;
     }
 
+    // Автодетект: пассивный монитор кадров вместо разового замера.
+    // Разовый замер отменялся, если пользователь начинал листать сразу после загрузки,
+    // и на медленных машинах lite не включался вообще.
     function start() {
-        attempts++;
-        setTimeout(function () {
-            measure(function (med) {
-                if (med === null) { if (attempts < 3) start(); return; }
-                if (med > 21) enable();   // медиана хуже ~48 fps — гасим фон
-            });
-        }, 900);
+        var frames = [], last = 0, bad = 0, done = false;
+        function tick(t) {
+            if (done) return;
+            requestAnimationFrame(tick);
+            if (document.hidden) { frames.length = 0; last = 0; return; }
+            if (last) frames.push(t - last);
+            last = t;
+            if (frames.length < 45) return;
+            var sorted = frames.slice().sort(function (a, b) { return a - b; });
+            var med = sorted[sorted.length >> 1];
+            frames.length = 0;
+            if (med > 21) { bad++; if (bad >= 2) { enable(); done = true; } }
+            else bad = 0;
+        }
+        requestAnimationFrame(tick);
+    }
+
+    // ?bg=baked — запечённый фон: авроры и зерно одной картинкой (один слой вместо четырёх).
+    // Дрейф аврор при этом пропадает, поэтому это опция, а не поведение по умолчанию.
+    if (/[?&]bg=baked(&|$)/.test(location.search) || root.classList.contains("bg-baked")) {
+        root.classList.add("bg-baked");
+        if (window.__dustStop === undefined) { /* пыль остаётся живой */ }
     }
 
     // ручное включение для проверки на конкретной машине: ?lite=1
@@ -1730,19 +1723,6 @@
         if (document.readyState === "complete") enable(); else window.addEventListener("load", enable);
         return;
     }
-
-    // плюс страховка: если первый же жест/переход оказался медленным — тоже гасим фон
-    var probed = false;
-    function probeOnce() {
-        if (probed) return;
-        probed = true;
-        measure(function (med) { if (med !== null && med > 21) enable(); });
-    }
-    window.addEventListener("wheel", probeOnce, { passive: true, once: true });
-    window.addEventListener("touchstart", probeOnce, { passive: true, once: true });
-    window.addEventListener("keydown", function (e) {
-        if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") probeOnce();
-    }, { once: true });
 
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start);
