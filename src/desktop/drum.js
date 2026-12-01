@@ -251,6 +251,9 @@
 
   var root = document.documentElement;
   var animating = false, raf = 0, jumpRaf = 0, queued = 0;
+  // тихий режим (script.js включает его на слабом GPU): переход без blur и scale —
+  // на Retina blur всего main-content в программном композиторе съедает кадры целиком
+  function liteMode() { return root.classList.contains('perf-lite'); }
 
   var DUR_MIN = 650, DUR_MAX = 810, DUR_FACTOR = 0.69;
 
@@ -303,9 +306,11 @@
 
     function frame(t) {
       var p = Math.min(1, (t - t0) / DUR);
-      out.style.transform = 'scale(' + (1 + (dirUp ? -1 : 1) * 0.09 * Math.pow(p, 0.5)).toFixed(4) + ')';
+      if (!liteMode()) {
+        out.style.transform = 'scale(' + (1 + (dirUp ? -1 : 1) * 0.09 * Math.pow(p, 0.5)).toFixed(4) + ')';
+        out.style.filter = 'blur(' + (12 * Math.pow(p, 0.55)).toFixed(1) + 'px)';
+      }
       out.style.opacity = String(Math.max(0, 1 - 0.82 * p));
-      out.style.filter = 'blur(' + (12 * Math.pow(p, 0.55)).toFixed(1) + 'px)';
       if (p < 1) { jumpRaf = requestAnimationFrame(frame); return; }
       if (out.parentNode) out.parentNode.removeChild(out);
       root.classList.remove('snap-off');
@@ -348,17 +353,20 @@
     function frame(t) {
       var p = Math.min(1, (t - t0) / dur);
       window.scrollTo(0, start + delta * ease(p));
-      if (far) { var bp = Math.min(1, p / 0.82);
+      var lite = liteMode();
+      if (!lite && far) { var bp = Math.min(1, p / 0.82);
         scene.style.filter = 'blur(' + (10 * Math.sin(Math.PI * bp)).toFixed(2) + 'px)'; }
       if (from !== i) {
         var k = p;
         fromEl.style.opacity = String(Math.max(0, 1 - 0.82 * k));
-        fromEl.style.filter = 'blur(' + (12 * Math.pow(k, 0.55)).toFixed(1) + 'px)';
-        fromEl.style.transform = 'scale(' + (1 + (back ? 1 : -1) * 0.125 * Math.pow(k, 0.5)).toFixed(4) + ')';
+        if (!lite) {
+          fromEl.style.filter = 'blur(' + (12 * Math.pow(k, 0.55)).toFixed(1) + 'px)';
+          fromEl.style.transform = 'scale(' + (1 + (back ? 1 : -1) * 0.125 * Math.pow(k, 0.5)).toFixed(4) + ')';
+        }
         if (incomingBlur) {
           var ip = Math.min(1, p / 0.7);
           var ie = 1 - Math.pow(1 - ip, 3);
-          toEl.style.filter = 'blur(' + (7 * (1 - ie)).toFixed(2) + 'px)';
+          if (!lite) toEl.style.filter = 'blur(' + (7 * (1 - ie)).toFixed(2) + 'px)';
           toEl.style.opacity = String((0.55 + 0.45 * ie).toFixed(3));
         }
       }

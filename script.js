@@ -595,6 +595,10 @@
         let pyApplied = 999;
 
         function ambient(ts) {
+            // В тихом режиме фон замирает полностью: ни --angle, ни параллакса.
+            // Иначе каждый кадр инвалидирует стили карточек и заставляет GPU
+            // перерисовывать всю страницу — на Retina это главный пожиратель кадров.
+            if (root.classList.contains('perf-lite')) return;
             const moving = performance.now() - lastMove < FULL_MS;
             angle = (angle + (moving ? STEP : STEP * IDLE_STEP / 16.7)) % 360;
             if (Math.abs(angle - angleApplied) >= 0.3) {
@@ -620,6 +624,7 @@
         // Per-card specular highlight (local coords).
         document.querySelectorAll('.glass').forEach(card => {
             card.addEventListener('pointermove', e => {
+                if (root.classList.contains('perf-lite')) return;
                 const r = card.getBoundingClientRect();
                 card.style.setProperty('--lx', (((e.clientX - r.left) / r.width) * 100).toFixed(2) + '%');
                 card.style.setProperty('--ly', (((e.clientY - r.top) / r.height) * 100).toFixed(2) + '%');
