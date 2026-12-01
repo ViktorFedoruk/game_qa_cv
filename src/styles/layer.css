@@ -3908,3 +3908,29 @@ html.bg-baked .bg-scene .bg-grain{ display: none !important; }
 html.scroll-native{ scroll-snap-type: none !important; }
 /* тихий режим: свободная прокрутка без снапа, если явно не попросили deck */
 html.perf-lite:not(.scroll-deck){ scroll-snap-type: none !important; }
+
+/* ===== МОБИЛЬНЫЙ HERO: ОБЕ КНОПКИ В ОДНУ СТРОКУ =====
+   Раньше сетка 1fr 1fr держала secondary и ghost во второй строке; после удаления
+   secondary кнопка скачивания осталась во второй колонке и уезжала вправо.
+   Теперь строка: пилюля + текстовая ссылка, обе центрируются как группа.
+   Размеры сжаты clamp-ами, чтобы «Скачать PDF» не переносилось на 320-360px. */
+@media screen and (max-width:768px){
+  html body #hero .hero-actions{
+    display:flex !important;
+    flex-wrap:nowrap !important;
+    justify-content:center !important;
+    align-items:center !important;
+    gap:clamp(8px, 2.6vw, 14px) !important;
+  }
+  html body #hero .hero-actions .btn-primary{
+    /* главная кнопка занимает всё оставшееся место, ссылка стоит справа */
+    flex:1 1 auto !important; min-width:0 !important; width:auto !important;
+    padding:13px clamp(16px, 4.6vw, 26px) !important;
+    font-size:clamp(12.5px, 3.6vw, 14.5px) !important;
+  }
+  html body #hero .hero-actions .btn-ghost{
+    flex:0 0 auto !important; width:auto !important;
+    white-space:nowrap !important;
+    font-size:clamp(11.5px, 3.3vw, 14px) !important;
+  }
+}
