@@ -281,7 +281,7 @@
     jumpRaf = requestAnimationFrame(frame);
   }
 
-  function goTo(i) {
+  function goTo(i, lock) {
     if (i < 0 || i >= sections.length) return;
     var target = sections[i].offsetTop;
     var start = window.pageYOffset;
@@ -291,6 +291,12 @@
 
     var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
     var dur = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.abs(delta) * FACTOR));
+    // фиксируем выбранный раздел на всё время пролёта — только для явного выбора (тап/клик),
+    // при прокрутке колесом подсветка идёт за фактической позицией
+    if (lock) {
+      window.__deckLockId = sections[i].id;
+      window.__deckLockUntil = performance.now() + dur + 400;
+    }
     var t0 = performance.now();
     var from = indexAt(start);
     var fromEl = sections[from];
@@ -323,6 +329,8 @@
       }
       if (p < 1) { raf = requestAnimationFrame(frame); return; }
       animating = false;
+      window.__deckLockId = null;
+      window.__deckLockUntil = 0;
       root.classList.remove('snap-off');
       fromEl.style.opacity = '';
       fromEl.style.filter = '';
@@ -359,7 +367,7 @@
     if (i === from) return;
     if (animating) return;
     animating = true;
-    goTo(i);
+    goTo(i, true);
   }, true);
   window.addEventListener('wheel', function (e) {
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;
@@ -389,7 +397,7 @@
     if (!mq || !mq.matches) return false;
     if (typeof i !== 'number' || i < 0 || i >= sections.length) return false;
     if (animating) return true;
-    goTo(i);
+    goTo(i, true);
     return true;
   };
 })();

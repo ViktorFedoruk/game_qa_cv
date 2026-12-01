@@ -310,6 +310,13 @@
             if (ticking) return;
             ticking = true;
             requestAnimationFrame(() => {
+                // десктопный барабан на время пролёта фиксирует выбранный раздел
+                if (window.__deckLockId) {
+                    if (activeId !== window.__deckLockId) setActive(window.__deckLockId);
+                    if (performance.now() > (window.__deckLockUntil || 0)) window.__deckLockId = null;
+                    ticking = false;
+                    return;
+                }
                 // клик уже выбрал пункт — не перебиваем его до прибытия,
                 // но и не теряем подсветку выбранного раздела (в т.ч. при клике из hero)
                 if (lockTarget) {
