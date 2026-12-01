@@ -247,6 +247,9 @@
   var mq = window.matchMedia('(min-width: 1081px)');
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var sections = Array.prototype.slice.call(document.querySelectorAll('.landing-section'));
+  // общее число слайдов для фолио "02 / 08"
+  var TOTAL = ("0" + sections.length).slice(-2);
+  for (var si = 0; si < sections.length; si++) sections[si].setAttribute("data-total", TOTAL);
   if (!sections.length) return;
 
   var root = document.documentElement;

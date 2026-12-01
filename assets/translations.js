@@ -121,7 +121,7 @@ window.__I18N__ = {
     "experience": {
       "title": "ОПЫТ РАБОТЫ",
       "job1": {
-        "date": "Март – настоящее время",
+        "date": "Март — сейчас",
         "location": "Минск, Беларусь",
         "position": "QA Engineer / Тестировщик игр",
         "description": "Мануальное тестирование шутера для мобильных платформ (iOS/Android) и спортивного симулятора для консолей Xbox и PlayStation.",
@@ -136,7 +136,7 @@ window.__I18N__ = {
         "resp8": "Тестирование боевых механик и игровых режимов"
       },
       "job2": {
-        "date": "Март – февраль 2021",
+        "date": "Март — февр. 2021",
         "location": "Брест, Беларусь",
         "position": "QA Engineer",
         "description": "Мануальное тестирование 6 мобильных приложений на платформах Android и iOS.",
@@ -372,7 +372,7 @@ window.__I18N__ = {
     "experience": {
       "title": "WORK EXPERIENCE",
       "job1": {
-        "date": "March – present",
+        "date": "March — present",
         "location": "Minsk, Belarus",
         "position": "QA Engineer / Game Tester",
         "description": "Manual testing of a shooter for mobile platforms (iOS/Android) and a sports simulator for Xbox and PlayStation consoles.",
@@ -387,7 +387,7 @@ window.__I18N__ = {
         "resp8": "Testing combat mechanics and game modes"
       },
       "job2": {
-        "date": "March – February 2021",
+        "date": "March — Feb 2021",
         "location": "Brest, Belarus",
         "position": "QA Engineer",
         "description": "Manual testing of 6 mobile applications on Android and iOS platforms.",
