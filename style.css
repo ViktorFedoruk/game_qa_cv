@@ -5262,7 +5262,6 @@ html body .avatar-overlay .overlay-image{
   width:auto;
 }
 
-
 /* ============ ПЕЧАТЬ: служебная навигация не печатается ============ */
 @media print{
   .main-nav, .nav-menu, .m-slit, .site-header, .language-switcher,
@@ -5285,7 +5284,6 @@ html body .avatar-overlay .overlay-image{
 }
 .avatar-overlay:not(.active) .overlay-frame{ opacity:0; }
 @media print{ .overlay-frame, .avatar-overlay{ display:none !important; } }
-
 
 /* ============ Плавность на мобилке: только композитные свойства ============ */
 @media (max-width:1080px){
@@ -5321,8 +5319,6 @@ html body .avatar-overlay .overlay-image{
   transition: color .30s cubic-bezier(.4,0,.2,1), opacity .30s cubic-bezier(.4,0,.2,1),
               scale .30s cubic-bezier(.4,0,.2,1), transform .30s cubic-bezier(.4,0,.2,1) !important;
 }
-
-
 
 /* ============ Контакты: ровные отступы у «Время ответа» ============ */
 #contact .availability-card .avail-time{
@@ -5535,8 +5531,8 @@ html.perf-lite:not(.scroll-deck){ scroll-snap-type: none !important; }
    В этих окнах skills и experience не влезали в слайд. Уплотняем строки, но не трогаем
    минимальный кегль: сжимаем паддинги и межстрочный интервал. */
 @media screen and (min-width:1081px) and (max-height:820px){
-  html body .section-header{ margin-bottom:18px !important; }
-  html body #skills .skill-item{ padding:4px 0 !important; }
+  html body .section-header{ margin-bottom:14px !important; }
+  html body #skills .skill-item{ padding:2px 0 !important; }
   html body #skills .skills-grid{ margin-top:14px !important; row-gap:0 !important; }
   html body #skills .item-desc{ line-height:1.32 !important; margin-top:2px !important; }
   html body #experience .experience-card{ padding:8px 0 !important; }
@@ -5592,4 +5588,23 @@ html.perf-lite:not(.scroll-deck){ scroll-snap-type: none !important; }
 /* дата опыта: 12 px, чтобы 153-px строка гарантированно влезала в колонку 158 px */
 @media screen and (min-width:1081px){
   html body #mainContent #experience .exp-date{ font-size:13px !important; letter-spacing:.06em !important; }
+}
+
+/* ===== P6: ЕДИНЫЙ УРОВЕНЬ ЗАГОЛОВКОВ =====
+   Секции центрировали контент по вертикали, поэтому заголовки вставали на разной высоте
+   (от 46 до 203 px на 1440x900) и «прыгали» при переходе. Теперь контент прижат к одной
+   линии сверху; hero остаётся центрированным, у него вместо заголовка аватар и имя. */
+@media screen and (min-width:1081px){
+  html body .landing-section:not(#hero){
+    justify-content:flex-start !important;
+    justify-content:safe flex-start !important;
+    padding-top:clamp(48px, 8vh, 96px) !important;
+  }
+}
+
+/* ===== P6b: КОНТАКТЫ НЕ ПРИЖАТЫ К ПОТОЛКУ =====
+   У контактов всего один блок контента и копирайт, прижатый к низу: при общем выравнивании
+   сверху между ними оставалась дыра. Тело секции центрируем в остатке под заголовком. */
+@media screen and (min-width:1081px){
+  html body #contact > .contact-grid{ margin-top:auto !important; margin-bottom:auto !important; }
 }
