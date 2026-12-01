@@ -257,6 +257,39 @@
   // ?step=instant — переход без анимации (один композит экрана вместо серии).
   // Нужно, чтобы на слабом GPU подобрать: анимированный переход или мгновенный.
   var STEP_INSTANT = /[?&]step=instant(&|$)/.test(location.search);
+  // ?step=dip — мягкий переход «через затемнение»: дорогой композит экрана только один,
+  // остальное — плавное изменение прозрачности одной шторки (её композитор тянет легче).
+  var STEP_DIP = /[?&]step=dip(&|$)/.test(location.search);
+  var DIP_IN = Math.min(600, Math.max(60, +(new URLSearchParams(location.search).get('dipin') || 150)));
+  var DIP_OUT = Math.min(900, Math.max(80, +(new URLSearchParams(location.search).get('dipout') || 260)));
+  var veil = null;
+  function getVeil() {
+    if (veil) return veil;
+    veil = document.createElement('div');
+    veil.id = 'deckVeil';
+    veil.setAttribute('aria-hidden', 'true');
+    veil.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;margin:0;z-index:80;' +
+      'pointer-events:none;background:#070a0e;opacity:0;will-change:opacity;';
+    document.body.appendChild(veil);
+    return veil;
+  }
+  function dipTo(target, done) {
+    var v = getVeil();
+    animating = true;
+    v.style.transition = 'opacity ' + DIP_IN + 'ms ease';
+    v.style.opacity = '0.94';
+    setTimeout(function () {
+      root.classList.add('snap-off');
+      var prev = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo(0, target);
+      root.style.scrollBehavior = prev;
+      root.classList.remove('snap-off');
+      v.style.transition = 'opacity ' + DIP_OUT + 'ms ease';
+      v.style.opacity = '0';
+      setTimeout(function () { animating = false; done(); }, DIP_OUT + 30);
+    }, DIP_IN + 10);
+  }
 
   var DUR_MIN = 650, DUR_MAX = 810, DUR_FACTOR = 0.69;
 
@@ -331,6 +364,7 @@
     var start = window.pageYOffset;
     var delta = target - start;
     if (Math.abs(delta) < 1) { flush(); return; }
+    if (STEP_DIP) { dipTo(target, flush); return; }
     if (reduce.matches || STEP_INSTANT) { window.scrollTo(0, target); flush(); return; }
 
     var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
