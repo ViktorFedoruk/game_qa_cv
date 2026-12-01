@@ -3893,3 +3893,8 @@ html body .avatar-overlay .overlay-image{
 html.perf-lite .aurora{ animation-play-state: paused !important; will-change: auto !important; }
 html.perf-lite .cursor-glow{ display: none !important; }
 html.perf-lite #dustCanvas{ display: none !important; }
+/* Ручной возврат отдельных эффектов в тихом режиме: ?lite=1&fx=dust,glow,aurora
+   Нужно, чтобы на конкретной машине подобрать, что она ещё тянет. */
+html.perf-lite.fx-dust #dustCanvas{ display: block !important; }
+html.perf-lite.fx-glow .cursor-glow{ display: block !important; }
+html.perf-lite.fx-aurora .aurora{ animation-play-state: running !important; will-change: translate, transform !important; }

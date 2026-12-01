@@ -295,7 +295,8 @@
   function jumpTo(i, from, target, delta) {
     var fromEl = sections[from];
     var dirUp = delta > 0;
-    var DUR = 650;
+    // в тихом режиме переход короче: на Retina каждый кадр прокрутки = полный композит экрана
+    var DUR = liteMode() ? 300 : 650;
 
     var out = snapshot(fromEl);
     var t0 = performance.now();
@@ -331,6 +332,7 @@
 
     var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
     var dur = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.abs(delta) * FACTOR));
+    if (liteMode()) dur = 300;   // тихий режим: меньше кадров с полным композитом
     // фиксируем выбранный раздел на всё время пролёта — только для явного выбора (тап/клик),
     // при прокрутке колесом подсветка идёт за фактической позицией
     if (lock) {
