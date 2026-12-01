@@ -1693,19 +1693,24 @@
     // Разовый замер отменялся, если пользователь начинал листать сразу после загрузки,
     // и на медленных машинах lite не включался вообще.
     function start() {
-        var frames = [], last = 0, bad = 0, done = false;
+        // Скользящее окно из последних 40 кадров. Раньше ждали 45 кадров и две серии подряд —
+        // на маке это ~4 секунды, за которые пользователь успевал проскочить 5 разделов.
+        var buf = [], last = 0, bad = 0, done = false, n = 0, t0 = performance.now();
         function tick(t) {
             if (done) return;
             requestAnimationFrame(tick);
-            if (document.hidden) { frames.length = 0; last = 0; return; }
-            if (last) frames.push(t - last);
+            if (document.hidden) { buf.length = 0; last = 0; return; }
+            if (last) buf.push(t - last);
             last = t;
-            if (frames.length < 45) return;
-            var sorted = frames.slice().sort(function (a, b) { return a - b; });
-            var med = sorted[sorted.length >> 1];
-            frames.length = 0;
-            if (med > 21) { bad++; if (bad >= 2) { enable(); done = true; } }
-            else bad = 0;
+            if (buf.length > 24) buf.shift();
+            if (performance.now() - t0 < 500) return;   // кадры загрузки не судим
+            if (buf.length < 12) return;
+            if (++n % 3) return;                        // смотрим каждые 3 кадра
+            var s = buf.slice().sort(function (a, b) { return a - b; });
+            var med = s[s.length >> 1];
+            var p75 = s[Math.floor((s.length - 1) * 0.75)];
+            if (med > 28 || p75 > 26) { enable(); done = true; return; }   // явно плохо - сразу
+            if (med > 21) { if (++bad >= 2) { enable(); done = true; } } else bad = 0;
         }
         requestAnimationFrame(tick);
     }
@@ -1724,6 +1729,6 @@
         return;
     }
 
-    if (document.readyState === "complete") start();
-    else window.addEventListener("load", start);
+    if (document.readyState !== "loading") start();
+    else document.addEventListener("DOMContentLoaded", start);
 })();
