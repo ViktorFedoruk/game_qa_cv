@@ -1665,7 +1665,7 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.2; }
   .main-content{margin:0 !important;padding:0 !important;max-width:none !important;width:100% !important;counter-reset:sec}
   .landing-section{
     position:relative;display:flex;flex-direction:column;justify-content:center;
-    width:100%;min-height:100vh;max-height:100vh;overflow:hidden;
+    width:100%;min-height:100vh;min-height:100dvh;max-height:100vh;max-height:100dvh;overflow:hidden;
     padding:46px 6vw 46px 300px;scroll-snap-align:start;scroll-snap-stop:always;
     background:linear-gradient(90deg,transparent 299px,var(--line-soft) 299px,var(--line-soft) 300px,transparent 300px);
     counter-increment:sec;
@@ -3859,7 +3859,7 @@ html.snap-off{ scroll-snap-type: none !important; }
   .main-content::-webkit-scrollbar{ display:none; }
 
   .landing-section{
-    flex:0 0 100vw !important; width:100vw !important;
+    flex:0 0 100% !important; width:100% !important;
     height:100% !important; min-height:0 !important; max-height:none !important;
     overflow-y:auto !important; overflow-x:hidden !important;
     scroll-snap-align:start !important; scroll-snap-stop:always;
@@ -4566,7 +4566,7 @@ html.snap-off{ scroll-snap-type: none !important; }
     --m-h2: clamp(23px, 7vw, 29px);
     --m-ava: clamp(150px, 48vw, 196px);
     --m-body: clamp(13px, 3.56vw, 14.5px);
-    --m-small: clamp(11.5px, 3.05vw, 12.5px);
+    --m-small: clamp(12px, 3.2vw, 13px);
     --m-stat: clamp(14px, 4.1vw, 17px);
     --m-gap: clamp(10px, 3vw, 14px);
   }
@@ -5403,17 +5403,17 @@ html body .avatar-overlay .overlay-image{
    То же самое для мобильной вёрстки: там подписи были 8.5-10px. Поднимаем
    мелкие подписи, чипы и списки описаний; крупный текст не трогаем. */
 @media screen and (max-width:1080px){
-  html body #mainContent .project-tags .tag{ font-size:10.5px !important; }
-  html body #mainContent .hero-badge span{ font-size:11px !important; }
-  html body #mainContent .exp-date{ font-size:11px !important; }
-  html body #mainContent .timeline-duration{ font-size:11px !important; }
-  html body #mainContent .exp-location span{ font-size:11px !important; }
-  html body #mainContent .edu-year{ font-size:10.5px !important; }
-  html body #mainContent .contact-card .card-body h3{ font-size:11px !important; }
-  html body #mainContent .avail-status span{ font-size:11px !important; }
-  html body #mainContent .stat-label{ font-size:11.5px !important; }
-  html body #mainContent .m-copyright{ font-size:11.5px !important; }
-  html body #mainContent .responsibilities h4{ font-size:11px !important; }
+  html body #mainContent .project-tags .tag{ font-size:12px !important; }
+  html body #mainContent .hero-badge span{ font-size:12px !important; }
+  html body #mainContent .exp-date{ font-size:12px !important; }
+  html body #mainContent .timeline-duration{ font-size:12px !important; }
+  html body #mainContent .exp-location span{ font-size:12px !important; }
+  html body #mainContent .edu-year{ font-size:12px !important; }
+  html body #mainContent .contact-card .card-body h3{ font-size:12px !important; }
+  html body #mainContent .avail-status span{ font-size:12px !important; }
+  html body #mainContent .stat-label{ font-size:12px !important; }
+  html body #mainContent .m-copyright{ font-size:12px !important; }
+  html body #mainContent .responsibilities h4{ font-size:12px !important; }
   html body #mainContent .item-desc, html body #mainContent .resp-tag, html body #mainContent .project-role{ font-size:12.4px !important; line-height:1.55 !important; }
 }
 /* ===== РЕЖИМ ДЛЯ СЛАБОГО ЖЕЛЕЗА (включается из script.js по факту просадки) =====
@@ -5611,4 +5611,32 @@ html.scroll-native{ scroll-snap-type: none !important; }
    сверху между ними оставалась дыра. Тело секции центрируем в остатке под заголовком. */
 @media screen and (min-width:1081px){
   html body #contact > .contact-grid{ margin-top:auto !important; margin-bottom:auto !important; }
+}
+
+/* ===== P0: МОБИЛЬНАЯ ДОСТУПНОСТЬ =====
+   Тап-таргеты до 44px и clip вместо hidden по горизонтали (гейт 34 hallmark):
+   hidden на html ломает position: sticky, clip — нет. */
+html, body{ overflow-x: clip !important; }
+
+@media screen and (max-width:1080px){
+  html body .language-switcher button,
+  html body .language-switcher a,
+  html body .language-switcher .lang{
+    min-width:44px !important; min-height:44px !important;
+    display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  }
+  html body #hero .hero-actions .btn-ghost{
+    min-height:44px !important; display:inline-flex !important; align-items:center !important;
+  }
+  html body #hero .hero-actions .btn-primary{ min-height:44px !important; }
+  /* кликабельная зона заголовка проекта без сдвига вёрстки */
+  html body .project-title a{
+    display:inline-flex !important; align-items:center !important;
+    padding-block:12px !important; margin-block:-12px !important;
+  }
+  html body .overlay-close{ min-width:44px !important; min-height:44px !important; }
+  html body .m-slit-menu li a{
+    display:flex !important; align-items:center !important; justify-content:center !important;
+    height:56px !important; width:100% !important;
+  }
 }
