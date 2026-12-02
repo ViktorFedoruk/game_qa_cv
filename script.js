@@ -1377,7 +1377,14 @@
     // делегирование на document: лента пересобирается (язык/ресайз), а слушатели живут
     document.addEventListener('touchstart', function (e) {
         if (!mq.matches || !menu || !menu.contains(e.target)) return;
-        if (tweening) return;
+        // палец важнее анимации: если лента ещё доезжает к пункту, а человек уже
+        // начал новый свайп — гасим твин, иначе жест игнорировался и раздел не
+        // переключался при быстрых свайпах подряд
+        if (tweening) {
+            cancelAnimationFrame(tween);
+            tweening = false;
+            menu.style.removeProperty('scroll-snap-type');
+        }
         scrubbing = true;
         scrubStartX = e.touches[0].clientX;
         scrubStartScroll = menu.scrollLeft;
