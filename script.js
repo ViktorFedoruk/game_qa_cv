@@ -1323,14 +1323,14 @@
             var t = Math.min(1, (ts - t0) / dur);
             var e = 1 - Math.pow(1 - t, 2);
             track.scrollLeft = from + (to - from) * e;
-            if (t < 1) requestAnimationFrame(step);
+            if (t < 1) trackTween = requestAnimationFrame(step);
             else {
                 track.scrollLeft = to;
                 track.style.removeProperty('scroll-snap-type');
                 navLock = false;
             }
         }
-        requestAnimationFrame(step);
+        trackTween = requestAnimationFrame(step);
     }
 
     // ===== Вариант B: тащишь ленту — раздел переключается на отпускании =====
@@ -1389,10 +1389,23 @@
         });
     }
 
-    var sraf = 0, dragging = false;
-    track.addEventListener('touchstart', function () { dragging = true; }, { passive: true });
-    track.addEventListener('touchend', function () { dragging = false; }, { passive: true });
-    track.addEventListener('touchcancel', function () { dragging = false; }, { passive: true });
+    var sraf = 0, dragging = false, trackTween = 0, touchStartX = 0, touchMoved = false;
+    track.addEventListener('touchstart', function (e) {
+        dragging = true;
+        touchMoved = false;
+        touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    // палец по секциям важнее анимации перехода: иначе твин продолжал тянуть трек
+    // к цели, пока человек вёл в другую сторону, и навбар оставался на прежней цели
+    track.addEventListener('touchmove', function (e) {
+        if (!touchMoved && Math.abs(e.touches[0].clientX - touchStartX) > 6) touchMoved = true;
+        if (!touchMoved || !navLock) return;
+        cancelAnimationFrame(trackTween);
+        navLock = false;
+        track.style.removeProperty('scroll-snap-type');
+    }, { passive: true });
+    track.addEventListener('touchend', function () { dragging = false; touchMoved = false; }, { passive: true });
+    track.addEventListener('touchcancel', function () { dragging = false; touchMoved = false; }, { passive: true });
 
     track.addEventListener('scroll', function () {
         if (sraf) return;
