@@ -1228,7 +1228,7 @@
         requestAnimationFrame(function () { placeAccent(current); });
     }
 
-    var tween = 0, accRaf = 0;
+    var tween = 0, accRaf = 0, tweening = false;
     // позиция прокрутки, при которой пункт i стоит по центру ленты
     function centerTarget(i) {
         if (!menu || !items[i]) return 0;
@@ -1243,16 +1243,23 @@
         var target = menu.scrollLeft + (r.left - m.left) - (m.width - r.width) / 2;
         if (RM.matches) { menu.scrollLeft = target; placeAccent(current); return; }
         cancelAnimationFrame(tween);
-        var dur = dragging ? 260 : 360;
         var from = menu.scrollLeft, delta = target - from, t0 = 0;
+        // та же длительность и кривая, что у перехода секций в mobileTransitions,
+        // иначе лента приезжает вдвое раньше контента и «застывает» — это и видно как рывок
+        var menuW = menu.clientWidth || 1;
+        var dur = dragging ? 260 : Math.min(780, Math.max(620, 620 + 70 * Math.abs(delta) / menuW));
         if (!menu.dataset.accBound) {
             menu.dataset.accBound = '1';
             menu.addEventListener('scroll', function () {
-                if (accRaf) return;
-                accRaf = requestAnimationFrame(function () { accRaf = 0; placeAccent(current); });
+                if (accRaf || tweening) return;
+                accRaf = requestAnimationFrame(function () { accRaf = 0; if (!tweening) placeAccent(current); });
             }, { passive: true });
         }
-        menu.style.scrollSnapType = 'none';
+        tweening = true;
+        // CSS задаёт scroll-snap-type:x mandatory !important, поэтому инлайновое ''none''
+        // без !important его не перебивало: браузер тянул ленту к точке привязки в каждом
+        // кадре — это и читалось как рывки
+        menu.style.setProperty('scroll-snap-type', 'none', 'important');
         // геометрия один раз: дальше акцент двигается арифметикой, без getBoundingClientRect
         // в каждом кадре (два layout-чтения на кадр давали просадку на телефоне)
         var itemRect = items[current].getBoundingClientRect();
@@ -1261,11 +1268,13 @@
         function step(ts) {
             if (!t0) t0 = ts;
             var t = Math.min(1, (ts - t0) / dur);
-            menu.scrollLeft = from + delta * bezier(t);
+            var e = 1 - Math.pow(1 - t, 2);
+            menu.scrollLeft = from + delta * e;
             setAccentX(baseX - menu.scrollLeft);
             if (t < 1) tween = requestAnimationFrame(step);
             else {
-                menu.style.scrollSnapType = '';
+                tweening = false;
+                menu.style.removeProperty('scroll-snap-type');
                 requestAnimationFrame(function () { placeAccent(current); });
                 setTimeout(function () { placeAccent(current); }, 120);
                 setTimeout(function () { placeAccent(current); }, 320);
@@ -1321,12 +1330,9 @@
         setActive(i, true);
         var dist = Math.abs(to - from) / W;
         if (!smooth || RM.matches || Math.abs(to - from) < 2) { track.scrollLeft = to; return; }
-        // 3+ раздела: анимировать проезд бессмысленно — на телефоне это лаг,
-        // при переключении вкладок переход и так должен быть мгновенным
-        if (dist >= 2.5) { track.scrollLeft = to; return; }
         navLock = true;
         track.style.setProperty('scroll-snap-type', 'none', 'important');
-        var dur = Math.min(420, Math.max(300, 300 + 60 * dist));
+        var dur = Math.min(780, Math.max(620, 620 + 70 * dist));
         var t0 = 0;
         function step(ts) {
             if (!t0) t0 = ts;
