@@ -1243,7 +1243,7 @@
         var target = menu.scrollLeft + (r.left - m.left) - (m.width - r.width) / 2;
         if (RM.matches) { menu.scrollLeft = target; placeAccent(current); return; }
         cancelAnimationFrame(tween);
-        var dur = dragging ? 300 : 520;
+        var dur = dragging ? 260 : 360;
         var from = menu.scrollLeft, delta = target - from, t0 = 0;
         if (!menu.dataset.accBound) {
             menu.dataset.accBound = '1';
@@ -1253,11 +1253,16 @@
             }, { passive: true });
         }
         menu.style.scrollSnapType = 'none';
+        // геометрия один раз: дальше акцент двигается арифметикой, без getBoundingClientRect
+        // в каждом кадре (два layout-чтения на кадр давали просадку на телефоне)
+        var itemRect = items[current].getBoundingClientRect();
+        var menuRect = menu.getBoundingClientRect();
+        var baseX = (menu.offsetLeft || 0) + (itemRect.left - menuRect.left) + menu.scrollLeft + itemRect.width / 2 - 11;
         function step(ts) {
             if (!t0) t0 = ts;
             var t = Math.min(1, (ts - t0) / dur);
             menu.scrollLeft = from + delta * bezier(t);
-            placeAccent(current);
+            setAccentX(baseX - menu.scrollLeft);
             if (t < 1) tween = requestAnimationFrame(step);
             else {
                 menu.style.scrollSnapType = '';
@@ -1269,6 +1274,12 @@
         tween = requestAnimationFrame(step);
     }
 
+    function setAccentX(x) {
+        if (!accent) return;
+        accentX = x;
+        accent.style.opacity = '1';
+        accent.style.transform = 'translate3d(' + x + 'px,0,0)';
+    }
     function placeAccent(i) {
         if (!accent || !items[i] || !bar || !menu) return;
         var item = items[i];
@@ -1308,10 +1319,14 @@
         var W = track.clientWidth || window.innerWidth;
         var from = track.scrollLeft, to = i * W;
         setActive(i, true);
+        var dist = Math.abs(to - from) / W;
         if (!smooth || RM.matches || Math.abs(to - from) < 2) { track.scrollLeft = to; return; }
+        // 3+ раздела: анимировать проезд бессмысленно — на телефоне это лаг,
+        // при переключении вкладок переход и так должен быть мгновенным
+        if (dist >= 2.5) { track.scrollLeft = to; return; }
         navLock = true;
         track.style.setProperty('scroll-snap-type', 'none', 'important');
-        var dur = Math.min(780, Math.max(620, 620 + 70 * Math.abs(to - from) / W));
+        var dur = Math.min(420, Math.max(300, 300 + 60 * dist));
         var t0 = 0;
         function step(ts) {
             if (!t0) t0 = ts;
@@ -1489,11 +1504,26 @@
         arrival(true);
     }
 
+    var prevSl = null;
+    function clearFx() {
+        recs.forEach(function (o) {
+            if (!o.on) return;
+            o.inner.style.transform = "";
+            o.inner.style.opacity = "";
+            o.inner.style.filter = "";
+            o.on = false;
+        });
+    }
     function paint() {
         raf = 0;
         if (!recs.length) return;
         var W = track.clientWidth || window.innerWidth;
         var sl = track.scrollLeft;
+        // дальний программный прыжок: лента летит десятки px за кадр, эффекты на всех
+        // проезжающих секциях только жрут кадры и на телефоне дают «ватность»
+        var fast = prevSl !== null && Math.abs(sl - prevSl) > 40;
+        prevSl = sl;
+        if (fast) { clearFx(); prevSl = sl; return; }
         recs.forEach(function (o) {
             var base = o.sec.offsetLeft;
             var a = Math.min(1, Math.abs((base - sl) / W));

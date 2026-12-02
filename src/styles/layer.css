@@ -4084,12 +4084,6 @@ html.scroll-native{ scroll-snap-type: none !important; }
 html, body{ overflow-x: clip !important; }
 
 @media screen and (max-width:1080px){
-  html body .language-switcher button,
-  html body .language-switcher a,
-  html body .language-switcher .lang{
-    min-width:44px !important; min-height:44px !important;
-    display:inline-flex !important; align-items:center !important; justify-content:center !important;
-  }
   html body #hero .hero-actions .btn-ghost{
     min-height:44px !important; display:inline-flex !important; align-items:center !important;
   }
@@ -4136,4 +4130,31 @@ html, body{ overflow-x: clip !important; }
     -webkit-text-fill-color: #7b8794 !important;
   }
   html body #contact .card-link{ -webkit-text-fill-color: #fff !important; }
+}
+
+/* тап-зона 44px без сдвига текста: переключатель языка остаётся на линии
+   заголовка, а увеличивается только область нажатия (псевдоэлемент). */
+@media screen and (max-width:1080px){
+  html body .language-switcher button,
+  html body .language-switcher a,
+  html body .language-switcher .lang{ position:relative !important; }
+  html body .language-switcher button::before,
+  html body .language-switcher a::before,
+  html body .language-switcher .lang::before{
+    content:"" !important; position:absolute !important;
+    left:50% !important; top:50% !important; transform:translate(-50%,-50%) !important;
+    width:44px !important; height:44px !important;
+  }
+}
+
+/* линия языка на линии хедера: линия .site-header::after проходит по низу
+   заголовка (top:20px от 14px). У переключателя она висела на 4px ниже —
+   убираем этот зазор отступом снизу, не двигая сам текст. */
+@media screen and (max-width:1080px){
+  html body .language-switcher button,
+  html body .language-switcher a,
+  html body .language-switcher .lang{ padding:0 3px 2px !important; }
+  html body .language-switcher .active::after,
+  html body .language-switcher [aria-current]::after,
+  html body .language-switcher button.active::after{ bottom:0 !important; }
 }
