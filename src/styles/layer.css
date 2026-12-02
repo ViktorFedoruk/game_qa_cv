@@ -4167,3 +4167,21 @@ html, body{ overflow-x: clip !important; }
   html body .landing-section{ scrollbar-width:none !important; -ms-overflow-style:none !important; }
   html body .landing-section::-webkit-scrollbar{ width:0 !important; height:0 !important; display:none !important; }
 }
+
+/* маркер-слот по центру ленты: линия не ездит за пунктом, а стоит на месте,
+   и под неё подъезжает список. Меньше движения — понятнее механика, и нет
+   рассинхрона между линией и пунктом. */
+@media screen and (max-width:1080px){
+  html body .m-slit .m-slit-accent{
+    left:50% !important; right:auto !important;
+    transform:translateX(-50%) !important;
+    opacity:1 !important; will-change:auto !important;
+    width:26px !important;
+  }
+  /* пункт, стоящий под маркером, подсвечивается — это и есть выбор */
+  html body .m-slit-menu a.is-center{
+    color:#fff !important;
+    text-shadow:0 0 16px rgba(103,232,249,.22) !important;
+  }
+  html body .m-slit-menu a.active::after{ content:none !important; }
+}

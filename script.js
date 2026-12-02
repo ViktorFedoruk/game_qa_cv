@@ -1179,7 +1179,7 @@
         s.addEventListener('scroll', function () { s.dataset.st = String(Math.round(s.scrollTop)); }, { passive: true });
     });
 
-    window.addEventListener('resize', function () { if (mq.matches) { goTo(current, false); placeAccent(current); } });
+    window.addEventListener('resize', function () { if (mq.matches) goTo(current, false); });
 
     setActive(0, true);
 })();
@@ -1193,7 +1193,7 @@
     if (!source.length) return;
     var bar = null, menu = null, items = [], accent = null;
     var sections = Array.prototype.slice.call(track.querySelectorAll('.landing-section'));
-    var current = 0, accentX = null, navLock = false;
+    var current = 0, navLock = false;
     var RM = window.matchMedia('(prefers-reduced-motion: reduce)');
     function bezier(t) { return t * t * (3 - 2 * t); }
 
@@ -1221,7 +1221,6 @@
         accent.className = 'm-slit-accent';
         bar.appendChild(accent);
         document.body.appendChild(bar);
-        accentX = null;
         setActive(current, false);
         requestAnimationFrame(function () {
             if (items[1] && items[0]) {
@@ -1232,7 +1231,7 @@
         // после пересборки (например, смены языка) возвращаем ленту к активному пункту:
         // иначе она прыгает в начало, хотя раздел остался прежним
         menu.scrollLeft = centerTarget(current);
-        requestAnimationFrame(function () { placeAccent(current); });
+        requestAnimationFrame(markCenter);
     }
 
     var tween = 0, accRaf = 0, tweening = false;
@@ -1254,7 +1253,7 @@
         var r = items[i].getBoundingClientRect();
         var m = menu.getBoundingClientRect();
         var target = menu.scrollLeft + (r.left - m.left) - (m.width - r.width) / 2;
-        if (RM.matches) { menu.scrollLeft = target; placeAccent(current); return; }
+        if (RM.matches) { menu.scrollLeft = target; markCenter(); return; }
         cancelAnimationFrame(tween);
         var from = menu.scrollLeft, delta = target - from, t0 = 0;
         // единая формула: та же длительность, что у перехода секций (transitionDur)
@@ -1264,53 +1263,32 @@
         // без !important его не перебивало: браузер тянул ленту к точке привязки в каждом
         // кадре — это и читалось как рывки
         menu.style.setProperty('scroll-snap-type', 'none', 'important');
-        // геометрия один раз: дальше акцент двигается арифметикой, без getBoundingClientRect
-        // в каждом кадре (два layout-чтения на кадр давали просадку на телефоне)
-        var itemRect = items[current].getBoundingClientRect();
-        var menuRect = menu.getBoundingClientRect();
-        var baseX = (menu.offsetLeft || 0) + (itemRect.left - menuRect.left) + menu.scrollLeft + itemRect.width / 2 - 11;
+        markCenter();
         function step(ts) {
             if (!t0) t0 = ts;
             var t = Math.min(1, (ts - t0) / dur);
             var e = 1 - Math.pow(1 - t, 2);
             menu.scrollLeft = from + delta * e;
-            setAccentX(baseX - menu.scrollLeft);
+            markCenter();
             if (t < 1) tween = requestAnimationFrame(step);
             else {
                 tweening = false;
                 menu.style.removeProperty('scroll-snap-type');
-                requestAnimationFrame(function () { placeAccent(current); });
-                setTimeout(function () { placeAccent(current); }, 120);
-                setTimeout(function () { placeAccent(current); }, 320);
+                markCenter();
             }
         }
         tween = requestAnimationFrame(step);
     }
 
-    function setAccentX(x) {
-        if (!accent) return;
-        accentX = x;
-        accent.style.opacity = '1';
-        accent.style.transform = 'translate3d(' + x + 'px,0,0)';
+    // маркер неподвижен и стоит по центру ленты (позиция в CSS), поэтому двигается
+    // только подсветка пункта, который сейчас под ним. Без rect-чтений и трансформов.
+    function centerIndexOf() {
+        if (!menu || !items.length) return current;
+        return Math.max(0, Math.min(items.length - 1, Math.round(menu.scrollLeft / (itemStep || 1))));
     }
-    function placeAccent(i) {
-        if (!accent || !items[i] || !bar || !menu) return;
-        var item = items[i];
-        var mr = menu.getBoundingClientRect();
-        var ir = item.getBoundingClientRect();
-        var x = (menu.offsetLeft || 0) + (ir.left - mr.left) + ir.width / 2 - 11;
-        accentX = x;
-        accent.style.opacity = '1';
-        accent.style.transform = 'translate3d(' + x + 'px,0,0)';
-    }
-
-    function popAccent() {
-        if (!accent || accentX === null || RM.matches) return;
-        accent.animate([
-            { transform: 'translate3d(' + accentX + 'px,0,0) scaleX(1) translateY(0)' },
-            { transform: 'translate3d(' + accentX + 'px,-2.6px,0) scaleX(2.2)', offset: .5 },
-            { transform: 'translate3d(' + accentX + 'px,0,0) scaleX(1)' }
-        ], { duration: 380, easing: 'cubic-bezier(.34,1.12,.36,1)' });
+    function markCenter() {
+        var i = centerIndexOf();
+        items.forEach(function (a, k) { a.classList.toggle('is-center', k === i); });
     }
 
     var prevIndex = -1;
@@ -1323,7 +1301,7 @@
             if (k === i) a.setAttribute('aria-current', 'page');
             else a.removeAttribute('aria-current');
         });
-        placeAccent(i);
+        markCenter();
         if (center) centerNav(i);
     }
 
@@ -1359,18 +1337,14 @@
     // (свайп остаётся свайпом, но центральный пункт становится активным разделом)
     var scrubbing = false, scrubTimer = 0, scrubStartX = 0, scrubStartScroll = 0, itemStep = 125;
 
-    function scrubIndex() {
-        if (!menu || !items.length) return current;
-        var i = Math.round(menu.scrollLeft / (itemStep || 1));
-        return Math.max(0, Math.min(items.length - 1, i));
-    }
+    function scrubIndex() { return centerIndexOf(); }
 
     function commitScrub() {
         if (!menu || tweening || !scrubbing) return;
         scrubbing = false;
         var i = scrubIndex();
         if (i !== current) goTo(i, true);
-        else placeAccent(current);
+        else markCenter();
     }
 
 
@@ -1393,11 +1367,11 @@
     document.addEventListener('touchend', function () {
         if (!scrubbing || !menu) return;
         // лёгкий тап (лента не сдвинулась) — пусть сработает обычный клик по пункту
-        if (Math.abs(menu.scrollLeft - scrubStartScroll) < 8) { scrubbing = false; placeAccent(current); }
+        if (Math.abs(menu.scrollLeft - scrubStartScroll) < 8) { scrubbing = false; markCenter(); }
     }, { passive: true });
     document.addEventListener('touchcancel', function () {
         if (!scrubbing) return;
-        scrubbing = false; placeAccent(current);
+        scrubbing = false; markCenter();
     }, { passive: true });
 
     function onMenuScroll() {
@@ -1407,11 +1381,11 @@
             if (tweening) return;
             // пока ленту тащат пальцем — акцент идёт за ближайшим к центру пунктом:
             // это превью, раздел переключаем на отпускании
+            markCenter();
             if (scrubbing) {
-                placeAccent(scrubIndex());
                 clearTimeout(scrubTimer);
                 scrubTimer = setTimeout(commitScrub, 150);
-            } else placeAccent(current);
+            }
         });
     }
 
