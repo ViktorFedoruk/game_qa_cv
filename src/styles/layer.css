@@ -4105,3 +4105,22 @@ html, body{ overflow-x: clip !important; }
     height:56px !important; width:100% !important;
   }
 }
+
+/* ===== МОБИЛКА: СКРОЛЛБАР И ПОДПИСИ КОНТАКТОВ =====
+   На Android Chrome кастомный ::-webkit-scrollbar из base.css даёт постоянную
+   полосу прокрутки — на телефоне она висит поверх и мылит картинку перехода.
+   Там достаточно нативного оверлейного скролла. */
+/* скроллбар на мобиле — нативный: стилизация ::-webkit-scrollbar теперь только на десктопе (base.css) */
+
+/* Подписи под ссылками в контактах были тем же белым, что и сами ссылки —
+   из-за этого строка сливалась. Подписи уводим в muted и на шаг мельче. */
+@media screen{
+  html body #contact .card-sub{
+    color: var(--ink-3, #7b8794) !important;
+    font-size: 12px !important;
+    line-height: 1.45 !important;
+  }
+}
+@media screen and (min-width:1081px){
+  html body #contact .card-sub{ font-size: 12.5px !important; }
+}

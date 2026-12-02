@@ -83,15 +83,19 @@ h1, h2, h3, h4 { font-weight: 600; line-height: 1.2; }
     border-radius: 8px;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 11px; }
-::-webkit-scrollbar-track { background: var(--bg-0); }
-::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, .12);
-    border-radius: 999px;
-    border: 3px solid var(--bg-0);
+/* Scrollbar — только десктоп. На мобиле кастомный ::-webkit-scrollbar превращал
+   оверлейную полосу в постоянную: она висела поверх кадра при переходах.
+   Без стилизации Android использует нативную, которая появляется и исчезает. */
+@media (min-width: 1081px) {
+    ::-webkit-scrollbar { width: 11px; }
+    ::-webkit-scrollbar-track { background: var(--bg-0); }
+    ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, .12);
+        border-radius: 999px;
+        border: 3px solid var(--bg-0);
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .24); }
 }
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .24); }
 
 /* ===== SKIP LINK ===== */
 .skip-link {
