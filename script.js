@@ -1222,10 +1222,20 @@
         document.body.appendChild(bar);
         accentX = null;
         setActive(current, false);
+        // после пересборки (например, смены языка) возвращаем ленту к активному пункту:
+        // иначе она прыгает в начало, хотя раздел остался прежним
+        menu.scrollLeft = centerTarget(current);
         requestAnimationFrame(function () { placeAccent(current); });
     }
 
     var tween = 0, accRaf = 0;
+    // позиция прокрутки, при которой пункт i стоит по центру ленты
+    function centerTarget(i) {
+        if (!menu || !items[i]) return 0;
+        var r = items[i].getBoundingClientRect();
+        var m = menu.getBoundingClientRect();
+        return Math.max(0, menu.scrollLeft + (r.left - m.left) - (m.width - r.width) / 2);
+    }
     function centerNav(i) {
         if (!menu || !items[i]) return;
         var r = items[i].getBoundingClientRect();
