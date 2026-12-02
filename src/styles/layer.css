@@ -4117,10 +4117,23 @@ html, body{ overflow-x: clip !important; }
 @media screen{
   html body #contact .card-sub{
     color: var(--ink-3, #7b8794) !important;
+    -webkit-text-fill-color: var(--ink-3, #7b8794) !important;
     font-size: 12px !important;
     line-height: 1.45 !important;
   }
 }
 @media screen and (min-width:1081px){
   html body #contact .card-sub{ font-size: 12.5px !important; }
+}
+
+/* Мобильный wildcard "#contact .contact-card *" ставит -webkit-text-fill-color:#fff
+   с !important. Цвет (color) он не перебивает, а вот заливку текста — да, поэтому
+   подписи и ярлыки рендерились белыми при сером color. Возвращаем им muted и в fill. */
+@media screen and (max-width:1080px){
+  html body #contact .card-body h3,
+  html body #contact .card-sub{
+    color: #7b8794 !important;
+    -webkit-text-fill-color: #7b8794 !important;
+  }
+  html body #contact .card-link{ -webkit-text-fill-color: #fff !important; }
 }
