@@ -1222,16 +1222,11 @@
         bar.appendChild(accent);
         document.body.appendChild(bar);
         setActive(current, false);
-        requestAnimationFrame(function () {
-            if (items[1] && items[0]) {
-                var step = items[1].offsetLeft - items[0].offsetLeft;
-                if (step > 0) itemStep = step;
-            }
-        });
+        measureNav();
         // после пересборки (например, смены языка) возвращаем ленту к активному пункту:
         // иначе она прыгает в начало, хотя раздел остался прежним
         menu.scrollLeft = centerTarget(current);
-        requestAnimationFrame(markCenter);
+        requestAnimationFrame(function () { measureNav(); menu.scrollLeft = centerTarget(current); markCenter(); });
     }
 
     var tween = 0, accRaf = 0, tweening = false;
@@ -1242,17 +1237,37 @@
         return Math.min(780, Math.max(620, 620 + 70 * dist));
     }
     var navDurOverride = null;
+    // Кэш геометрии: центры пунктов в координатах контента ленты и половина её ширины.
+    // Считается один раз на сборку — пункты разной ширины (RU/EN), поэтому арифметика
+    // "scrollLeft / шаг" врёт после смены языка.
+    var itemCenters = [], navHalf = 0;
+    function measureNav() {
+        if (!menu || !items.length) return;
+        var base = menu.scrollLeft;
+        var mr = menu.getBoundingClientRect();
+        navHalf = menu.clientWidth / 2;
+        itemCenters = items.map(function (el) {
+            var r = el.getBoundingClientRect();
+            return (r.left - mr.left) + base + r.width / 2;
+        });
+    }
+    function nearestIndex(sl) {
+        if (!itemCenters.length) return current;
+        var target = sl + navHalf;
+        var best = 0, bestD = Infinity;
+        for (var k = 0; k < itemCenters.length; k++) {
+            var d = Math.abs(itemCenters[k] - target);
+            if (d < bestD) { bestD = d; best = k; }
+        }
+        return best;
+    }
     function centerTarget(i) {
-        if (!menu || !items[i]) return 0;
-        var r = items[i].getBoundingClientRect();
-        var m = menu.getBoundingClientRect();
-        return Math.max(0, menu.scrollLeft + (r.left - m.left) - (m.width - r.width) / 2);
+        if (!itemCenters.length) return 0;
+        return Math.max(0, itemCenters[i] - navHalf);
     }
     function centerNav(i) {
         if (!menu || !items[i]) return;
-        var r = items[i].getBoundingClientRect();
-        var m = menu.getBoundingClientRect();
-        var target = menu.scrollLeft + (r.left - m.left) - (m.width - r.width) / 2;
+        var target = centerTarget(i);
         if (RM.matches) { menu.scrollLeft = target; markCenter(); return; }
         cancelAnimationFrame(tween);
         var from = menu.scrollLeft, delta = target - from, t0 = 0;
@@ -1284,7 +1299,7 @@
     // только подсветка пункта, который сейчас под ним. Без rect-чтений и трансформов.
     function centerIndexOf() {
         if (!menu || !items.length) return current;
-        return Math.max(0, Math.min(items.length - 1, Math.round(menu.scrollLeft / (itemStep || 1))));
+        return Math.max(0, Math.min(items.length - 1, nearestIndex(menu.scrollLeft)));
     }
     function markCenter() {
         var i = centerIndexOf();
@@ -1335,7 +1350,7 @@
 
     // ===== Вариант B: тащишь ленту — раздел переключается на отпускании =====
     // (свайп остаётся свайпом, но центральный пункт становится активным разделом)
-    var scrubbing = false, scrubTimer = 0, scrubStartX = 0, scrubStartScroll = 0, itemStep = 125;
+    var scrubbing = false, scrubTimer = 0, scrubStartX = 0, scrubStartScroll = 0;
 
     function scrubIndex() { return centerIndexOf(); }
 
@@ -1427,6 +1442,11 @@
     window.addEventListener('resize', function () { if (mq.matches) goTo(current, false); });
 
     if (mq.matches) build();
+    // шрифты догружаются позже — после них ширины пунктов меняются, кэш надо обновить
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { measureNav(); menu && (menu.scrollLeft = centerTarget(current)); markCenter(); });
+    }
+    window.addEventListener('resize', function () { if (mq.matches) { measureNav(); markCenter(); } });
     mq.addEventListener('change', function (e) {
         if (e.matches) build();
         else if (bar) { bar.remove(); bar = null; }

@@ -5724,3 +5724,23 @@ html, body{ overflow-x: clip !important; }
   }
   html body .m-slit-menu a.active::after{ content:none !important; }
 }
+
+/* подсветку даёт только пункт под маркером (.is-center). .active остаётся
+   для aria-current и для состояния раздела, но не красит текст — иначе при
+   расхождении подсвечивались два пункта сразу. */
+@media screen and (max-width:1080px){
+  html body .m-slit-menu a.active{
+    color:rgba(232,240,248,.5) !important;
+    text-shadow:none !important;
+  }
+}
+
+/* приоритет подсветки: пункт под маркером белый, даже если у него же класс
+   .active (правило .active выше гасит цвет и перебивало подсветку) */
+@media screen and (max-width:1080px){
+  html body .m-slit-menu a.is-center,
+  html body .m-slit-menu a.is-center.active{
+    color:#fff !important;
+    text-shadow:0 0 16px rgba(103,232,249,.22) !important;
+  }
+}
