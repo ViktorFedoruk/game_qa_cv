@@ -1686,8 +1686,6 @@
 
     function enable() {
         root.classList.add("perf-lite");
-        // пыль рисуется каждый кадр на canvas — в тихом режиме останавливаем цикл целиком
-        if (window.__dustStop) window.__dustStop();
         if (fxNone) root.classList.add("fx-none");
         window.__perfLite = true;
     }

@@ -5425,8 +5425,7 @@ html body .avatar-overlay .overlay-image{
    показал 30 fps с живым декором и 60 fps, когда стоят и авроры, и пыль.
    Картинка при этом не меняется — авроры просто не дышат. */
 html.perf-lite .aurora{ animation-play-state: paused !important; will-change: auto !important; }
-html.perf-lite .cursor-glow{ display: none !important; }
-html.perf-lite #dustCanvas{ display: none !important; }
+/* пыль и фонарик остаются: в изоляции они стоят 0 мс, дороги были авроры */
 html.perf-lite .bg-grain{ will-change: auto !important; }
 
 /* ?fx=none — убрать декор совсем, а не заморозить */
@@ -5613,14 +5612,3 @@ html.scroll-native{ scroll-snap-type: none !important; }
 @media screen and (min-width:1081px){
   html body #contact > .contact-grid{ margin-top:auto !important; margin-bottom:auto !important; }
 }
-
-
-/* ===== ТИХИЙ РЕЖИМ: ЗАПЕЧЁННЫЙ ФОН =====
-   В lite авроры всё равно стоят, поэтому три слоя аврор и слой зерна можно заменить
-   одной картинкой: в кадре остаётся один слой вместо четырёх. Файл 2x (2732x1536, 17 КБ) —
-   на Retina он не растягивается и зерно не мылится. */
-html.perf-lite .bg-scene{
-  background: var(--bg-0) url("assets/bg-scene@2x.webp") center / cover no-repeat !important;
-}
-html.perf-lite .bg-scene .aurora,
-html.perf-lite .bg-scene .bg-grain{ display: none !important; }
