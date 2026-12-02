@@ -1215,6 +1215,7 @@
             menu.appendChild(li);
             items.push(a);
         });
+        menu.addEventListener('scroll', onMenuScroll, { passive: true });
         bar.appendChild(menu);
         accent = document.createElement('span');
         accent.className = 'm-slit-accent';
@@ -1222,6 +1223,12 @@
         document.body.appendChild(bar);
         accentX = null;
         setActive(current, false);
+        requestAnimationFrame(function () {
+            if (items[1] && items[0]) {
+                var step = items[1].offsetLeft - items[0].offsetLeft;
+                if (step > 0) itemStep = step;
+            }
+        });
         // после пересборки (например, смены языка) возвращаем ленту к активному пункту:
         // иначе она прыгает в начало, хотя раздел остался прежним
         menu.scrollLeft = centerTarget(current);
@@ -1230,6 +1237,12 @@
 
     var tween = 0, accRaf = 0, tweening = false;
     // позиция прокрутки, при которой пункт i стоит по центру ленты
+    // одна длительность на обе анимации: лента навбара и переход секций
+    // считаются от дистанции в экранах, а не от собственной ширины
+    function transitionDur(dist) {
+        return Math.min(780, Math.max(620, 620 + 70 * dist));
+    }
+    var navDurOverride = null;
     function centerTarget(i) {
         if (!menu || !items[i]) return 0;
         var r = items[i].getBoundingClientRect();
@@ -1244,17 +1257,8 @@
         if (RM.matches) { menu.scrollLeft = target; placeAccent(current); return; }
         cancelAnimationFrame(tween);
         var from = menu.scrollLeft, delta = target - from, t0 = 0;
-        // та же длительность и кривая, что у перехода секций в mobileTransitions,
-        // иначе лента приезжает вдвое раньше контента и «застывает» — это и видно как рывок
-        var menuW = menu.clientWidth || 1;
-        var dur = dragging ? 260 : Math.min(780, Math.max(620, 620 + 70 * Math.abs(delta) / menuW));
-        if (!menu.dataset.accBound) {
-            menu.dataset.accBound = '1';
-            menu.addEventListener('scroll', function () {
-                if (accRaf || tweening) return;
-                accRaf = requestAnimationFrame(function () { accRaf = 0; if (!tweening) placeAccent(current); });
-            }, { passive: true });
-        }
+        // единая формула: та же длительность, что у перехода секций (transitionDur)
+        var dur = dragging ? 260 : (navDurOverride != null ? navDurOverride : 520);
         tweening = true;
         // CSS задаёт scroll-snap-type:x mandatory !important, поэтому инлайновое ''none''
         // без !important его не перебивало: браузер тянул ленту к точке привязки в каждом
@@ -1327,12 +1331,14 @@
         i = Math.max(0, Math.min(sections.length - 1, i));
         var W = track.clientWidth || window.innerWidth;
         var from = track.scrollLeft, to = i * W;
-        setActive(i, true);
         var dist = Math.abs(to - from) / W;
+        var dur = transitionDur(dist);
+        navDurOverride = dur;
+        setActive(i, true);
+        navDurOverride = null;
         if (!smooth || RM.matches || Math.abs(to - from) < 2) { track.scrollLeft = to; return; }
         navLock = true;
         track.style.setProperty('scroll-snap-type', 'none', 'important');
-        var dur = Math.min(780, Math.max(620, 620 + 70 * dist));
         var t0 = 0;
         function step(ts) {
             if (!t0) t0 = ts;
@@ -1347,6 +1353,59 @@
             }
         }
         requestAnimationFrame(step);
+    }
+
+    // ===== Вариант B: тащишь ленту — раздел переключается на отпускании =====
+    // (свайп остаётся свайпом, но центральный пункт становится активным разделом)
+    var scrubbing = false, scrubTimer = 0, scrubStartX = 0, scrubStartScroll = 0, itemStep = 125;
+
+    function scrubIndex() {
+        if (!menu || !items.length) return current;
+        var i = Math.round(menu.scrollLeft / (itemStep || 1));
+        return Math.max(0, Math.min(items.length - 1, i));
+    }
+
+    function commitScrub() {
+        if (!menu || tweening || !scrubbing) return;
+        scrubbing = false;
+        var i = scrubIndex();
+        if (i !== current) goTo(i, true);
+        else placeAccent(current);
+    }
+
+
+    // делегирование на document: лента пересобирается (язык/ресайз), а слушатели живут
+    document.addEventListener('touchstart', function (e) {
+        if (!mq.matches || !menu || !menu.contains(e.target)) return;
+        if (tweening) return;
+        scrubbing = true;
+        scrubStartX = e.touches[0].clientX;
+        scrubStartScroll = menu.scrollLeft;
+        clearTimeout(scrubTimer);
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+        if (!scrubbing || !menu) return;
+        // лёгкий тап (лента не сдвинулась) — пусть сработает обычный клик по пункту
+        if (Math.abs(menu.scrollLeft - scrubStartScroll) < 8) { scrubbing = false; placeAccent(current); }
+    }, { passive: true });
+    document.addEventListener('touchcancel', function () {
+        if (!scrubbing) return;
+        scrubbing = false; placeAccent(current);
+    }, { passive: true });
+
+    function onMenuScroll() {
+        if (accRaf || tweening) return;
+        accRaf = requestAnimationFrame(function () {
+            accRaf = 0;
+            if (tweening) return;
+            // пока ленту тащат пальцем — акцент идёт за ближайшим к центру пунктом:
+            // это превью, раздел переключаем на отпускании
+            if (scrubbing) {
+                placeAccent(scrubIndex());
+                clearTimeout(scrubTimer);
+                scrubTimer = setTimeout(commitScrub, 150);
+            } else placeAccent(current);
+        });
     }
 
     var sraf = 0, dragging = false;

@@ -4158,3 +4158,12 @@ html, body{ overflow-x: clip !important; }
   html body .language-switcher [aria-current]::after,
   html body .language-switcher button.active::after{ bottom:0 !important; }
 }
+
+/* секции на мобиле — свои скроллеры (overflow-y:auto) со своей полосой-индикатором
+   .m-scrollbar. Нативная вертикальная полоса при переключении раздела вспыхивала
+   поверх кадра: после того как кастомный ::-webkit-scrollbar остался только на
+   десктопе, у секций стали видны системные полосы. Убираем их, индикатор остаётся. */
+@media screen and (max-width:1080px){
+  html body .landing-section{ scrollbar-width:none !important; -ms-overflow-style:none !important; }
+  html body .landing-section::-webkit-scrollbar{ width:0 !important; height:0 !important; display:none !important; }
+}
