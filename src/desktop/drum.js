@@ -375,7 +375,7 @@
     if (Math.abs(delta) < 1) { animating = false; flush(); return; }
     if (STEP_DIP) { dipTo(target, flush); return; }
     // в тихом режиме переход мгновенный: на слабом GPU анимированный скролл всё равно рвётся
-    if (reduce.matches || STEP_INSTANT || liteMode()) {
+    if (reduce.matches || STEP_INSTANT) {
       window.scrollTo(0, target);
       // мгновенный путь не гоняет frame(), поэтому флаг сбрасываем вручную:
       // иначе обработчик клика навсегда выходит по if (animating) return
@@ -387,7 +387,7 @@
 
     var DUR_MIN = 650, DUR_MAX = 810, FACTOR = 0.69;
     var dur = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.abs(delta) * FACTOR));
-    if (liteMode()) dur = 300;   // тихий режим: меньше кадров с полным композитом
+    if (liteMode()) dur = 220;   // тихий режим: ~7 кадров вместо мгновенного скачка
     // фиксируем выбранный раздел на всё время пролёта — только для явного выбора (тап/клик),
     // при прокрутке колесом подсветка идёт за фактической позицией
     if (lock) {
@@ -485,7 +485,7 @@
   window.addEventListener('wheel', function (e) {
     // В тихом режиме прокрутка по умолчанию свободная (как на обычных сайтах):
     // перехват колеса на слабом GPU даёт «нужно уверенно проводить по тачпаду».
-    if (SCROLL_NATIVE || (liteMode() && !SCROLL_DECK)) return;
+    if (SCROLL_NATIVE) return;   // свободная прокрутка только по явному ?scroll=native
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
     var now = performance.now();

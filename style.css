@@ -5444,8 +5444,6 @@ html.bg-baked .bg-scene .bg-grain{ display: none !important; }
 /* ?scroll=native — свободная прокрутка (для слабого GPU: лучше плавный скролл,
    чем серия мгновенных прыжков на раздел). Снап при этом выключаем. */
 html.scroll-native{ scroll-snap-type: none !important; }
-/* тихий режим: свободная прокрутка без снапа, если явно не попросили deck */
-html.perf-lite:not(.scroll-deck){ scroll-snap-type: none !important; }
 
 /* ===== МОБИЛЬНЫЙ HERO: ОБЕ КНОПКИ В ОДНУ СТРОКУ =====
    Раньше сетка 1fr 1fr держала secondary и ghost во второй строке; после удаления
