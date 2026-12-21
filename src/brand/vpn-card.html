@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>MyVPN preview mock (wide PC-app composition)</title>
+<style>
+@font-face{font-family:'Manrope';font-style:normal;font-weight:300 800;font-display:block;src:url('../../assets/fonts/manrope-var-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:300 800;font-display:block;src:url('../../assets/fonts/manrope-var-cyrillic.woff2') format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+:root{--page1:#05090d;--page2:#0b161d;--glow1:rgba(45,134,153,.30);--glow2:rgba(29,67,82,.44);--card:#10161c;--card-border:rgba(255,255,255,.09);--title:#f4f9fd;--sub:#8897a4;--inner:#0b1117;--inner-border:rgba(255,255,255,.055);--muted:#8796a4;--muted-strong:#bcc8d2;--status:#75e8d3;--ping:#78cfc7;--ring-glow:rgba(75,214,208,.22);--ring:conic-gradient(from 210deg at 50% 50%,#7ccdf4 0%,#6de2d0 30%,#3da4a5 57%,#6bd0ee 78%,#7ccdf4 100%);--core:#0f161d;--core-glow:rgba(44,146,142,.16);--seg:rgba(255,255,255,.055);--seg-on:rgba(255,255,255,.15);--line:rgba(255,255,255,.08);--ico:#c1ccd7;--switch:#54dbc9;--knob:#f4fffd}
+:root[data-theme="light"]{--page1:#e8eff2;--page2:#c9dce2;--glow1:rgba(255,255,255,.85);--glow2:rgba(139,188,199,.44);--card:#edf4f7;--card-border:rgba(26,56,70,.13);--title:#0c1620;--sub:#5d6f7e;--inner:#ffffff;--inner-border:rgba(17,47,58,.06);--muted:#6f808e;--muted-strong:#405766;--status:#0e857d;--ping:#2b938c;--ring-glow:rgba(24,130,130,.16);--ring:conic-gradient(from 210deg at 50% 50%,#2788a7 0%,#1c9c95 40%,#3b7fa3 80%,#2788a7 100%);--core:#ffffff;--core-glow:rgba(25,130,124,.10);--seg:rgba(12,45,60,.06);--seg-on:#ffffff;--line:rgba(16,50,65,.10);--ico:#56707c;--switch:#1a9e90;--knob:#ffffff}
+*{box-sizing:border-box}
+html,body{width:1232px;height:693px;margin:0;overflow:hidden}
+body{font-family:Manrope,sans-serif;position:relative;background:radial-gradient(620px 480px at 56% 46%,var(--glow1),transparent 70%),radial-gradient(540px 420px at 18% 84%,var(--glow2),transparent 72%),linear-gradient(140deg,var(--page1),var(--page2))}
+body::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(700px 280px at 50% 110%,rgba(0,0,0,.25),transparent 70%)}
+:root[data-theme="light"] body::after{background:radial-gradient(700px 280px at 50% 110%,rgba(36,85,98,.12),transparent 70%)}
+.client{position:relative;width:1232px;height:693px;padding:124px 52px 24px 56px;display:grid;grid-template-columns:520px 1fr;column-gap:48px;z-index:1}
+.left{min-width:0;display:flex;flex-direction:column}
+.brand{font-size:46px;line-height:1.05;font-weight:600;letter-spacing:-.025em;color:var(--title)}
+.sub{margin-top:4px;font-size:17px;line-height:1.3;color:var(--sub);font-weight:500}
+.server{margin-top:14px;display:flex;align-items:center;gap:10px;height:34px;color:var(--muted-strong);white-space:nowrap}
+.flag{display:inline-flex;align-items:center;justify-content:center;width:38px;height:28px;border-radius:8px;background:rgba(84,219,201,.14);border:1px solid rgba(84,219,201,.26);color:var(--status);font-size:13px;line-height:1;font-weight:700;letter-spacing:.05em;flex:none}
+.sname{font-size:25px;line-height:1.1;font-weight:600;letter-spacing:-.01em;color:var(--title)}
+.stype{font-size:17px;line-height:1.25;color:var(--muted);letter-spacing:.005em}
+.refresh{margin-left:0;width:26px;height:26px;display:grid;place-items:center;color:var(--muted);flex:none}
+.refresh svg,.ico svg,.chev svg{display:block;width:100%;height:100%}
+.ring{position:relative;width:300px;height:300px;margin:14px auto 0;border-radius:50%;padding:7.5px;background:var(--ring);box-shadow:0 0 32px var(--ring-glow)}
+.ring-core{width:100%;height:100%;border-radius:50%;background:var(--core);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 26px var(--core-glow)}
+.scene{position:absolute;inset:0;width:100%;height:100%;color:var(--status);overflow:visible;pointer-events:none}
+.scene .line{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:butt;opacity:.8}
+.scene .cloud{fill:var(--core);stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;opacity:.95}
+.scene .phone{fill:var(--core);stroke:currentColor;stroke-width:2.1}
+.scene .screen{fill:currentColor;opacity:.18}
+.scene .camera{fill:currentColor}
+.status{font-size:34px;line-height:1.05;font-weight:700;letter-spacing:.005em;color:var(--status)}
+.ping{margin-top:10px;font-size:20px;line-height:1.2;font-weight:500;color:var(--ping);letter-spacing:.02em}
+.hint{margin-top:12px;font-size:16px;line-height:1.25;color:var(--muted);text-align:center}
+.cta{margin-top:12px;height:46px;display:flex;align-items:center;justify-content:center;color:var(--status);font-size:18px;font-weight:700;letter-spacing:.005em}
+.tunnel{display:flex;flex-direction:column;min-width:0;background:var(--card);border:1px solid var(--card-border);border-radius:30px;padding:22px 24px 16px;box-shadow:0 20px 50px rgba(0,0,0,.20)}
+.tunnel-title{margin:0 0 12px 4px;font-size:13.5px;line-height:1.2;font-weight:600;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;height:52px;border-radius:26px;background:var(--seg)}
+.seg span{display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:var(--muted-strong);border-radius:22px}
+.seg .on{background:var(--seg-on);color:var(--title)}
+.rows{display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--line);flex:1;min-height:0}
+.row:first-child{border-top:0}
+.ico{width:26px;height:26px;flex:none;color:var(--ico)}
+.ico svg,.chev svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tx{flex:1;min-width:0}
+.t{font-size:21px;line-height:1.2;font-weight:600;color:var(--title);letter-spacing:-.01em}
+.d{margin-top:3px;font-size:14.5px;line-height:1.32;color:var(--muted)}
+.chev{width:22px;height:22px;flex:none;color:var(--muted)}
+.sw{width:50px;height:30px;border-radius:15px;flex:none;background:var(--switch);position:relative}
+.sw::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;top:3px;right:3px;background:var(--knob);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.theme-slot{position:absolute;top:32px;right:44px;width:52px;height:52px;border-radius:50%}
+/* Верхняя часть мобильного экрана — для превью-карточки на сайте. */
+html.view-top .client{display:block;padding:0}
+html.view-top .tunnel{display:none}
+html.view-top .left{width:800px;margin:0 auto;padding-top:112px}
+html.view-top .brand{font-size:58px}
+html.view-top .sub{margin-top:5px;font-size:20px}
+html.view-top .server{justify-content:center;margin-top:16px;height:40px;gap:12px}
+html.view-top .flag{width:46px;height:34px;border-radius:9px;font-size:15px}
+html.view-top .sname{font-size:29px}
+html.view-top .stype{font-size:19px}
+html.view-top .refresh{width:30px;height:30px;margin-left:2px}
+html.view-top .ring{width:370px;height:370px;padding:9.2px;margin:14px auto 0}
+html.view-top .status{font-size:42px}
+html.view-top .ping{font-size:24px;margin-top:11px}
+html.view-top .hint{margin-top:14px;font-size:18px}
+html.view-top .cta{display:none}
+html.view-top .theme-slot{top:40px;right:216px}
+</style>
+</head>
+<body>
+<div class="client">
+  <div class="theme-slot" id="themeSlot" aria-hidden="true"></div>
+  <section class="left">
+    <div class="brand">My VPN</div>
+    <div class="sub" id="sub"></div>
+    <div class="server">
+      <span class="flag">PL</span>
+      <span class="sname" id="sname"></span>
+      <span class="stype" id="stype"></span>
+      <span class="refresh" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg></span>
+    </div>
+    <div class="ring">
+      <div class="ring-core"><div class="status" id="status"></div><div class="ping" id="ping"></div></div>
+      <svg class="scene" viewBox="0 0 270 270" aria-hidden="true">
+        <path class="cloud" d="M 152.32 53.28 C 150.71 45.15 143.58 39.05 135 39.05 C 128.19 39.05 122.28 42.92 119.33 48.57 C 112.24 49.32 106.73 55.31 106.73 62.61 C 106.73 70.41 113.07 76.75 120.86 76.75 L 151.49 76.75 C 157.99 76.75 163.27 71.47 163.27 64.97 C 163.27 58.75 158.44 53.71 152.32 53.28 Z"/>
+        <line class="line" x1="135" y1="77.8" x2="135" y2="102"/>
+        <line class="line" x1="135" y1="168" x2="135" y2="191.3"/>
+        <rect class="phone" x="120.61" y="192.31" width="28.78" height="47.29" rx="5.18"/>
+        <rect class="screen" x="123.2" y="195.94" width="23.6" height="40.03" rx="3.45"/>
+        <circle class="camera" cx="135" cy="224.47" r="2.7"/>
+      </svg>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="cta" id="cta"></div>
+  </section>
+  <section class="tunnel" aria-label="Tunnel options">
+    <div class="tunnel-title" id="mode"></div>
+    <div class="seg"><span class="on" id="seg1"></span><span id="seg2"></span></div>
+    <div class="rows">
+      <div class="row">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span>
+        <span class="tx"><span class="t" id="appT"></span><span class="d" id="appD" style="display:block"></span></span>
+        <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </div>
+      <div class="row">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
+        <span class="tx"><span class="t" id="nodeT"></span><span class="d" id="nodeD" style="display:block"></span></span>
+        <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      </div>
+      <div class="row">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+        <span class="tx"><span class="t" id="blockT"></span><span class="d" id="blockD" style="display:block"></span></span>
+        <span class="sw" aria-hidden="true"></span>
+      </div>
+      <div class="row">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.2 6.2a8 8 0 1 0 11.6 0"/></svg></span>
+        <span class="tx"><span class="t" id="autoT"></span><span class="d" id="autoD" style="display:block"></span></span>
+        <span class="sw" aria-hidden="true"></span>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+(function(){
+  var p = new URLSearchParams(location.search);
+  var lang = p.get('lang') === 'en' ? 'en' : 'ru';
+  var theme = p.get('theme') === 'light' ? 'light' : 'dark';
+  if (p.get('view') === 'top') document.documentElement.classList.add('view-top');
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.theme = theme;
+  var T = {
+    ru: {
+      sub:'Только выбранные приложения (5)', status:'Подключено', ping:'18 мс', country:'Польша', type:'VLESS · Reality · 18 мс',
+      hint:'Нажмите на кольцо, чтобы отключить', cta:'Сменить сервер', mode:'Режим туннеля', seg1:'Выборочный', seg2:'Полный',
+      appT:'Приложения', appD:'Claude, Gemini, Studio64', nodeT:'Узел', nodeD:'Автовыбор — самый быстрый сервер',
+      blockT:'Блокировать HTTP', blockD:'Только шифрованный трафик', autoT:'Автозапуск', autoD:'Без запроса прав'
+    },
+    en: {
+      sub:'Selected apps only (5)', status:'Connected', ping:'18 ms', country:'Poland', type:'VLESS · Reality · 18 ms',
+      hint:'Tap the ring to disconnect', cta:'Change server', mode:'Tunnel mode', seg1:'Selected', seg2:'Full',
+      appT:'Apps', appD:'Claude, Gemini, Studio64', nodeT:'Node', nodeD:'Auto — fastest server',
+      blockT:'Block HTTP', blockD:'Encrypted traffic only', autoT:'Autostart', autoD:'Without admin rights'
+    }
+  }[lang];
+  var ids = ['sub','status','ping','sname','stype','hint','cta','mode','seg1','seg2','appT','appD','nodeT','nodeD','blockT','blockD','autoT','autoD'];
+  var keys = ['sub','status','ping','country','type','hint','cta','mode','seg1','seg2','appT','appD','nodeT','nodeD','blockT','blockD','autoT','autoD'];
+  for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).textContent = T[keys[i]];
+})();
+</script>
+</body>
+</html>

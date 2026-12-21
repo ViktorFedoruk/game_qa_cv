@@ -3,10 +3,10 @@
 window.__I18N__ = {
   "ru": {
     "meta": {
-      "title": "Виктор Федорук — QA Game Tester",
-      "description": "Портфолио QA Game Tester / QA Engineer Виктора Федорука. Тестирование мобильных, ПК и консольных игр.",
-      "og_description": "Портфолио QA Tester / QA Engineer Виктора Федорука. Ручное тестирование мобильных, ПК и консольных игр.",
-      "og_image_alt": "Виктор Федорук — QA Game Tester / QA Engineer"
+      "title": "Виктор Федорук · QA Engineer · AI-native Developer",
+      "description": "Портфолио QA-инженера: 6+ лет в тестировании игр и мобильных приложений. UFL, Battle Prime, личные проекты MyVPN и этот сайт.",
+      "og_description": "Виктор Федорук, QA Engineer: 6+ лет в тестировании игр и мобильных приложений. UFL, Battle Prime, MyVPN и этот сайт.",
+      "og_image_alt": "Виктор Федорук, QA Engineer"
     },
     "a11y": {
       "skip": "Перейти к содержимому",
@@ -23,163 +23,142 @@ window.__I18N__ = {
     "nav": {
       "title": "CV-PORTAL",
       "profile": "Профиль",
-      "advantages": "Преимущества",
+      "advantages": "Обо мне",
+      "work": "Личные проекты",
+      "projects": "Проекты",
       "skills": "Навыки",
       "experience": "Опыт",
-      "projects": "Проекты",
-      "tools": "Инструменты",
       "education": "Образование",
       "contacts": "Контакты"
     },
     "hero": {
       "badge": "Открыт к предложениям",
       "title": "ВИКТОР ФЕДОРУК",
-      "subtitle": "QA-инженер в геймдеве",
-      "description": "Специалист в области тестирования программного обеспечения и контроля качества в сфере игр. Обладаю глубокими знаниями в различных методологиях тестирования и богатым опытом работы с современными инструментами разработки.",
+      "subtitle": "QA Engineer · AI-native Developer",
+      "description": "6+ лет тестирую игры и мобильные приложения. Ещё я собираю свои продукты: продумываю архитектуру и этапы, ставлю задачи агентам, а результат проверяю тестами и замерами. Примеры смотрите в разделе «Личные проекты».",
       "exp_label": "Опыт работы",
       "projects_label": "Проекты",
       "platforms_label": "Платформы",
-      "cta_contact": "Связаться",
+      "cta_work": "Смотреть опыт",
       "download_pdf": "Скачать PDF"
     },
     "advantages": {
-      "title": "ПОЧЕМУ Я",
-      "subtitle": "Компетенции, которые делают меня ценным специалистом",
-      "card1": {
-        "title": "Решение сложных задач",
-        "desc": "Нахожу неочевидные баги и edge-кейсы в игровой механике, анализирую системные взаимодействия для выявления коренных причин проблем."
+      "title": "ОБО МНЕ",
+      "subtitle": "Как я смотрю на продукт и что это даёт команде.",
+      "point1": {
+        "title": "Видеть систему целиком",
+        "desc": "Прежде чем проверять, разбираюсь, из каких частей состоит продукт, как они связаны и откуда приходят данные. Так проверяю слабые места, а не всё подряд."
       },
-      "card2": {
-        "title": "Ответственность и креативность",
-        "desc": "Подхожу к тестированию как к творческому процессу, разрабатываю уникальные сценарии проверки и нестандартные подходы к выявлению дефектов."
+      "point2": {
+        "title": "Дойти до причины",
+        "desc": "Не останавливаюсь на симптоме. Воспроизвожу, сужаю условия и нахожу, где именно сломалось. С понятной причиной чинить быстрее."
       },
-      "card3": {
-        "title": "Постоянное развитие",
-        "desc": "Постоянно изучаю новые технологии и методологии тестирования, прохожу курсы повышения квалификации и изучаю отраслевые тренды."
+      "point3": {
+        "title": "Оставить ясность",
+        "desc": "Пишу так, чтобы разработчик воспроизвёл баг без переспрашиваний: шаги, окружение, ожидание и факт. Это экономит время на исправление, а не на расспросы."
       },
-      "card4": {
-        "title": "Слежу за трендами",
-        "desc": "Отслеживаю прогресс IT-технологий и игровой индустрии, анализирую новые инструменты и подходы к разработке и тестированию."
-      },
-      "card5": {
-        "title": "Страсть к играм",
-        "desc": "Большой опыт в различных жанрах, глубокое понимание игровых механик, психологии игроков и принципов геймдизайна."
-      },
-      "card6": {
-        "title": "Командная работа",
-        "desc": "Эффективная коммуникация с разработчиками, дизайнерами и продюсерами, создание конструктивной обратной связи для улучшения продукта."
+      "point4": {
+        "title": "Осваивать новое на практике",
+        "desc": "Новые технологии изучаю на практике, применяю в работе и создаю собственные продукты. Незнакомый инструмент не откладываю: разбираюсь в нём по ходу реальной задачи."
       }
     },
     "skills": {
-      "title": "КЛЮЧЕВЫЕ НАВЫКИ",
+      "title": "НАВЫКИ И ОБЛАСТИ",
+      "subtitle": "Что проверяю каждый день и как работаю с AI-агентами.",
       "category1": {
-        "title": "Основные компетенции",
-        "subtitle": "Профессиональные умения и экспертиза",
-        "item1_header": "Анализ проектной документации",
-        "item1_desc": "Глубокий анализ требований, спецификаций и технической документации",
-        "item2_header": "Тест-документация",
-        "item2_desc": "Чек-листы, тест-кейсы, тест-планы, отчеты о тестировании",
-        "item3_header": "Системы управления тестированием",
-        "item3_desc": "QASE, TestRail, Jira Test Management",
-        "item4_header": "Багрепортинг",
-        "item4_desc": "JIRA, TeamWork, детализированные отчеты о дефектах",
-        "item5_header": "Коммуникация в команде",
-        "item5_desc": "Эффективное взаимодействие с разработчиками и менеджерами",
-        "item6_header": "Применение AI в работе",
-        "item6_desc": "Использование AI‑инструментов для оптимизации тестирования, анализа данных, совершенствования процессов и разработки собственных решений"
+        "title": "Тестирование",
+        "desc": "Функциональное, регрессионное, интеграционное и системное тестирование; UI/UX по макетам; тест-дизайн, чек-листы, тест-кейсы и баг-репорты."
       },
       "category2": {
-        "title": "Игровое тестирование",
-        "subtitle": "Тестирование мобильных и консольных игр",
-        "item1_header": "Тестирование игровых событий",
-        "item1_desc": "Проверка квестов, наград, таймингов и ротации событий",
-        "item2_header": "Боевые механики",
-        "item2_desc": "Проверка режимов, движения персонажей, стрельбы и способностей",
-        "item3_header": "AI тестирование",
-        "item3_desc": "Проверка поведения ботов, их взаимодействия с игроками",
-        "item4_header": "Тестирование игрового контента",
-        "item4_desc": "Проверка скинов, моделей, эффектов, анимаций и звуков",
-        "item5_header": "Покупки и подписки",
-        "item5_desc": "Проверка транзакций, покупок за реальную и внутриигровую валюту",
-        "item6_header": "Мультиплеер и сетевые функции",
-        "item6_desc": "Проверка матчмейкинга, стабильности соединения, синхронизации игроков и работы чата"
+        "title": "Игры и мобильные",
+        "desc": "Механики и режимы, бой, матчмейкинг, сетевые функции, покупки и транзакции, игровой контент, AI-боты, квесты, локализация. Xbox, PlayStation, PC, iOS, Android."
+      },
+      "category3": {
+        "title": "Инструменты",
+        "desc": "Jira, TeamWork: задачи и баг-репорты; QASE, TestRail: тест-кейсы и прогоны; Lokalise: локализация; Figma: UI по макетам."
+      },
+      "areas": {
+        "title": "Что ещё изучал и применял",
+        "item1": "Встраиваемые системы: C++, QNX, реверс-инжиниринг",
+        "item2": "Android и Kotlin, desktop, сети и VPN",
+        "item3": "Дизайн и UX: анимации, доступность, дизайн-ревью",
+        "item4": "Производительность: оптимизация, слабое железо, замеры",
+        "item5": "Техническая документация: спецификации, отчёты",
+        "item6": "Unity и геймдизайн: прототипы, игровые механики",
+        "item7": "Электроника: схемотехника, системы связи"
+      },
+      "ai": {
+        "title": "Работа с AI-агентами",
+        "p1": "AI-агенты: мой рабочий инструмент, а не замена мышлению. Я ставлю задачу, задаю границы и критерии готовности, выбираю направление и проверяю результат. Агенты пишут код, тесты и документацию; что и зачем делать, решаю я.",
+        "p2": "Так собраны MyVPN и этот сайт: от идеи и структуры до сборок, текстов и проверок. Умею разбить работу на этапы, дать агенту контекст, вернуть на доработку и отловить галлюцинацию. Результат проверяю запуском, тестами и замерами. Мне важно не «попросить нейросеть», а довести задачу до конца и понимать, как всё устроено."
       }
     },
     "experience": {
       "title": "ОПЫТ РАБОТЫ",
       "job1": {
-        "date": "Март — сейчас",
+        "date": "Март – сейчас",
         "location": "Минск, Беларусь",
-        "position": "QA Engineer / Тестировщик игр",
-        "description": "Мануальное тестирование шутера для мобильных платформ (iOS/Android) и спортивного симулятора для консолей Xbox и PlayStation.",
-        "responsibilities_title": "Обязанности:",
-        "resp1": "Ведение тестовой документации (чек-листы, тест-кейсы)",
-        "resp2": "UI/UX тестирование по макетам Figma",
-        "resp3": "Тестирование контента: модели, анимации, скины",
-        "resp4": "Тестирование игровых событий и механик",
-        "resp5": "Тестирование покупок и внутриигровых транзакций",
-        "resp6": "AI-тестирование поведения ботов",
-        "resp7": "Регрессионное тестирование",
-        "resp8": "Тестирование боевых механик и игровых режимов"
+        "position": "QA Engineer / Game Tester",
+        "description": "Тестировал UFL (Xbox/PlayStation/PC), Battle Prime (iOS/Android) и невыпущенный проект: механики и режимы, сеть и матчмейкинг, покупки, контент, AI-ботов, регресс.",
+        "responsibilities_title": "Что делал:",
+        "resp1": "Механики и режимы",
+        "resp2": "Сеть и матчмейкинг",
+        "resp3": "Покупки и транзакции",
+        "resp4": "Контент, звук, UI",
+        "resp5": "AI-боты",
+        "resp6": "Регресс и тест-документация"
       },
       "job2": {
-        "date": "Март — февр. 2021",
+        "date": "Март – февр. 2021",
         "location": "Брест, Беларусь",
         "position": "QA Engineer",
-        "description": "Мануальное тестирование 6 мобильных приложений на платформах Android и iOS.",
-        "responsibilities_title": "Обязанности:",
-        "resp1": "Анализ проектной документации",
-        "resp2": "Подготовка тестовой документации",
-        "resp3": "Компиляция ключей локализации (Lokalise)",
-        "resp4": "Написание баг-репортов (JIRA, TeamWork)",
-        "resp5": "Функциональное, регрессионное, UI/UX тестирование",
-        "resp6": "Компонентное, интеграционное, системное тестирование"
+        "description": "Тестировал 6 мобильных приложений на Android и iOS (игры и утилиты): функциональное, интеграционное и системное тестирование, локализация, UI/UX по макетам, баг-репорты.",
+        "responsibilities_title": "Что делал:",
+        "resp1": "Функциональное тестирование",
+        "resp2": "Интеграционное",
+        "resp3": "Системное",
+        "resp4": "Локализация (Lokalise)",
+        "resp5": "UI/UX по макетам",
+        "resp6": "Баг-репорты (JIRA, TeamWork)"
       }
     },
     "projects": {
-      "title": "ПРОЕКТЫ",
-      "subtitle": "Мои основные игровые проекты",
+      "title": "ИГРОВЫЕ ПРОЕКТЫ",
+      "subtitle": "Две выпущенные игры: UFL и Battle Prime.",
       "project1": {
-        "desc": "UFL — футбольный симулятор для Xbox, PlayStation и PC.",
-        "banner_alt": "UFL — баннер футбольного симулятора",
-        "role": "Моя роль: тестирование игровых механик (физика мяча, поведение игроков, правила матчей), сетевых функций матчей и матчмейкинга, UI/UX и звукового сопровождения (комментаторы, атмосфера стадиона), проверка контента (анимации, формы, логотипы), тестирование игровых ботов, проведение регрессионных тестов и проверка совместимости на разных платформах."
+        "desc": "UFL: футбольный симулятор для Xbox, PlayStation и PC.",
+        "banner_alt": "UFL: баннер футбольного симулятора",
+        "role": "Проверял физику мяча, поведение игроков и правила матчей, сеть и матчмейкинг, UI/UX, звук, контент и ботов. Отдельно: регрессионные прогоны и совместимость на трёх платформах."
       },
       "project2": {
-        "desc": "Battle Prime — мобильный шутер для iOS/Android с динамичными PvP‑сражениями.",
-        "banner_alt": "Battle Prime — баннер мобильного шутера",
-        "role": "Моя роль: проверка контента (модели, анимации, скины), тестирование игровых механик, боевых режимов, UI/UX и внутриигровых транзакций, проверка локализации, тестирование игровых ботов и игровых квестов."
+        "desc": "Battle Prime: мобильный PvP-шутер для iOS и Android.",
+        "banner_alt": "Battle Prime: баннер мобильного шутера",
+        "role": "Проверял боевые механики и режимы, контент (модели, анимации, скины), ботов, квесты, покупки и внутриигровые транзакции, UI/UX и локализацию."
       }
-    },
-    "tools": {
-      "title": "ИНСТРУМЕНТЫ",
-      "cat1": "Тестирование и баг-трекинг",
-      "cat2": "Разработка и отладка",
-      "cat3": "Движки и платформы",
-      "cat4": "OS и игровые платформы"
     },
     "education": {
       "title": "ОБРАЗОВАНИЕ",
       "course": {
         "title": "Курс по тестированию ПО",
-        "desc": "Сертифицированная программа по тестированию ПО: тест-дизайн, тест-анализ, работа с баг-трекерами и тест-менеджментом. Практика на учебных проектах – от требований до регрессионного прогона; по итогам курса защищён итоговый проект и получен сертификат."
+        "desc": "Тест-дизайн, тест-анализ, баг-трекинг и тест-менеджмент. Практика на учебных проектах, итоговый проект и сертификат."
       },
       "university": {
         "name": "Брестский государственный технический университет",
         "specialty": "Проектирование электротехники, электроники и систем связи",
-        "desc": "Инженерное образование: схемотехника, электроника, системы связи, основы проектирования и метрологии. Профильные дисциплины: теория цепей, цифровая схемотехника, системы передачи данных. Дипломная работа – проектирование электротехнического узла; навыки чтения технической документации и работы со схемами позже перенёс в тестирование."
+        "desc": "Инженерное образование: электроника, схемотехника, системы связи, метрология. Умею читать техническую документацию и работать со схемами."
       }
     },
     "contact": {
       "title": "КОНТАКТЫ",
-      "subtitle": "Свяжитесь со мной для обсуждения сотрудничества",
+      "subtitle": "Свяжитесь, если есть подходящая роль или проект.",
       "email_title": "Электронная почта",
       "email_sub": "Основной способ связи",
       "linkedin_sub": "Профессиональный профиль",
       "telegram_sub": "Быстрая связь",
-      "status": "Доступен для проектов",
+      "status": "Открыт к предложениям",
       "location": "Минск, Беларусь",
-      "details": "Открыт к предложениям по удаленной работе или контрактам. Готов рассмотреть интересные проекты в игровой индустрии.",
-      "response_time": "Время ответа: 1-2 рабочих дня",
+      "details": "Ищу роль QA-инженера в команде, которая делает игры или мобильные приложения. Открыт к удалённой работе и контрактам.",
+      "response_time": "Время ответа: 1–2 рабочих дня",
       "copy_email": "Скопировать адрес электронной почты",
       "copy_linkedin": "Скопировать ссылку на LinkedIn",
       "copy_telegram": "Скопировать ник в Telegram",
@@ -218,7 +197,7 @@ window.__I18N__ = {
         "extra": "Вне счёта. Не отвлекайся."
       },
       "trigger": "Секретный жук",
-      "hint": "Поймай всех жуков · ESC — выйти",
+      "hint": "Поймай всех жуков · ESC: выйти",
       "exit": "Выйти",
       "exitLabel": "Выйти из игры",
       "oneLeft": "Остался один",
@@ -229,8 +208,8 @@ window.__I18N__ = {
       "duplicateCaught": "Пойман. Обе половины.",
       "popup": {
         "title": "Все 10 багов пойманы",
-        "phrase": "CV теперь чистое. Скачайте его — или напишите, если найдёте ещё.",
-        "secret": "Упомяните жука в письме — и я пойму, что вы дошли до конца.",
+        "phrase": "CV теперь чистое. Скачайте его или напишите, если найдёте ещё.",
+        "secret": "Упомяните жука в письме, и я пойму, что вы дошли до конца.",
         "download": "Скачать CV",
         "restart": "Пройти ещё раз",
         "close": "Закрыть",
@@ -238,14 +217,46 @@ window.__I18N__ = {
         "breakdown": "{critical} критический · {major} значительных · {minor} незначительных · {cosmetic} косметический"
       },
       "secret": "Все баги пойманы. Какой оказался хитрее всех?"
+    },
+    "cases": {
+      "title": "ЛИЧНЫЕ ПРОЕКТЫ",
+      "subtitle": "То, что делаю вне работы: MyVPN и этот сайт.",
+      "site": {
+        "kicker": "Пет-проект · этот сайт",
+        "title": "Этот сайт и есть моё портфолио",
+        "desc": "Одностраничное портфолио: RU/EN, печатная версия на две страницы A4. Сверстал с нуля, без готовых шаблонов.",
+        "role": "Хотел, чтобы сайт не только рассказывал о навыках, но и показывал их: аккуратная вёрстка, читаемые тексты, доступность с клавиатуры. Делал с помощью AI-агентов, а решения и проверка мои.",
+        "tag1": "HTML / CSS / JS",
+        "tag2": "RU / EN",
+        "tag3": "Печать A4",
+        "tag4": "Доступность",
+        "banner_alt": "Скриншот этого сайта: hero с ролью QA Engineer"
+      },
+      "vpn": {
+        "kicker": "Пет-проект · MyVPN",
+        "title": "MyVPN: VPN-клиент для Android и Windows",
+        "desc": "Некоммерческий VPN-клиент для себя, не в сторах: Android и Windows, тёмная и светлая темы и раздельный туннель.",
+        "role": "В проекте: интерфейс и логика, 59 автотестов, подписанные APK и Windows-сборка. Исследовал фоновое потребление энергии и оптимизировал работу приложения. Реализовал раздельный туннель для выбранных приложений.",
+        "tag1": "Kotlin",
+        "tag2": "Android + Windows",
+        "tag3": "VPN / сеть",
+        "tag4": "59 тестов",
+        "banner_alt_dark": "MyVPN: виртуальный телефон с экраном подключения Android-клиента в тёмной теме",
+        "banner_alt_light": "MyVPN: экран подключения Android-клиента в светлой теме. Телефон, облако и линия связи",
+        "theme_toggle": "Переключить тему MyVPN",
+        "open_full": "Открыть интерактивное демо",
+        "overlay_label": "Интерактивное демо MyVPN",
+        "overlay_alt": "MyVPN: увеличенное превью приложения, кольцо подключения и карточка «Режим туннеля»",
+        "overlay_hint": "Проведите вбок, чтобы увидеть весь макет"
+      }
     }
   },
   "en": {
     "meta": {
-      "title": "Viktor Fedoruk — QA Game Tester",
-      "description": "Portfolio of Viktor Fedoruk, QA Game Tester / QA Engineer. Testing mobile, PC and console games.",
-      "og_description": "Portfolio of Viktor Fedoruk, QA Tester / QA Engineer. Manual testing of mobile, PC and console games.",
-      "og_image_alt": "Viktor Fedoruk — QA Game Tester / QA Engineer"
+      "title": "Viktor Fedoruk · QA Engineer · AI-native Developer",
+      "description": "QA Engineer's portfolio: 6+ years testing games and mobile apps. UFL, Battle Prime, personal projects MyVPN and this site.",
+      "og_description": "Viktor Fedoruk, QA Engineer with 6+ years testing games and mobile apps. UFL, Battle Prime, MyVPN and this site.",
+      "og_image_alt": "Viktor Fedoruk, QA Engineer"
     },
     "a11y": {
       "skip": "Skip to content",
@@ -262,163 +273,142 @@ window.__I18N__ = {
     "nav": {
       "title": "CV-PORTAL",
       "profile": "Profile",
-      "advantages": "Advantages",
+      "advantages": "About",
+      "work": "Personal projects",
+      "projects": "Projects",
       "skills": "Skills",
       "experience": "Experience",
-      "projects": "Projects",
-      "tools": "Tools",
       "education": "Education",
       "contacts": "Contacts"
     },
     "hero": {
       "badge": "Open to offers",
       "title": "VIKTOR FEDORUK",
-      "subtitle": "QA engineer in game dev",
-      "description": "Specialist in software testing and quality control in the field of games. Possess deep knowledge in various testing methodologies and extensive experience with modern development tools.",
+      "subtitle": "QA Engineer · AI-native Developer",
+      "description": "6+ years in game and mobile QA. I also build my own products: I design the architecture and stages, brief AI agents, and verify the result with tests and measurements. See examples in Personal projects.",
       "exp_label": "Experience",
       "projects_label": "Projects",
       "platforms_label": "Platforms",
-      "cta_contact": "Get In Touch",
+      "cta_work": "View experience",
       "download_pdf": "Download PDF"
     },
     "advantages": {
-      "title": "WHY ME",
-      "subtitle": "Competencies that make me a valuable specialist",
-      "card1": {
-        "title": "Complex Problem Solving",
-        "desc": "Finding non-obvious bugs and edge cases in game mechanics, analyzing system interactions to identify root causes of problems."
+      "title": "ABOUT ME",
+      "subtitle": "How I look at products and what that brings to the team.",
+      "point1": {
+        "title": "See the whole system",
+        "desc": "Before testing, I work out what parts the product has, how they connect and where the data comes from. That way I test the weak spots, not everything in a row."
       },
-      "card2": {
-        "title": "Responsibility & Creativity",
-        "desc": "Approaching testing as a creative process, developing unique verification scenarios and unconventional approaches to defect detection."
+      "point2": {
+        "title": "Get to the cause",
+        "desc": "I don't stop at the symptom. I reproduce it, narrow the conditions and find exactly where it broke. A clear cause makes the fix faster."
       },
-      "card3": {
-        "title": "Continuous Learning",
-        "desc": "Constantly learning new technologies and testing methodologies, taking advanced training courses and studying industry trends."
+      "point3": {
+        "title": "Leave it clear",
+        "desc": "I write so a developer can reproduce the bug without follow-up questions: steps, environment, expected and actual result. That saves time for the fix, not for clarification."
       },
-      "card4": {
-        "title": "Trend Awareness",
-        "desc": "Tracking IT technology progress and gaming industry trends, analyzing new tools and approaches to development and testing."
-      },
-      "card5": {
-        "title": "Passion for Games",
-        "desc": "Extensive experience across genres, deep understanding of game mechanics, player psychology, and game design principles."
-      },
-      "card6": {
-        "title": "Team Collaboration",
-        "desc": "Effective communication with developers, designers, and producers, providing constructive feedback for product improvement."
+      "point4": {
+        "title": "Learn new things by doing",
+        "desc": "I learn new technologies in practice, apply them at work and build my own products. I don't put unfamiliar tools aside: I figure them out on a real task."
       }
     },
     "skills": {
-      "title": "KEY SKILLS",
+      "title": "SKILLS & AREAS",
+      "subtitle": "What I test every day and how I work with AI agents.",
       "category1": {
-        "title": "Core Competencies",
-        "subtitle": "Professional skills and expertise",
-        "item1_header": "Project documentation analysis",
-        "item1_desc": "Deep analysis of requirements, specifications and technical documentation",
-        "item2_header": "Test documentation",
-        "item2_desc": "Checklists, test cases, test plans, test reports",
-        "item3_header": "Test management systems",
-        "item3_desc": "QASE, TestRail, Jira Test Management",
-        "item4_header": "Bug reporting",
-        "item4_desc": "JIRA, TeamWork, detailed defect reports",
-        "item5_header": "Team communication",
-        "item5_desc": "Effective interaction with developers and managers",
-        "item6_header": "AI application in work",
-        "item6_desc": "Leveraging AI tools for test optimization, data analysis, process improvement, and tool development"
+        "title": "Testing",
+        "desc": "Functional, regression, integration and system testing; UI/UX against designs; test design, checklists, test cases and bug reports."
       },
       "category2": {
-        "title": "Game Testing",
-        "subtitle": "Testing mobile and console games",
-        "item1_header": "Game events testing",
-        "item1_desc": "Verification of quests, rewards, event timing and rotation",
-        "item2_header": "Combat mechanics",
-        "item2_desc": "Testing modes, character movement, shooting and abilities",
-        "item3_header": "AI testing",
-        "item3_desc": "Checking bot behavior and interaction with players",
-        "item4_header": "Game content testing",
-        "item4_desc": "Testing skins, models, effects, animations and sounds",
-        "item5_header": "Purchases & subscriptions",
-        "item5_desc": "Verification of transactions, purchases with real and in-game currency",
-        "item6_header": "Multiplayer & networking",
-        "item6_desc": "Testing matchmaking, connection stability, player synchronization, and chat functionality"
+        "title": "Games & mobile",
+        "desc": "Mechanics and modes, combat, matchmaking, online features, purchases and transactions, game content, AI bots, quests, localization. Xbox, PlayStation, PC, iOS, Android."
+      },
+      "category3": {
+        "title": "Tools",
+        "desc": "Jira, TeamWork: tasks and bug reports; QASE, TestRail: test cases and runs; Lokalise: localization; Figma: UI checks against designs."
+      },
+      "areas": {
+        "title": "Also learned and applied",
+        "item1": "Embedded systems: C++, QNX, reverse engineering",
+        "item2": "Android and Kotlin, desktop, networking and VPN",
+        "item3": "Design & UX: animation, accessibility, design review",
+        "item4": "Performance: optimization, low-end hardware, measurements",
+        "item5": "Technical writing: specs, reports",
+        "item6": "Unity & game design: prototypes, game mechanics",
+        "item7": "Electronics: circuit design, communication systems"
+      },
+      "ai": {
+        "title": "Working with AI agents",
+        "p1": "AI agents are a working tool for me, not a substitute for thinking. I set the task, boundaries and acceptance criteria, choose the direction and check the result. Agents write code, tests and docs; I decide what to do and why.",
+        "p2": "MyVPN and this site were built this way: from idea and structure to builds, copy and checks. I can split work into steps, give an agent context, send it back for rework and catch a hallucination. I verify the result by running it, testing it and measuring it. I care about shipping a working result and understanding how it works, not just “asking the model”."
       }
     },
     "experience": {
       "title": "WORK EXPERIENCE",
       "job1": {
-        "date": "March — present",
+        "date": "March – present",
         "location": "Minsk, Belarus",
         "position": "QA Engineer / Game Tester",
-        "description": "Manual testing of a shooter for mobile platforms (iOS/Android) and a sports simulator for Xbox and PlayStation consoles.",
-        "responsibilities_title": "Responsibilities:",
-        "resp1": "Maintaining test documentation (checklists, test cases)",
-        "resp2": "UI/UX testing based on Figma layouts",
-        "resp3": "Content testing: models, animations, skins",
-        "resp4": "Testing game events and mechanics",
-        "resp5": "Testing purchases and in-game transactions",
-        "resp6": "AI testing of bot behavior",
-        "resp7": "Regression testing",
-        "resp8": "Testing combat mechanics and game modes"
+        "description": "Tested UFL (Xbox/PlayStation/PC), Battle Prime (iOS/Android) and an unreleased project: mechanics and modes, online play and matchmaking, purchases, content, AI bots, regression.",
+        "responsibilities_title": "What I did:",
+        "resp1": "Mechanics and game modes",
+        "resp2": "Networking and matchmaking",
+        "resp3": "Purchases and transactions",
+        "resp4": "Content, audio, UI",
+        "resp5": "AI bots",
+        "resp6": "Regression and test documentation"
       },
       "job2": {
-        "date": "March — Feb 2021",
+        "date": "March – Feb 2021",
         "location": "Brest, Belarus",
         "position": "QA Engineer",
-        "description": "Manual testing of 6 mobile applications on Android and iOS platforms.",
-        "responsibilities_title": "Responsibilities:",
-        "resp1": "Analysis of project documentation",
-        "resp2": "Preparation of test documentation",
-        "resp3": "Compilation of localization keys (Lokalise)",
-        "resp4": "Writing bug reports (JIRA, TeamWork)",
-        "resp5": "Functional, regression, UI/UX testing",
-        "resp6": "Component, integration, system testing"
+        "description": "Tested 6 mobile apps on Android and iOS (games and utilities): functional, integration and system testing, localization, UI/UX against designs, bug reports.",
+        "responsibilities_title": "What I did:",
+        "resp1": "Functional testing",
+        "resp2": "Integration",
+        "resp3": "System",
+        "resp4": "Localization (Lokalise)",
+        "resp5": "UI/UX against designs",
+        "resp6": "Bug reports (JIRA, TeamWork)"
       }
     },
     "projects": {
-      "title": "PROJECTS",
-      "subtitle": "My main game projects",
+      "title": "GAME PROJECTS",
+      "subtitle": "Two shipped games: UFL and Battle Prime.",
       "project1": {
         "desc": "UFL is a football simulator for Xbox, PlayStation and PC.",
-        "banner_alt": "UFL — football simulator banner",
-        "role": "My role: testing gameplay mechanics (ball physics, player behavior, match rules), match networking and matchmaking functions, UI/UX and audio support (commentary, stadium atmosphere), content validation (animations, kits, logos), testing game bots, performing regression tests, and verifying cross‑platform compatibility."
+        "banner_alt": "UFL: football simulator banner",
+        "role": "Tested ball physics, player behavior and match rules, networking and matchmaking, UI/UX, audio, content and bots. Also ran regression passes and checked compatibility across the three platforms."
       },
       "project2": {
-        "desc": "Battle Prime is a mobile shooter for iOS/Android with dynamic PvP battles.",
-        "banner_alt": "Battle Prime — mobile shooter banner",
-        "role": "My role: content validation (models, animations, skins), testing gameplay mechanics, combat modes, UI/UX, and in‑game transactions, localization testing, testing game bots and game quests."
+        "desc": "Battle Prime is a mobile PvP shooter for iOS and Android.",
+        "banner_alt": "Battle Prime: mobile shooter banner",
+        "role": "Tested combat mechanics and modes, content (models, animations, skins), bots, quests, purchases and in-game transactions, UI/UX and localization."
       }
-    },
-    "tools": {
-      "title": "TOOLS",
-      "cat1": "Testing & Bug Tracking",
-      "cat2": "Development & Debugging",
-      "cat3": "Game Engines & Platforms",
-      "cat4": "OS & Game Platforms"
     },
     "education": {
       "title": "EDUCATION",
       "course": {
         "title": "Software Testing Course",
-        "desc": "Certified software testing program: test design, test analysis, work with bug trackers and test management tools. Hands-on practice on training projects – from requirements to a regression run; finished with a final project and a certificate."
+        "desc": "Test design, test analysis, bug tracking and test management. Hands-on practice, a final project and a certificate."
       },
       "university": {
         "name": "Brest State Technical University",
         "specialty": "Electrical Engineering, Electronics and Communication Systems Design",
-        "desc": "Engineering education: circuit design, electronics, communication systems, fundamentals of design and metrology. Core subjects: circuit theory, digital circuitry, data transmission systems. Thesis – design of an electrical engineering unit; reading technical documentation and schematics later moved into testing."
+        "desc": "Engineering education: electronics, circuit design, communication systems, metrology. I can read technical documentation and work with schematics."
       }
     },
     "contact": {
       "title": "CONTACTS",
-      "subtitle": "Contact me to discuss cooperation",
+      "subtitle": "Get in touch if you have a relevant role or project.",
       "email_title": "Email",
       "email_sub": "Primary contact method",
       "linkedin_sub": "Professional profile",
       "telegram_sub": "Quick communication",
-      "status": "Available for projects",
+      "status": "Open to offers",
       "location": "Minsk, Belarus",
-      "details": "Open to remote work or contract offers. Ready to consider interesting projects in the gaming industry.",
-      "response_time": "Response time: 1-2 business days",
+      "details": "Looking for a QA Engineer role in a team building games or mobile apps. Open to remote work and contracts.",
+      "response_time": "Response time: 1–2 business days",
       "copy_email": "Copy email address",
       "copy_linkedin": "Copy LinkedIn link",
       "copy_telegram": "Copy Telegram username",
@@ -468,8 +458,8 @@ window.__I18N__ = {
       "duplicateCaught": "Caught. Both halves.",
       "popup": {
         "title": "All 10 bugs caught",
-        "phrase": "The CV is clean now. Download it — or write to me if you find more.",
-        "secret": "Mention the bug in your email — I'll know you made it to the end.",
+        "phrase": "The CV is clean now. Download it or write to me if you find more.",
+        "secret": "Mention the bug in your email, and I'll know you made it to the end.",
         "download": "Download CV",
         "restart": "Play again",
         "close": "Close",
@@ -477,6 +467,38 @@ window.__I18N__ = {
         "breakdown": "{critical} critical · {major} major · {minor} minor · {cosmetic} cosmetic"
       },
       "secret": "All bugs caught. Which one turned out to be the trickiest?"
+    },
+    "cases": {
+      "title": "PERSONAL PROJECTS",
+      "subtitle": "What I build outside work: MyVPN and this site.",
+      "site": {
+        "kicker": "Side project · this site",
+        "title": "This site is my portfolio",
+        "desc": "A one-page portfolio: RU/EN and a two-page A4 print version. Built from scratch, no templates.",
+        "role": "I wanted the site not only to describe my skills but to show them: clean layout, readable copy and keyboard accessibility. Built with AI agents; decisions and checks are mine.",
+        "tag1": "HTML / CSS / JS",
+        "tag2": "RU / EN",
+        "tag3": "Print A4",
+        "tag4": "Accessibility",
+        "banner_alt": "Screenshot of this site: hero with the QA Engineer role"
+      },
+      "vpn": {
+        "kicker": "Side project · MyVPN",
+        "title": "MyVPN: a VPN client for Android and Windows",
+        "desc": "A non-commercial VPN client I build for myself, not in app stores: Android and Windows, dark and light themes and split tunneling.",
+        "role": "The project includes UI and logic, 59 automated tests, signed APKs and a Windows build. I investigated background energy consumption and optimized the app. Implemented split tunneling for selected apps.",
+        "tag1": "Kotlin",
+        "tag2": "Android + Windows",
+        "tag3": "VPN / networking",
+        "tag4": "59 tests",
+        "banner_alt_dark": "MyVPN: a virtual phone showing the connected screen of the Android client in the dark theme",
+        "banner_alt_light": "MyVPN Android client in the light theme: Connected screen with phone, cloud and link",
+        "theme_toggle": "Toggle MyVPN theme",
+        "open_full": "Open interactive demo",
+        "overlay_label": "MyVPN interactive demo",
+        "overlay_alt": "MyVPN: enlarged app preview showing the connection ring and Tunnel mode card",
+        "overlay_hint": "Swipe sideways to see the full layout"
+      }
     }
   }
 };

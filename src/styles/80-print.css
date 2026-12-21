@@ -264,3 +264,27 @@
   }
   .mtr-inner{ transform:none !important; opacity:1 !important; filter:none !important; }
 }
+
+/* ===== CV v2: SELECTED WORK + SKILLS AREAS (PRINT) ===== */
+@media print{
+  #work .cases-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 8mm; margin:0; }
+  #work .case-card{ display:block; break-inside:avoid; }
+  #work .case-banner, #work .case-kicker, #work .vpn-theme-toggle{ display:none !important; }
+  #work .case-title{ font-family:Jost, sans-serif; font-weight:500; font-size:11pt; line-height:1.2; margin:0; }
+  #work .case-tags{ display:flex; flex-wrap:wrap; gap:1.2mm 3mm; margin:1.5pt 0 2pt; }
+  #work .case-tags .tag{ font-family:ui-monospace, monospace; font-size:6.6pt; letter-spacing:.06em; text-transform:uppercase; color:#666 !important; border:0 !important; padding:0; background:none !important; }
+  #work .case-desc{ font-size:8.4pt; color:#222 !important; margin:1pt 0 0; line-height:1.45; }
+  #work .case-role{ font-size:7.8pt; line-height:1.4; color:#555 !important; margin:1pt 0 0; }
+  #skills .skills-grid{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 6mm; }
+  #skills .skills-extra{ display:grid; grid-template-columns:.82fr 1.18fr; gap:0 6mm; margin-top:3pt; padding-top:3pt; border-top:.4pt solid #e4e4e4; break-inside:avoid; }
+  #skills .areas-panel{ margin:0; padding:0; border:0; }
+  #skills .areas-title{ font-family:ui-monospace, monospace; font-size:6.8pt; letter-spacing:.14em; text-transform:uppercase; color:#888 !important; margin:0 0 1.5pt; }
+  #skills .areas-list{ display:grid; grid-template-columns:1fr; gap:0; margin:0; padding:0; list-style:none; }
+  #skills .areas-list li::marker{ content:none; }
+  #skills .areas-list li{ position:relative; padding:0 0 0 3.2mm; font-size:7.8pt; line-height:1.4; color:#444 !important; break-inside:avoid; }
+  #skills .areas-list li::before{ content:''; position:absolute; left:0; top:.58em; width:.8mm; height:.8mm; border-radius:50%; background:#111; transform:none; }
+  #skills .ai-panel{ border-left:.4pt solid #e4e4e4; padding-left:4.5mm; }
+  #skills .ai-title{ font-family:ui-monospace, monospace; font-size:6.8pt; letter-spacing:.14em; text-transform:uppercase; color:#888 !important; margin:0 0 1.5pt; }
+  #skills .ai-text{ margin:0; font-size:7.8pt; line-height:1.4; color:#444 !important; }
+  #skills .ai-text + .ai-text{ margin-top:2pt; }
+}

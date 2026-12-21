@@ -31,10 +31,11 @@
         setupLighting();
         setupDurations();
         setupAvatarOverlay();
+        setupVpnOverlay();
         setupMobileAutoHide();
         setupPrintButton();
         setupCopyButtons();
-        console.log('%c✦ Spatial CV — QA Game Tester Portfolio', 'color:#38bdf8; font-size:14px; font-weight:bold;');
+        console.log('%c✦ Spatial CV · QA Engineer Portfolio', 'color:#38bdf8; font-size:14px; font-weight:bold;');
     }
 
     /* ==================== I18N ==================== */
@@ -217,6 +218,23 @@
         document.querySelectorAll('[data-i18n-aria]').forEach(el => {
             const val = getNested(langData, el.dataset.i18nAria);
             if (val !== undefined && val !== null && el.getAttribute('aria-label') !== String(val)) el.setAttribute('aria-label', String(val));
+        });
+
+        // Превью личных проектов локализуются вместе со страницей (сайт-баннер и две темы MyVPN).
+        document.querySelectorAll('source[data-srcset-ru]').forEach(el => {
+            const next = lang === 'ru' ? el.dataset.srcsetRu : el.dataset.srcsetEn;
+            if (next && el.getAttribute('srcset') !== next) el.setAttribute('srcset', next);
+        });
+        document.querySelectorAll('img[data-src-ru]').forEach(el => {
+            const next = lang === 'ru' ? el.dataset.srcRu : el.dataset.srcEn;
+            if (next && el.getAttribute('src') !== next) el.setAttribute('src', next);
+        });
+        // Инлайн-превью MyVPN — живой макет в iframe: при смене языка перезагружаем его с нужной локалью.
+        document.querySelectorAll('iframe[data-src-ru]').forEach(el => {
+            // На мобиле вместо iframe-превью показан статичный постер — iframe не грузим.
+            if (el.id === 'vpnInlinePhone' && window.matchMedia('(max-width: 600px)').matches) return;
+            const next = lang === 'ru' ? el.dataset.srcRu : el.dataset.srcEn;
+            if (next && el.getAttribute('src') !== next) el.setAttribute('src', next);
         });
     }
 
@@ -955,8 +973,10 @@
                 var sb = window.innerWidth - document.documentElement.clientWidth;
                 if (sb > 0) document.body.style.paddingRight = sb + 'px';
                 document.body.style.overflow = 'hidden';
+                document.documentElement.style.overflow = 'hidden';
             } else {
                 document.body.style.overflow = '';
+                document.documentElement.style.overflow = '';
                 document.body.style.paddingRight = '';
             }
         }
@@ -1105,6 +1125,126 @@
                 e.preventDefault();
                 first.focus();
             }
+        });
+    }
+
+    /* ==================== VPN OVERLAY DIALOG (interactive vertical demo) ==================== */
+    function setupVpnOverlay() {
+        const preview = document.getElementById('vpnBanner');
+        const openBtn = document.getElementById('vpnExpand');
+        const overlay = document.getElementById('vpnOverlay');
+        const closeBtn = document.getElementById('vpnOverlayClose');
+        const frame = document.getElementById('vpnDemoFrame');
+        const inlineFrame = document.getElementById('vpnInlinePhone');
+        if (!preview || !openBtn || !overlay || !closeBtn || !frame) return;
+        // Мобильное превью — статичный постер (≤600px): iframe не загружаем до возврата на десктоп.
+        var posterMq = window.matchMedia('(max-width: 600px)');
+        function syncInlinePreview() {
+            if (!inlineFrame) return;
+            if (posterMq.matches) {
+                if (inlineFrame.getAttribute('src') !== 'about:blank') inlineFrame.setAttribute('src', 'about:blank');
+            } else if (inlineFrame.getAttribute('src') === 'about:blank') {
+                inlineFrame.setAttribute('src', document.documentElement.lang === 'en' ? inlineFrame.dataset.srcEn : inlineFrame.dataset.srcRu);
+            }
+        }
+        if (posterMq.addEventListener) posterMq.addEventListener('change', syncInlinePreview);
+        else if (posterMq.addListener) posterMq.addListener(syncInlinePreview);
+        syncInlinePreview();
+
+        let lastFocus = null;
+        var focusTimer = 0;
+
+        function lockScroll(on) {
+            if (on) {
+                var sb = window.innerWidth - document.documentElement.clientWidth;
+                if (sb > 0) document.body.style.paddingRight = sb + 'px';
+                document.body.style.overflow = 'hidden';
+                document.documentElement.style.overflow = 'hidden';
+            } else {
+                document.body.style.overflow = '';
+                document.documentElement.style.overflow = '';
+                document.body.style.paddingRight = '';
+            }
+        }
+
+        function setBackgroundInert(inert) {
+            const main = document.getElementById('mainContent');
+            const nav = document.getElementById('mainNav');
+            const switcher = document.querySelector('.language-switcher');
+            if (main) main.inert = inert;
+            if (nav) nav.inert = inert;
+            if (switcher) switcher.inert = inert;
+        }
+
+        function demoUrl() {
+            var lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
+            return 'vpn-demo.html?lang=' + lang;
+        }
+
+        function loadDemo() {
+            var url = demoUrl();
+            if (frame.dataset.demoSrc !== url) {
+                frame.dataset.demoSrc = url;
+                frame.src = url;
+                frame.title = document.documentElement.lang === 'en' ? 'MyVPN: interactive demo' : 'MyVPN: интерактивное демо';
+            }
+        }
+
+        function bringFocus() {
+            if (!overlay.classList.contains('active')) return;
+            closeBtn.focus({ preventScroll: true });
+            if (document.activeElement !== closeBtn) focusTimer = setTimeout(bringFocus, 40);
+        }
+
+        function open() {
+            lastFocus = (document.activeElement && document.activeElement !== document.body) ? document.activeElement : openBtn;
+            loadDemo();
+            overlay.classList.add('active');
+            lockScroll(true);
+            setBackgroundInert(true);
+            bringFocus();
+        }
+
+        function close() {
+            if (!overlay.classList.contains('active')) return;
+            clearTimeout(focusTimer);
+            overlay.classList.remove('active');
+            lockScroll(false);
+            setBackgroundInert(false);
+            if (lastFocus && lastFocus.focus) {
+                lastFocus.focus({ preventScroll: true });
+                // Возврат фокуса из диалога не должен «залипать» зумом превью:
+                // снимаем focus-within-зум до следующего явного фокуса на карточке.
+                var returnCard = lastFocus.closest && lastFocus.closest('.case-card');
+                if (returnCard) {
+                    returnCard.classList.add('is-focus-return');
+                    lastFocus.addEventListener('blur', function () {
+                        returnCard.classList.remove('is-focus-return');
+                    }, { once: true });
+                }
+            }
+        }
+
+        openBtn.addEventListener('click', open);
+        preview.addEventListener('click', function (e) {
+            if (e.target.closest && e.target.closest('button')) return;
+            open();
+        });
+        closeBtn.addEventListener('click', close);
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay || (e.target.closest && e.target.closest('[data-vpn-close]'))) close();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (!overlay.classList.contains('active')) return;
+            if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+            if (e.key === 'Tab' && !e.shiftKey && document.activeElement === closeBtn) {
+                e.preventDefault();
+                frame.focus();
+            }
+        });
+        window.addEventListener('message', function (e) {
+            if (e.source !== frame.contentWindow) return;
+            if (e.data && e.data.type === 'vpn-demo-close') close();
         });
     }
 })();

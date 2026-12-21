@@ -115,7 +115,11 @@
   var flightRaf = 0;
   function setActiveOnly(i) {
     var all = links();
-    for (var k = 0; k < all.length; k++) all[k].classList.toggle('active', k === i);
+    for (var k = 0; k < all.length; k++) {
+      var on = k === i;
+      all[k].classList.toggle('active', on);
+      if (on) all[k].setAttribute('aria-current', 'page'); else all[k].removeAttribute('aria-current');
+    }
   }
   function openTopFor(i) { return closedTop() - i * SLOT; }
   function startDrumFlight(to) {
@@ -407,7 +411,11 @@
 
   function setActive(i) {
     var links = document.querySelectorAll('.nav-menu .nav-link');
-    for (var k = 0; k < links.length; k++) links[k].classList.toggle('active', k === i);
+    for (var k = 0; k < links.length; k++) {
+      var on = k === i;
+      links[k].classList.toggle('active', on);
+      if (on) links[k].setAttribute('aria-current', 'page'); else links[k].removeAttribute('aria-current');
+    }
   }
 
   function flush() {
@@ -597,6 +605,8 @@
     // В тихом режиме прокрутка по умолчанию свободная (как на обычных сайтах):
     // перехват колеса на слабом GPU даёт «нужно уверенно проводить по тачпаду».
     if (SCROLL_NATIVE) return;   // свободная прокрутка только по явному ?scroll=native
+    // Открытые слои (в т.ч. VPN-оверлей) блокируют прокрутку разделов.
+    if (document.body.classList.contains('bugs-active') || document.querySelector('.avatar-overlay.active, .bug-popup.active')) { e.preventDefault(); return; }
     if (!mq.matches || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
     var now = performance.now();
@@ -619,7 +629,18 @@
   var lastKeyIntent = 0;
   window.addEventListener('keydown', function (e) {
     if (!mq.matches || e.metaKey || e.altKey) return;
+    // Не перехватываем клавиши у интерактивных элементов и открытых слоёв:
+    // Space должен нажимать кнопку (тумблер темы, жук, попап), а не листать дек.
+    if (document.body.classList.contains('bugs-active')) return;
+    if (document.querySelector('.avatar-overlay.active, .bug-popup.active')) return;
+    var t = e.target;
     var k = e.key;
+    // Поля и редактируемые области забирают стрелки себе.
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], .bug-layer')) return;
+    // На кнопке в фокусе Space/Enter по-прежнему нажимают её, а вот стрелки и PageUp/PageDown
+    // должны листать дек: после закрытия VPN-оверлея фокус возвращается на vpnExpand, и
+    // первая стрелка раньше уходила в нативную прокрутку (переход требовал второго нажатия).
+    if ((k === ' ' || k === 'Enter') && t && t.closest && t.closest('button, [role="button"]')) return;
     if (k === 'Home') { e.preventDefault(); goTo(0); return; }
     if (k === 'End') { e.preventDefault(); goTo(sections.length - 1); return; }
     var dir = 0;

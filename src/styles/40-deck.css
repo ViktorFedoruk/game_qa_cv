@@ -404,7 +404,7 @@ border-radius:0;}
     bottom: 56px;
   }
 
-  #hero::after, #why::after, #skills::after, #experience::after,
+  #hero::after, #why::after, #work::after, #skills::after, #experience::after,
   #projects::after, #tools::after, #education::after, #contact::after{ content: counter(sec, decimal-leading-zero);
     width: auto;
     font-family: var(--font-m);
@@ -569,58 +569,36 @@ html.snap-off{ scroll-snap-type: none; }
   .nav-menu:not(.is-open) .nav-link[data-dist="4"]{ transition: filter .25s ease, opacity .25s ease, scale .25s ease !important; }
 
   #why .advantages-grid{ display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0;
-    margin-top: 54px;
-    counter-reset: adv; row-gap: 0; }
-  #why .advantage-card::before{
-    display: block;
-    font: 400 40px/1 var(--font-m);
-    letter-spacing: -.02em;
-    color: rgba(103,232,249,.28);
-  }
-  #why .advantage-icon{ display: none; }
-  #why .advantage-card .card-content{ padding: 0; }
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 56px;
+    margin-top: 30px; }
+  #why .advantage-card{ position: relative;
+    background: none;
+    border: 0;
+    border-top: 1px solid rgba(255,255,255,.11);
+    border-radius: 0;
+    box-shadow: none; padding: 16px 56px 0 0; }
   #why .advantage-card h3{
     font-family: var(--font-d);
     font-weight: 500;
-    margin: 22px 0 0;
+    margin: 0;
     color: #eef3f9;
   }
   #why .advantage-card p{
     line-height: 1.6;
     color: #a7b3c1;
     margin-top: 10px;
-    max-width: 34ch;
+    max-width: 46ch;
   }
 
-  #why .advantage-card::before{ content: none; }
-
-  #why .advantage-card:nth-child(-n+3){ border-bottom: 1px solid rgba(255,255,255,.09); }
-  #why .advantage-card{ position: relative;
-    background: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none; counter-increment: adv; border-top: 0; border-bottom: 0; padding: 26px 34px 30px 0; } 
-  #why .advantage-card .card-content::before{ content: counter(adv, decimal-leading-zero);
-    display: block;
-    font: 400 40px/1 var(--font-m); font-family: var(--font-d);
-    font-weight: 400;
-    font-size: 40px;
-    line-height: 1;
-    letter-spacing: -.02em;
-    color: rgba(103,232,249,.34);
-    font-variant-numeric: tabular-nums;
-    margin-bottom: 20px; }
-
-  #skills .skills-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 96px; margin-top:44px; }
+  #skills .skills-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 56px; margin-top:30px; }
   #skills .skill-category{ background:none; border:0; border-radius:0; box-shadow:none; padding:0; }
-  #skills .skill-category-header{ display:flex; align-items:flex-start; gap:14px;   }
+  #skills .skill-category-header{ display:flex; align-items:center; gap:12px; margin-bottom:10px; }
   #skills .cat-icon{ display:none; }
   #skills .skill-category-header h3{ font-family:var(--font-d); font-weight:500;  margin:0; }
   #skills .skill-category-header p{ font-size:14px; color:#8e9aa8; margin-top:6px; }
 
-  #skills .skill-item{ display:grid; grid-template-columns:10px 1fr; gap:14px; padding:15px 0;  background:none; }
+  #skills .skill-item{ display:grid; grid-template-columns:10px 1fr; gap:14px; padding:12px 0;  background:none; }
   #skills .skill-marker{ width:5px; height:5px; margin-top:9px; }
   #skills .item-header{  font-weight:600; color:#e9eff6; line-height:1.35; }
   #skills .item-desc{  line-height:1.55; color:#a7b3c1; margin-top:5px; }
@@ -1161,7 +1139,7 @@ html.snap-off{ scroll-snap-type: none; }
    Здесь бюджет слайда не сходится даже с плотной вёрсткой: убираем сводное описание
    проекта (оно дублирует буллеты), оставляя конкретику обязанностей. */
 @media screen and (min-width:1081px) and (max-height:740px){
-  html body #experience .project-description, html body #experience .exp-location{ display:none; }
+  html body #experience .exp-location{ display:none; }
   html body #why .advantage-card{ padding:8px 0; }
   html body #why .advantage-card p{ line-height:1.4; margin-top:4px; }
 }
@@ -1175,6 +1153,7 @@ html.snap-off{ scroll-snap-type: none; }
    Правила ниже перебивают нумерацию по id (у неё специфичность выше), добавляя "/ 08". */
   html body #hero::after,
   html body #why::after,
+  html body #work::after,
   html body #skills::after,
   html body #experience::after,
   html body #projects::after,
@@ -1203,3 +1182,118 @@ html.snap-off{ scroll-snap-type: none; }
    сверху между ними оставалась дыра. Тело секции центрируем в остатке под заголовком. */
   html body #contact > .contact-grid{ margin-top:auto; margin-bottom:auto; }
 }
+
+/* ===== CV v2: HOW I WORK (2x2), SKILLS & AREAS, SELECTED WORK ===== */
+
+@media screen and (min-width:1081px) and (max-height:820px){
+  #why .advantages-grid{ margin-top:20px; gap:16px 40px; }
+  #why .advantage-card{ padding:12px 26px 0 0; }
+  #why .advantage-card h3{ margin-top:0; font-size:19px; }
+  #why .advantage-card p{ font-size:13.5px; line-height:1.5; margin-top:7px; }
+}
+
+@media screen and (min-width:1081px){
+  /* — навыки: 3 колонки + короткие области + блок про AI-агентов — */
+  #skills .skills-extra{ display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr); gap:0 44px; margin-top:24px; padding-top:16px; border-top:1px solid rgba(255,255,255,.09); }
+  #skills .areas-panel{ margin:0; padding:0; border:0; }
+  #skills .areas-title{ font:400 13px/1.3 var(--font-m); letter-spacing:.14em; text-transform:uppercase; color:#8b98a6; }
+  #skills .areas-list{ list-style:none; margin:10px 0 0; padding:0; display:grid; grid-template-columns:1fr; gap:4px 0; }
+  #skills .areas-list li{ position:relative; padding-left:16px; font-size:15.2px; line-height:1.45; color:#b6c2cf; }
+  #skills .areas-list li::before{ content:""; position:absolute; left:0; top:.6em; width:5px; height:5px; transform:rotate(45deg); background:linear-gradient(135deg,var(--spec-1),var(--spec-3)); opacity:.7; }
+  #skills .ai-panel{ border-left:1px solid rgba(255,255,255,.09); padding-left:30px; }
+  #skills .ai-title{ margin:0; font:400 13px/1.3 var(--font-m); letter-spacing:.14em; text-transform:uppercase; color:#7fe9df; }
+  #skills .ai-text{ margin:8px 0 0; font-size:15.4px; line-height:1.5; color:#c0ccd8; max-width:76ch; }
+
+  /* — избранные кейсы — */
+  #work .cases-grid{ display:grid; grid-template-columns:1fr 1fr; gap:46px 40px; margin-top:36px; }
+  #work .case-card{ display:flex; flex-direction:column; background:none; border:0; border-radius:0; box-shadow:none; padding:0; }
+  #work .case-banner{ order:-1; position:relative; overflow:hidden; border-radius:18px; border:1px solid rgba(255,255,255,.06); aspect-ratio:16/9; margin:0 0 16px; padding:0; background:#0b0f14; }
+  #work .case-banner > picture{ display:block; width:100%; height:100%; margin:0; }
+  #work .case-banner img{ display:block; width:100%; height:100%; object-fit:cover; }
+    #work .case-banner:not(.vpn-banner) img{ transition:transform .6s cubic-bezier(.22,1,.36,1); }
+  #work .case-card:hover .case-banner:not(.vpn-banner) img{ transform:scale(1.04); }
+#work .case-card .vpn-inline-frame{ transition:transform .6s cubic-bezier(.22,1,.36,1); }
+#work .case-card:hover .vpn-inline-frame,
+#work .case-card:focus-within:not(.is-focus-return) .vpn-inline-frame{ transform:scale(1.04); }
+  #work .case-kicker{ position:absolute; top:12px; left:12px; z-index:4; display:inline-flex; align-items:center; max-width:calc(100% - 74px); font:400 11.5px/1.25 var(--font-m); letter-spacing:.1em; text-transform:uppercase; color:#eef4fa; background:rgba(8,9,13,.74); border:1px solid rgba(255,255,255,.16); border-radius:999px; padding:6px 10px; pointer-events:none; }
+  #work .case-title{ font-family:var(--font-d); font-weight:500; font-size:22px; line-height:1.2; letter-spacing:-.02em; margin:0; color:#eef3f9; }
+  #work .case-tags{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  #work .case-tags .tag{ font:400 10px/1 var(--font-m); letter-spacing:.12em; text-transform:uppercase; color:#93a0ae; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); border-radius:999px; padding:6px 10px; display:inline-flex; align-items:center; gap:6px; }
+  #work .case-desc{ line-height:1.55; color:#c3ccd8; margin-top:12px; }
+  #work .case-role{ line-height:1.6; color:#8e9aa8; margin-top:7px; max-width:58ch; }
+
+  /* — MyVPN: волна смены темы — canvas-линза, параметры Android ThemeWaveView — */
+  .vpn-banner{ background:#07090d; }
+  .vpn-banner .vpn-layer{ position:absolute; inset:0; width:100%; height:100%; margin:0; display:block; transform:scale(var(--vpn-zoom,1)); transform-origin:50% 50%; }
+  .vpn-banner .vpn-layer img{ width:100%; height:100%; object-fit:cover; }
+  .vpn-banner .vpn-layer-dark{ z-index:0; }
+  .vpn-banner .vpn-layer-light{ z-index:1; opacity:0; pointer-events:none; }
+  .vpn-banner.is-light .vpn-layer-light{ opacity:1; }
+  .vpn-banner .vpn-wave-canvas{ position:absolute; inset:0; width:100%; height:100%; z-index:4; display:none; pointer-events:none; transform:scale(var(--vpn-zoom,1)); transform-origin:50% 50%; }
+  .vpn-banner.is-waving .vpn-wave-canvas{ display:block; }
+  .vpn-theme-toggle{ position:absolute; left:80.3571%; top:9.5238%; transform:translate(-50%,-50%); z-index:5; width:38px; height:38px; display:grid; place-items:center; padding:0; border-radius:50%; border:1px solid rgba(255,255,255,.24); background:rgba(8,9,13,.64); color:#f2f6fb; cursor:pointer; -webkit-appearance:none; appearance:none; transition:background .25s, border-color .25s, color .25s, transform .2s; }
+  .vpn-theme-toggle:hover{ background:rgba(8,9,13,.84); border-color:rgba(255,255,255,.42); }
+  .vpn-theme-toggle:active{ transform:translate(-50%,-50%) scale(.94); }
+  .vpn-theme-toggle:focus-visible{ outline:2px solid var(--spec-2); outline-offset:3px; }
+  .vpn-ico{ display:block; }
+  .vpn-ico-moon{ display:none; }
+  .vpn-banner.is-light .vpn-ico-sun{ display:none; }
+  .vpn-banner.is-light .vpn-ico-moon{ display:block; }
+  .vpn-banner.is-light .vpn-theme-toggle{ background:rgba(255,255,255,.84); color:#0b0f14; border-color:rgba(8,9,13,.16); }
+  .vpn-banner.is-light .vpn-theme-toggle:hover{ background:#fff; }
+}
+
+@media screen and (min-width:1081px) and (max-height:820px){
+  #skills .section-header{ margin-bottom:8px; }
+  #skills .skills-extra{ margin-top:10px; padding-top:10px; }
+  #skills .areas-title, #skills .ai-title{ font-size:12px; }
+  #skills .areas-list{ margin-top:7px; gap:2px 0; }
+  #skills .areas-list li{ font-size:14px; line-height:1.38; }
+  #skills .ai-panel{ padding-left:24px; }
+  #skills .ai-text{ margin-top:5px; font-size:14px; line-height:1.42; }
+  #skills .skills-grid{ margin-top:12px; }
+  #work .cases-grid{ margin-top:16px; gap:22px 34px; }
+  #work .case-banner{ margin-bottom:11px; border-radius:14px; }
+  #work .case-title{ font-size:19.5px; line-height:1.18; }
+  #work .case-tags{ margin-top:7px; gap:6px; }
+  #work .case-tags .tag{ font-size:9.5px; letter-spacing:.08em; padding:4px 8px; }
+  #work .case-desc{ font-size:14px; line-height:1.42; margin-top:7px; }
+  #work .case-role{ font-size:12.6px; line-height:1.4; margin-top:5px; }
+  #work .case-kicker{ top:9px; left:9px; font-size:10px; padding:5px 8px; }
+  .vpn-theme-toggle{ width:34px; height:34px; }
+}
+
+/* MyVPN: пакет в сцене «Подключено» — тайминг и путь из ConnectionRingView.android. */
+.vpn-banner{ --vpn-k:.416; --vpn-packet-rgb:117,232,211; --vpn-packet-y0:77.5507%; --vpn-packet-y1:54.6987%; }
+.vpn-banner.is-light{ --vpn-packet-rgb:14,133,125; }
+.vpn-banner .vpn-packet{ position:absolute; z-index:2; left:50%; top:77.5507%; width:calc(11.98px * var(--vpn-k)); height:calc(11.98px * var(--vpn-k)); margin-left:calc(-5.99px * var(--vpn-k)); margin-top:calc(-5.99px * var(--vpn-k)); border-radius:50%; background:currentColor; color:rgb(var(--vpn-packet-rgb)); pointer-events:none; opacity:0; box-shadow:0 0 calc(24.7px * var(--vpn-k)) rgba(var(--vpn-packet-rgb),.34), 0 calc(8.3px * var(--vpn-k)) 0 calc(-2.7px * var(--vpn-k)) rgba(var(--vpn-packet-rgb),.22), 0 calc(16.4px * var(--vpn-k)) 0 calc(-3.8px * var(--vpn-k)) rgba(var(--vpn-packet-rgb),.14), 0 calc(24.7px * var(--vpn-k)) 0 calc(-4.6px * var(--vpn-k)) rgba(var(--vpn-packet-rgb),.09), 0 calc(31.6px * var(--vpn-k)) 0 calc(-5.1px * var(--vpn-k)) rgba(var(--vpn-packet-rgb),.06); animation:vpn-packet-run 3.6s linear .5s infinite; will-change:top,opacity; }
+.vpn-banner.is-waving .vpn-packet{ display:none; }
+@keyframes vpn-packet-run{
+  0%{ top:var(--vpn-packet-y0); opacity:0; }
+  6.2%{ opacity:1; }
+  15.9%{ opacity:1; }
+  20%{ opacity:0; }
+  45.5%{ opacity:0; }
+  49.4%{ opacity:1; }
+  57%{ opacity:1; }
+  62%{ top:var(--vpn-packet-y1); opacity:0; }
+  100%{ top:var(--vpn-packet-y1); opacity:0; }
+}
+@media (prefers-reduced-motion: reduce){ .vpn-banner .vpn-packet{ display:none; } }
+
+/* MyVPN: кнопка «открыть интерактивное демо» и полноэкранный вертикальный оверлей. */
+.vpn-banner{cursor:zoom-in}
+.vpn-banner .vpn-inline-frame{ position:absolute; inset:0; z-index:0; display:block; width:100%; height:100%; border:0; background:#07090d; pointer-events:none; }
+#work .vpn-banner .vpn-poster{ display:none; }
+.vpn-banner .vpn-expand{ position:absolute; right:12px; bottom:12px; z-index:5; display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border-radius:50%; border:1px solid rgba(255,255,255,.2); background:rgba(8,10,14,.72); color:#eaf1f8; cursor:pointer; opacity:.7; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); transition:opacity .2s ease, background .2s ease, border-color .2s ease; }
+.vpn-banner .vpn-expand:hover{ opacity:1; background:rgba(8,10,14,.88); border-color:rgba(255,255,255,.4); }
+.vpn-banner .vpn-expand:focus-visible{ outline:2px solid var(--spec-2); outline-offset:3px; opacity:1; }
+.vpn-banner.is-light .vpn-expand{ background:rgba(255,255,255,.82); color:#0b0f14; border-color:rgba(8,9,13,.16); }
+.vpn-banner.is-light .vpn-expand:hover{ background:#fff; }
+.vpn-overlay .vpn-overlay-stage{ position:fixed; inset:0; z-index:1; background:#06090e; overflow:hidden; }
+.vpn-overlay .vpn-demo-frame{ display:block; width:100%; height:100%; border:0; background:#06090e; }
+.vpn-overlay .overlay-close{ z-index:3; }
+@media screen and (max-width: 1080px){
+  .vpn-banner .vpn-expand{ right:8px; bottom:8px; width:30px; height:30px; padding:0; }
+}
+

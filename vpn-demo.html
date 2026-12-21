@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>MyVPN · интерактивный концепт</title>
+<style>
+@font-face{font-family:'Manrope';font-style:normal;font-weight:300 800;font-display:block;src:url('assets/fonts/manrope-var-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:300 800;font-display:block;src:url('assets/fonts/manrope-var-cyrillic.woff2') format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+*{box-sizing:border-box}
+:root,[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#06090e; --bg2:#0b151c; --ink:#f2f8fc; --ink-2:#b9c7d3; --muted:#8798a8; --dim:#637381;
+  --line:rgba(255,255,255,.085); --line-2:rgba(255,255,255,.15);
+  --amb1:rgba(43,145,158,.24); --amb2:rgba(49,87,134,.23); --amb3:rgba(108,68,167,.12);
+  --panel:rgba(13,21,29,.7); --panel-line:rgba(255,255,255,.11);
+  --stand:rgba(16,24,33,.8); --stand-on:rgba(109,218,208,.15); --stand-on-line:rgba(115,232,211,.48); --stand-on-ink:#aaf6e9;
+  --phone-edge:#1e2b37; --phone-edge-2:#0b1118; --screen:#070b10; --screen-glow:rgba(66,188,193,.10);
+  --card:#0e151c; --card-line:rgba(255,255,255,.075); --inner:#090f15; --inner-line:rgba(255,255,255,.065);
+  --title:#f3f9fd; --sub:#8798a8; --muted-strong:#c0cdd8; --soft:#93a4b2;
+  --accent:#7de7d5; --accent-2:#7ecff2; --accent-ink:#061b1a;
+  --ring:conic-gradient(from 210deg at 50% 50%,#7ccdf4 0%,#6de2d0 30%,#3da4a5 57%,#6bd0ee 78%,#7ccdf4 100%);
+  --ring-off:conic-gradient(from 210deg at 50% 50%,#496174,#354655,#486174,#354655,#496174);
+  --ring-glow:rgba(75,214,208,.24);
+  --ring-track:#1f2225;
+  --seg:rgba(255,255,255,.055); --seg-on:rgba(255,255,255,.145); --line-m:rgba(255,255,255,.075); --ico:#becbd8;
+  --switch:#52d8c5; --knob:#f4fffd;
+  --sheet:rgba(13,22,29,.98); --sheet-line:rgba(255,255,255,.12); --scrim:rgba(1,5,9,.66);
+  --btn:rgba(255,255,255,.055); --btn-line:rgba(255,255,255,.11); --toast:#e4f9f5;
+}
+[data-theme=light]{
+  color-scheme:light;
+  --bg:#e7eff2; --bg2:#d5e3e8; --ink:#0b1820; --ink-2:#3b505c; --muted:#5c7180; --dim:#738692;
+  --line:rgba(13,42,54,.13); --line-2:rgba(13,42,54,.22);
+  --amb1:rgba(255,255,255,.82); --amb2:rgba(130,183,196,.41); --amb3:rgba(160,146,211,.2);
+  --panel:rgba(246,251,253,.75); --panel-line:rgba(19,62,78,.13);
+  --stand:rgba(255,255,255,.7); --stand-on:rgba(12,126,121,.10); --stand-on-line:rgba(11,121,113,.45); --stand-on-ink:#0b6f67;
+  --phone-edge:#8c9da8; --phone-edge-2:#dfe8ec; --screen:#eef5f8; --screen-glow:rgba(62,160,157,.12);
+  --card:#fbfeff; --card-line:rgba(16,53,68,.11); --inner:#eef5f8; --inner-line:rgba(16,53,68,.09);
+  --title:#0b1720; --sub:#576b79; --muted-strong:#48606f; --soft:#607685;
+  --accent:#087d75; --accent-2:#197a99; --accent-ink:#ffffff;
+  --ring:conic-gradient(from 210deg at 50% 50%,#2788a7 0%,#1c9c95 40%,#3b7fa3 80%,#2788a7 100%);
+  --ring-off:conic-gradient(from 210deg at 50% 50%,#a7b8c2,#8ea1ad,#a7b8c2,#8ea1ad,#a7b8c2);
+  --ring-glow:rgba(24,130,130,.18);
+  --ring-track:#e8eaee;
+  --seg:rgba(12,45,60,.07); --seg-on:#ffffff; --line-m:rgba(16,50,65,.10); --ico:#51707f;
+  --switch:#199b8e; --knob:#ffffff;
+  --sheet:rgba(249,253,255,.985); --sheet-line:rgba(16,53,68,.16); --scrim:rgba(4,20,27,.3);
+  --btn:rgba(10,50,64,.055); --btn-line:rgba(10,50,64,.13); --toast:#0b3b39;
+}
+html,body{margin:0;min-height:100%;overscroll-behavior:none}
+html{ -webkit-text-size-adjust:100%; }
+body{font-family:Manrope,system-ui,sans-serif;font-size:15px;line-height:1.5;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden;}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--accent-2);outline-offset:3px}
+.vd-page{position:relative;min-height:100dvh;overflow:hidden;isolation:isolate;background:var(--bg)}
+.vd-ambient{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(650px 530px at 56% 46%,var(--amb1),transparent 70%),radial-gradient(520px 480px at 15% 25%,var(--amb3),transparent 72%),radial-gradient(590px 480px at 94% 80%,var(--amb2),transparent 70%),linear-gradient(140deg,var(--bg),var(--bg2));transition:background .5s ease}
+.vd-ambient::after{content:"";position:absolute;inset:0;background:radial-gradient(650px 280px at 50% 110%,rgba(0,0,0,.25),transparent 70%);pointer-events:none}
+[data-theme=light] .vd-ambient::after{background:radial-gradient(650px 280px at 50% 110%,rgba(55,91,105,.1),transparent 70%)}
+.vd-topline{position:absolute;left:30px;top:24px;display:flex;align-items:center;gap:12px;z-index:4;color:var(--ink-2);font-size:12px;letter-spacing:.04em}
+.vd-logo{font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.vd-logo-tag{padding:4px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.vd-main{width:100%;max-width:1290px;min-height:100dvh;margin:0 auto;padding:28px 36px;display:grid;grid-template-columns:minmax(290px,390px) 390px;column-gap:clamp(52px,7.4vw,120px);align-items:center;justify-content:center}
+.vd-intro{min-width:0;padding-bottom:8px}
+.vd-eyebrow{margin:0 0 14px;font-size:11px;line-height:1.3;letter-spacing:.14em;text-transform:uppercase;font-weight:650;color:var(--muted)}
+.vd-intro h1{margin:0;font-size:clamp(36px,3.4vw,50px);line-height:1.04;letter-spacing:-.045em;font-weight:600;color:var(--ink);text-wrap:balance}
+.vd-lead{margin:18px 0 0;max-width:370px;font-size:15.5px;line-height:1.58;color:var(--muted-strong)}
+.vd-stand{margin-top:26px;padding:16px 16px 13px;border-radius:18px;background:var(--stand);border:1px solid var(--panel-line);box-shadow:0 24px 60px -35px rgba(0,0,0,.6)}
+[data-theme=light] .vd-stand{box-shadow:0 24px 60px -42px rgba(17,62,77,.3)}
+.vd-stand-head{display:flex;align-items:center;justify-content:space-between;margin:0 2px 11px;font-size:11px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:var(--muted-strong)}
+.vd-stand-head i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(109,218,208,.11)}
+.vd-stand-label{margin:0 0 6px 1px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.vd-stand-row{display:grid;gap:6px}
+.vd-stand-row.three{grid-template-columns:1.15fr .93fr .97fr}
+.vd-stand-row.two{grid-template-columns:1fr 1fr}
+.vd-stand button{min-height:33px;border-radius:10px;border:1px solid var(--btn-line);background:var(--btn);color:var(--ink-2);font-size:11.5px;font-weight:600;letter-spacing:-.005em;cursor:pointer;transition:background .2s,border-color .2s,color .2s,transform .15s}
+.vd-stand button:hover{background:var(--stand-on);border-color:var(--stand-on-line);color:var(--ink)}
+.vd-stand button:active{transform:scale(.985)}
+.vd-stand button[aria-pressed="true"]{background:var(--stand-on);border-color:var(--stand-on-line);color:var(--stand-on-ink)}
+.vd-stand-group + .vd-stand-group{margin-top:13px}
+.vd-reset{display:inline-flex;align-items:center;gap:7px;margin-top:11px;padding:4px 0;border:0;background:none;color:var(--accent)!important;font-size:11.5px!important;font-weight:650!important;letter-spacing:.01em}
+.vd-reset:hover{text-decoration:underline}
+.vd-tips{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:7px;font-size:12px;line-height:1.35;color:var(--muted)}
+.vd-tips li{display:flex;gap:9px;align-items:baseline}
+.vd-kbd{display:inline-block;min-width:18px;padding:2px 5px;border-radius:5px;border:1px solid var(--line-2);background:var(--btn);font-size:9.5px;line-height:1.25;letter-spacing:.02em;color:var(--ink-2);text-align:center;flex:none}
+.vd-disclaimer{margin:20px 0 0;max-width:350px;font-size:10.5px;line-height:1.45;color:var(--dim)}
+.vd-stage{position:relative;min-width:0;justify-self:center}
+.vd-phone-frame{position:relative;width:390px;height:844px;border-radius:50px;padding:8px;zoom:var(--vd-phone-zoom,1);background:linear-gradient(150deg,var(--phone-edge),var(--phone-edge-2) 48%,var(--phone-edge));box-shadow:0 44px 90px -25px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.045) inset,0 0 60px -22px var(--ring-glow)}
+[data-theme=light] .vd-phone-frame{box-shadow:0 36px 80px -28px rgba(23,63,78,.36),0 0 0 1px rgba(255,255,255,.6) inset,0 0 60px -22px var(--ring-glow)}
+.vd-phone-frame::before,.vd-phone-frame::after{content:"";position:absolute;right:-2px;width:2px;border-radius:2px;background:var(--phone-edge)}
+.vd-phone-frame::before{top:176px;height:52px}
+.vd-phone-frame::after{top:242px;height:70px}
+.vd-phone{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:var(--screen);box-shadow:0 0 0 1px rgba(0,0,0,.55) inset}
+.vd-screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:radial-gradient(430px 420px at 58% 44%,var(--screen-glow),transparent 70%),var(--screen);transition:background .4s ease}
+.vd-island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:68px;height:19px;border-radius:20px;background:#020406;z-index:3}
+.vd-content{position:relative;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;padding:31px 20px 20px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;overscroll-behavior:contain}
+.vd-content::-webkit-scrollbar{width:3px}
+.vd-content::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:3px}
+.vd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.vd-name{font-size:32px;line-height:1.06;font-weight:650;letter-spacing:-.035em;color:var(--title)}
+.vd-sub{margin-top:8px;font-size:13px;line-height:1.3;color:var(--sub);font-weight:500}
+.vd-theme-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line-2);background:rgba(255,255,255,.035);color:var(--title);display:grid;place-items:center;cursor:pointer;flex:none;transition:background .2s,border-color .2s;margin-top:-3px}
+[data-theme=light] .vd-theme-btn{background:rgba(255,255,255,.75);border-color:rgba(20,55,70,.16)}
+.vd-theme-btn:hover{background:rgba(255,255,255,.08);border-color:var(--accent-2)}
+[data-theme=light] .vd-theme-btn:hover{background:#fff}
+.vd-theme-btn svg{width:18px;height:18px}
+.vd-theme-btn .vd-sun{display:none}
+.vd-theme-btn .vd-moon{display:block}
+[data-theme=light] .vd-theme-btn .vd-sun{display:block}
+[data-theme=light] .vd-theme-btn .vd-moon{display:none}
+.vd-server{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:45px;height:30px;white-space:nowrap;min-width:0}
+.vd-flag{display:inline-block;width:19px;height:13px;border-radius:2.5px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;background:linear-gradient(to bottom,#1b1b1b 33.33%,#d80621 33.33% 66.66%,#ffce00 66.66%)}
+.vd-flag.vd-flag-pl{background:linear-gradient(to bottom,#f4f4f4 50%,#d4213d 50%)}
+.vd-flag.vd-flag-nl{background:linear-gradient(to bottom,#ae1c28 33.33%,#fff 33.33% 66.66%,#21468b 66.66%)}
+.vd-flag.vd-flag-fi{background:#f4f4f4;position:relative;overflow:hidden}
+.vd-flag.vd-flag-fi::before{content:"";position:absolute;left:0;right:0;top:50%;height:3.4px;background:#003580;transform:translateY(-50%)}
+.vd-flag.vd-flag-fi::after{content:"";position:absolute;top:0;bottom:0;left:32%;width:3.4px;background:#003580}
+.vd-sep{font-size:17px;line-height:1;color:var(--muted);transform:translateY(-1px)}
+.vd-country{font-size:17px;line-height:1.1;font-weight:550;letter-spacing:-.01em;color:var(--title)}
+.vd-proto{font-size:12.5px;line-height:1.2;color:var(--muted);white-space:nowrap}
+.vd-refresh{display:grid;place-items:center;width:28px;height:28px;margin-left:1px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;flex:none}
+.vd-refresh:hover{color:var(--accent);background:var(--btn)}
+.vd-refresh svg{width:18px;height:18px}
+.vd-refresh.is-spinning svg{animation:vd-spin .7s linear infinite}
+.vd-ring{position:relative;display:block;width:212px;height:212px;margin:13px auto 0;padding:6.5px;border:0;border-radius:50%;background:var(--ring);box-shadow:0 0 30px var(--ring-glow);cursor:pointer;color:var(--accent);transition:transform .2s cubic-bezier(.2,.7,.2,1),filter .25s,box-shadow .3s}
+.vd-ring:hover{transform:scale(1.012)}
+.vd-ring:active{transform:scale(.985)}
+.vd-ring:disabled{cursor:progress}
+.vd-ring-core{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;width:100%;height:100%;border-radius:50%;background:var(--screen);overflow:hidden;box-shadow:inset 0 0 24px rgba(53,154,153,.12)}
+[data-theme=light] .vd-ring-core{background:#fbfeff}
+.vd-scene{position:absolute;inset:0;width:100%;height:100%;color:var(--accent);pointer-events:none;overflow:visible}
+.vd-scene .vd-cloud{fill:var(--screen);stroke:currentColor;stroke-width:2.1;stroke-linejoin:round;opacity:.96}
+[data-theme=light] .vd-scene .vd-cloud{fill:#fbfeff}
+.vd-scene .vd-line{fill:none;stroke:currentColor;stroke-width:2.1;opacity:.8}
+.vd-scene .vd-phone-shape{fill:var(--screen);stroke:currentColor;stroke-width:2.1}
+[data-theme=light] .vd-scene .vd-phone-shape{fill:#fbfeff}
+.vd-scene .vd-phone-screen{fill:currentColor;opacity:.17}
+.vd-scene .vd-camera{fill:currentColor}
+.vd-flow{fill:var(--accent)}
+html.vd-lite .vd-flow{display:none}
+.vd-status{position:relative;z-index:1;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:.002em;color:var(--accent)}
+.vd-ping{position:relative;z-index:1;margin-top:6px;font-size:13px;line-height:1.2;font-weight:500;letter-spacing:.015em;color:var(--accent);opacity:.88}
+.vd-hint{min-height:17px;margin:20px 0 0;text-align:center;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.vd-phone[data-connection="disconnected"] .vd-ring{background:var(--ring-off);box-shadow:0 0 24px rgba(70,100,112,.18);color:var(--muted)}
+.vd-phone[data-connection="disconnected"] .vd-status{color:var(--muted-strong)}
+.vd-phone[data-connection="disconnected"] .vd-ping{color:var(--muted)}
+.vd-phone[data-connection="disconnected"] .vd-flow{display:none}
+.vd-phone[data-connection="connecting"] .vd-ring{background:var(--ring-track);box-shadow:0 0 26px var(--ring-glow)}
+.vd-phone[data-connection="connecting"] .vd-flow{display:none}
+.vd-phone[data-connection="connecting"] .vd-status{font-size:21px;letter-spacing:-.02em;color:var(--title)}
+.vd-phone[data-connection="connecting"] .vd-scene{color:var(--title);opacity:.58}
+.vd-phone[data-connection="connecting"] .vd-line{stroke-dasharray:3.8 6.4;animation:vd-dash .24s linear infinite}
+.vd-phone[data-connection="connecting"] .vd-ring-arc{display:block;animation:vd-arc-spin 1.6s linear infinite}
+@keyframes vd-dash{to{stroke-dashoffset:-10.2}}
+@keyframes vd-arc-spin{to{transform:rotate(360deg)}}
+.vd-ring-arc{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;transform-origin:50% 50%;overflow:visible}
+.vd-ring-arc circle{fill:none;stroke:url(#vdArcGrad);stroke-width:6.5;stroke-linecap:round;stroke-dasharray:164.9 645.6}
+.vd-ring-arc .vd-arc-glow{stroke-width:8.8;opacity:.24;filter:blur(3px)}
+@property --vd-fill{syntax:"<angle>";inherits:false;initial-value:360deg}
+.vd-ring::before{content:"";position:absolute;inset:0;display:none;border-radius:50%;pointer-events:none;z-index:3;background:conic-gradient(from -90deg,transparent 0 var(--vd-fill),var(--ring-track) var(--vd-fill) 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6.5px),#000 calc(100% - 6.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6.5px),#000 calc(100% - 6.5px))}
+.vd-phone.is-reconnecting .vd-ring::before{display:block;animation:vd-fill .9s cubic-bezier(.22,1,.36,1) both}
+@keyframes vd-fill{from{--vd-fill:0deg}to{--vd-fill:360deg}}
+@keyframes vd-spin{to{transform:rotate(360deg)}}
+.vd-tunnel{margin:26px -4px 0;padding:31px 15px 6px;border:1px solid var(--card-line);border-radius:22px;background:var(--card);box-shadow:0 18px 44px -30px rgba(0,0,0,.7)}
+[data-theme=light] .vd-tunnel{box-shadow:0 18px 44px -32px rgba(23,63,78,.25)}
+.vd-tunnel-title{margin:0 0 24px 3px;font-size:10.5px;line-height:1.2;letter-spacing:.14em;text-transform:uppercase;font-weight:650;color:var(--muted)}
+.vd-seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;height:41px;border-radius:22px;background:var(--seg)}
+.vd-seg button{border:0;border-radius:19px;background:transparent;color:var(--muted-strong);font-size:13px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.vd-seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--title);box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+.vd-seg button:hover{color:var(--title)}
+.vd-rows{margin-top:8px}
+.vd-row{display:flex;align-items:center;gap:10px;width:100%;min-height:76px;padding:8px 2px;border:0;border-top:1px solid var(--line-m);background:none;color:inherit;text-align:left}
+.vd-row:first-child{border-top:0}
+button.vd-row{cursor:pointer}
+button.vd-row:hover .vd-rt{color:var(--accent)}
+.vd-ico{display:grid;place-items:center;width:22px;height:22px;flex:none;color:var(--ico)}
+.vd-ico svg,.vd-chev svg,.vd-switch svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vd-chev{width:18px;height:18px;flex:none;color:var(--muted)}
+.vd-tx{min-width:0;flex:1}
+.vd-rt{display:block;font-size:17.5px;line-height:1.2;font-weight:600;letter-spacing:-.01em;color:var(--title);transition:color .2s}
+.vd-rd{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vd-row.is-off{opacity:.44}
+.vd-row.is-off .vd-rt{color:var(--muted-strong)}
+.vd-switch{position:relative;width:42px;height:26px;flex:none;border:0;border-radius:16px;background:var(--switch);cursor:pointer;transition:background .2s}
+.vd-switch::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:var(--knob);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s, background .2s}
+.vd-switch[aria-checked="false"]{background:var(--seg)}
+.vd-switch[aria-checked="false"]::after{transform:translateX(-16px);background:var(--muted-strong)}
+[data-theme=light] .vd-switch[aria-checked="false"]::after{background:#8ba0ac}
+.vd-toast{position:absolute;left:50%;bottom:20px;z-index:40;max-width:calc(100% - 34px);padding:9px 14px;border-radius:999px;border:1px solid var(--sheet-line);background:var(--sheet);color:var(--toast);font-size:11.5px;line-height:1.3;box-shadow:0 16px 34px rgba(0,0,0,.4);transform:translate(-50%,18px);opacity:0;pointer-events:none;transition:transform .25s,opacity .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vd-toast.is-on{opacity:1;transform:translate(-50%,0)}
+.vd-sheet-layer{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end}
+.vd-sheet-layer[hidden]{display:none}
+.vd-scrim{position:absolute;inset:0;border:0;background:var(--scrim);cursor:pointer;animation:vd-fade .2s both}
+.vd-sheet{position:relative;z-index:1;width:100%;max-height:78%;display:flex;flex-direction:column;border:1px solid var(--sheet-line);border-bottom:0;border-radius:24px 24px 0 0;background:var(--sheet);box-shadow:0 -20px 50px rgba(0,0,0,.35);animation:vd-up .26s cubic-bezier(.2,.8,.2,1) both;outline:none}
+@keyframes vd-fade{from{opacity:0}to{opacity:1}}
+@keyframes vd-up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+.vd-sheet-grip{width:34px;height:4px;border-radius:4px;background:var(--line-2);margin:8px auto 0;flex:none}
+.vd-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px 8px;flex:none}
+.vd-sheet-head h2{margin:0;font-size:17px;line-height:1.2;font-weight:650;letter-spacing:-.02em;color:var(--title)}
+.vd-sheet-close{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--btn-line);background:var(--btn);color:var(--muted-strong);cursor:pointer;flex:none}
+.vd-sheet-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.vd-sheet-close:hover{color:var(--title);border-color:var(--line-2)}
+.vd-sheet-body{overflow-y:auto;padding:0 15px 17px;scrollbar-width:thin}
+.vd-sheet-note{margin:0 5px 7px;font-size:11px;line-height:1.4;color:var(--muted)}
+.vd-pick{display:flex;align-items:center;gap:11px;width:100%;padding:10px 5px;border:0;border-top:1px solid var(--line-m);background:none;color:var(--title);text-align:left;cursor:pointer}
+.vd-pick:first-of-type{border-top:0}
+.vd-pick:hover .vd-pick-name{color:var(--accent)}
+.vd-pick-letter{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--seg);border:1px solid var(--line-m);font-size:12px;font-weight:700;color:var(--muted-strong);flex:none}
+.vd-pick-name{display:block;font-size:13.5px;line-height:1.25;font-weight:600;transition:color .2s}
+.vd-pick-sub{display:block;margin-top:2px;font-size:10.5px;line-height:1.3;color:var(--muted)}
+.vd-pick-mark{width:21px;height:21px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;margin-left:auto;flex:none;color:transparent;background:transparent}
+.vd-pick[aria-pressed="true"] .vd-pick-mark{background:var(--switch);border-color:var(--switch);color:var(--knob)}
+.vd-pick-mark svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.vd-pick-radio{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--line-2);margin-left:auto;flex:none}
+.vd-pick[aria-pressed="true"] .vd-pick-radio{border:5px solid var(--switch)}
+.vd-sheet-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 5px 0;border-top:1px solid var(--line-m)}
+.vd-sheet-count{font-size:11px;color:var(--muted)}
+.vd-sheet-done{border:0;border-radius:999px;background:var(--switch);color:#021515;font-size:12px;font-weight:700;padding:8px 17px;cursor:pointer}
+[data-theme=light] .vd-sheet-done{color:#fff}
+.vd-wave{position:absolute;inset:8px;z-index:6;pointer-events:none}
+.vd-wave-old,.vd-wave-band{position:absolute;inset:0}
+.vd-wave .vd-screen{box-shadow:0 0 0 3px var(--screen)}
+.vd-wave-old{-webkit-mask-image:var(--vd-wave-mask-old);mask-image:var(--vd-wave-mask-old)}
+.vd-wave-band{filter:blur(3.5px);-webkit-mask-image:var(--vd-wave-mask-band);mask-image:var(--vd-wave-mask-band)}
+.vd-phone-frame.is-theme-waving *{transition:none!important}
+.vd-wave.is-warm{z-index:-1}
+.vd-app-switch-row{display:flex;align-items:center;gap:10px;padding:9px 0}
+.vd-app-switch-row .vd-tx{flex:1}
+.vd-native{position:absolute;opacity:0;pointer-events:none}
+.vd-close-mobile{display:none}
+
+@media (max-width: 1000px){
+  .vd-intro{display:none}
+  .vd-main{display:flex;justify-content:center;align-items:flex-start;padding:22px 18px 28px}
+  .vd-topline{top:14px;left:16px}
+  .vd-stage{margin:0 auto}
+}
+@media (max-width: 520px){
+  .vd-main{padding:68px 0 16px}
+  .vd-topline{left:14px;top:14px}
+}
+@media (max-height: 870px) and (min-width: 1001px){
+  .vd-main{align-items:start;padding-top:20px;padding-bottom:20px}
+  .vd-topline{top:14px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+
+/* Embedded inline preview: only the virtual phone, scaled to its card. */
+html.vd-embed, html.vd-embed body{height:100%;min-height:0;overflow:hidden}
+html.vd-embed .vd-page{height:100%;min-height:0}
+html.vd-embed .vd-topline, html.vd-embed .vd-intro{display:none}
+html.vd-embed .vd-main{display:flex;align-items:center;justify-content:center;min-height:0;height:100%;max-width:none;margin:0;padding:var(--vd-embed-top,0px) 0 0;column-gap:0}
+html.vd-embed .vd-stage{justify-self:auto}
+html.vd-embed .vd-content{overscroll-behavior:auto;scrollbar-width:none}
+html.vd-embed .vd-content::-webkit-scrollbar{display:none}
+</style>
+</head>
+<body>
+<div class="vd-page">
+  <div class="vd-ambient" aria-hidden="true"></div>
+  <div class="vd-topline"><span class="vd-logo">MyVPN</span><span class="vd-logo-tag" id="vdTopTag">интерактивный концепт</span></div>
+  <main class="vd-main">
+    <section class="vd-intro">
+      <p class="vd-eyebrow" data-i18n="eyebrow"></p>
+      <h1 data-i18n-html="title"></h1>
+      <p class="vd-lead" data-i18n="lead"></p>
+      <p class="vd-disclaimer" data-i18n="disclaimer"></p>
+    </section>
+
+    <section class="vd-stage" aria-label="MyVPN interactive prototype">
+      <div class="vd-phone-frame">
+        <div class="vd-phone" id="vdPhone" data-connection="connected" data-theme="dark">
+          <div class="vd-screen">
+            <div class="vd-content" id="vdContent">
+              <header class="vd-head">
+                <div>
+                  <div class="vd-name">My VPN</div>
+                  <div class="vd-sub" id="vdSub"></div>
+                </div>
+                <button type="button" class="vd-theme-btn" id="vdThemeBtn" aria-label="Switch theme">
+                  <svg class="vd-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.1" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 2.3v2.3M12 19.4v2.3M2.3 12h2.3M19.4 12h2.3M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></g></svg>
+                  <svg class="vd-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8 8.6 8.6 0 1 0 20.2 14.6Z" fill="currentColor"/></svg>
+                </button>
+              </header>
+
+              <div class="vd-server">
+                <span class="vd-flag" id="vdFlag" aria-hidden="true"></span>
+                <span class="vd-country" id="vdCountry"></span>
+                <span class="vd-sep" aria-hidden="true">·</span>
+                <span class="vd-proto">VLESS · Reality</span>
+                <button type="button" class="vd-refresh" id="vdRefreshBtn" aria-label="Refresh connection">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>
+                </button>
+              </div>
+
+              <button type="button" class="vd-ring" id="vdRing" aria-pressed="true" aria-label="Disconnect VPN">
+                <span class="vd-ring-core">
+                  <svg class="vd-scene" viewBox="0 0 270 270" aria-hidden="true">
+                    <defs><filter id="vdFlowGlow" x="-250%" y="-250%" width="600%" height="600%"><feGaussianBlur stdDeviation="4.2"/></filter></defs>
+                    <path class="vd-cloud" d="M 152.32 53.28 C 150.71 45.15 143.58 39.05 135 39.05 C 128.19 39.05 122.28 42.92 119.33 48.57 C 112.24 49.32 106.73 55.31 106.73 62.61 C 106.73 70.41 113.07 76.75 120.86 76.75 L 151.49 76.75 C 157.99 76.75 163.27 71.47 163.27 64.97 C 163.27 58.75 158.44 53.71 152.32 53.28 Z"/>
+                    <line class="vd-line" x1="135" y1="77.8" x2="135" y2="102"/>
+                    <line class="vd-line" x1="135" y1="168" x2="135" y2="191.3"/>
+                    <rect class="vd-phone-shape" x="120.61" y="192.31" width="28.78" height="47.29" rx="5.18"/>
+                    <rect class="vd-phone-screen" x="123.2" y="195.94" width="23.6" height="40.03" rx="3.45"/>
+                    <circle class="vd-camera" cx="135" cy="224.47" r="2.7"/>
+                    <g class="vd-flow">
+                    <g opacity="0">
+                      <animateMotion dur="3.6s" begin="0.5s" repeatCount="indefinite" calcMode="linear" path="M135 190 L135 78" keyPoints="0;1;1" keyTimes="0;0.62;1"/>
+                      <animate attributeName="opacity" dur="3.6s" begin="0.5s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0;0;1;1;0;0" keyTimes="0;0.062;0.159;0.2;0.455;0.494;0.57;0.62;1"/>
+                      <circle r="2.57" filter="url(#vdFlowGlow)" opacity=".45"/>
+                      <circle r="2.57"/>
+                      <circle cy="3.56" r="1.41" opacity=".22"/>
+                      <circle cy="7.04" r=".94" opacity=".14"/>
+                      <circle cy="10.6" r=".6" opacity=".09"/>
+                      <circle cy="13.55" r=".38" opacity=".06"/>
+                    </g>
+                  </g>
+                  </svg>
+                  <span class="vd-status" id="vdStatus"></span>
+                  <span class="vd-ping" id="vdPing"></span>
+                </span>
+                <svg class="vd-ring-arc" viewBox="0 0 212 212" aria-hidden="true">
+                  <defs><linearGradient id="vdArcGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset=".62" stop-color="var(--accent-2)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs>
+                  <circle class="vd-arc-glow" cx="106" cy="106" r="102.75"/>
+                  <circle class="vd-arc-line" cx="106" cy="106" r="102.75"/>
+                </svg>
+              </button>
+              <p class="vd-hint" id="vdHint"></p>
+
+              <section class="vd-tunnel" aria-labelledby="vdTunnelTitle">
+                <h2 class="vd-tunnel-title" id="vdTunnelTitle" data-i18n="tunnel"></h2>
+                <div class="vd-seg" role="group" aria-label="Tunnel mode">
+                  <button type="button" data-mode="selected" aria-pressed="true" data-i18n="selected"></button>
+                  <button type="button" data-mode="full" aria-pressed="false" data-i18n="full"></button>
+                </div>
+                <div class="vd-rows">
+                  <button type="button" class="vd-row" id="vdAppsRow" aria-haspopup="dialog">
+                    <span class="vd-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span>
+                    <span class="vd-tx"><span class="vd-rt" data-i18n="apps"></span><span class="vd-rd" id="vdAppsDetail"></span></span>
+                    <span class="vd-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+                  </button>
+                  <button type="button" class="vd-row" id="vdNodeRow" aria-haspopup="dialog">
+                    <span class="vd-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z"/><circle cx="12" cy="9" r="2.3"/></svg></span>
+                    <span class="vd-tx"><span class="vd-rt" data-i18n="node"></span><span class="vd-rd" id="vdNodeDetail"></span></span>
+                    <span class="vd-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+                  </button>
+                  <div class="vd-row">
+                    <span class="vd-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+                    <span class="vd-tx"><span class="vd-rt" data-i18n="blockHttp"></span><span class="vd-rd" data-i18n="blockHttpD"></span></span>
+                    <button type="button" class="vd-switch" id="vdBlockSwitch" role="switch" aria-checked="true" aria-label="Block HTTP"></button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div class="vd-toast" id="vdToast" role="status" aria-live="polite"></div>
+            <div class="vd-sheet-layer" id="vdSheetLayer" hidden>
+              <button type="button" class="vd-scrim" id="vdScrim" aria-label="Close panel"></button>
+              <section class="vd-sheet" id="vdSheet" role="dialog" aria-modal="true" aria-labelledby="vdSheetTitle" tabindex="-1">
+                <div class="vd-sheet-grip" aria-hidden="true"></div>
+                <div class="vd-sheet-head"><h2 id="vdSheetTitle"></h2><button type="button" class="vd-sheet-close" id="vdSheetClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+                <div class="vd-sheet-body" id="vdSheetBody"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+(function(){
+  'use strict';
+  var p = new URLSearchParams(location.search);
+  var lang = p.get('lang') === 'en' ? 'en' : 'ru';
+  var initialTheme = p.get('theme') === 'light' ? 'light' : 'dark';
+  var embed = p.get('embed') === '1';
+  if (embed) document.documentElement.classList.add('vd-embed');
+  document.documentElement.lang = lang;
+
+  var T = {
+    ru: {
+      topTag:'интерактивный концепт', eyebrow:'Портфолио · личный проект', title:'Твой туннель.<br>Твои правила.',
+      lead:'Выборочный VPN для повседневных задач: только нужные приложения, VLESS · Reality и две темы. Это интерактивный макет: нажимайте всё, что видите на экране.',
+      stand:'Демо-стенд', state:'Состояние подключения', connected:'Подключено', connecting:'Подключение…', disconnected:'Отключено',
+      theme:'Тема', themeDark:'Тёмная', themeLight:'Светлая', reset:'Сбросить демо',
+      tipRing:'Кольцо включает и выключает VPN', tipRows:'«Приложения» и «Узел» открывают шторки', tipSwitches:'Переключатели тоже рабочие', tipEsc:'закрыть демо',
+      disclaimer:'Это макет интерфейса MyVPN для портфолио. Он не устанавливает соединение и не отправляет трафик.',
+      apps:'Приложения', node:'Узел', blockHttp:'Блокировать HTTP', blockHttpD:'Только шифрованный трафик',
+      tunnel:'Режим туннеля', selected:'Выборочный', full:'Полный',
+      subSelected:'Только выбранные приложения', subFull:'Весь трафик устройства', statusOn:'Подключено', statusOff:'Отключено', statusConnecting:'Подключение…',
+      hintOn:'Нажмите на кольцо, чтобы отключить', hintOff:'Нажмите на кольцо, чтобы подключиться', hintConnecting:'Устанавливаем соединение с сервером…',
+      ringOff:'Подключить VPN', ringOn:'Отключить VPN', ringBusy:'Идёт подключение',
+      themeToLight:'Включить светлую тему', themeToDark:'Включить тёмную тему',
+      refresh:'Обновить соединение', sheetClose:'Закрыть',
+      appsTitle:'Приложения', appsNote:'Трафик этих приложений пойдёт через VPN.', appsCount:'Выбрано: {n} из 6', done:'Готово',
+      nodeTitle:'Узел', nodeNote:'Сервер назначается автоматически или вручную.', auto:'Автовыбор', autoD:'Самый быстрый сервер',
+      autoDetail:'Автовыбор',
+      appsDetail:'Claude, Copilot, Gemini и ещё 2', appsDetailNone:'Ничего не выбрано', appsDetailFull:'Доступно в выборочном режиме',
+      nodeAuto:'Автовыбор', nodeManual:'{country} · {city}', nodeCountryAuto:'Автовыбор', nodePing:'{n} мс',
+      toastOn:'Подключено: {country} · {n} мс', toastOff:'VPN отключён', toastApps:'Выбрано приложений: {n}', toastNode:'Узел: {name}',
+      toastThemeDark:'Тёмная тема', toastThemeLight:'Светлая тема', toastModeFull:'VPN для всего трафика', toastModeSel:'VPN для выбранных приложений',
+      toastBlockOn:'Незашифрованные HTTP-запросы блокируются', toastBlockOff:'HTTP-запросы разрешены',
+      toastReset:'Демо сброшено', toastRefresh:'Соединение обновлено', ms:'{n} мс', dash:'–', comma:' · '
+    },
+    en: {
+      topTag:'interactive concept', eyebrow:'Portfolio · personal project', title:'Your tunnel.<br>Your rules.',
+      lead:'A selective VPN for everyday use: only the apps you choose, VLESS · Reality and two themes. This is an interactive mock-up: try everything on screen.',
+      stand:'Demo stand', state:'Connection state', connected:'Connected', connecting:'Connecting…', disconnected:'Disconnected',
+      theme:'Theme', themeDark:'Dark', themeLight:'Light', reset:'Reset demo',
+      tipRing:'Ring toggles the VPN', tipRows:'Apps and Node open bottom sheets', tipSwitches:'Switches work too', tipEsc:'closes the demo',
+      disclaimer:'This is a MyVPN interface mock-up for my portfolio. It does not connect or route any traffic.',
+      apps:'Apps', node:'Node', blockHttp:'Block HTTP', blockHttpD:'Encrypted traffic only',
+      tunnel:'Tunnel mode', selected:'Selected', full:'Full',
+      subSelected:'Selected apps only', subFull:'All device traffic', statusOn:'Connected', statusOff:'Disconnected', statusConnecting:'Connecting…',
+      hintOn:'Tap the ring to disconnect', hintOff:'Tap the ring to connect', hintConnecting:'Connecting to the server…',
+      ringOff:'Connect VPN', ringOn:'Disconnect VPN', ringBusy:'Connecting',
+      themeToLight:'Switch to light theme', themeToDark:'Switch to dark theme',
+      refresh:'Refresh connection', sheetClose:'Close',
+      appsTitle:'Apps', appsNote:'Traffic from these apps goes through the VPN.', appsCount:'{n} of 6 selected', done:'Done',
+      nodeTitle:'Node', nodeNote:'Pick a server yourself or let MyVPN choose.', auto:'Auto', autoD:'Fastest server',
+      autoDetail:'Auto',
+      appsDetail:'Claude, Copilot, Gemini and 2 more', appsDetailNone:'Nothing selected', appsDetailFull:'Available in selected mode',
+      nodeAuto:'Auto', nodeManual:'{country} · {city}', nodeCountryAuto:'Auto', nodePing:'{n} ms',
+      toastOn:'Connected: {country} · {n} ms', toastOff:'VPN disconnected', toastApps:'Apps selected: {n}', toastNode:'Node: {name}',
+      toastThemeDark:'Dark theme', toastThemeLight:'Light theme', toastModeFull:'VPN for all traffic', toastModeSel:'VPN for selected apps',
+      toastBlockOn:'Unencrypted HTTP requests are blocked', toastBlockOff:'HTTP requests are allowed',
+      toastReset:'Demo reset', toastRefresh:'Connection refreshed', ms:'{n} ms', dash:'–', comma:' · '
+    }
+  }[lang];
+
+  var NODES = [
+    {id:'auto', auto:true},
+    {id:'de', flag:'DE', country:{ru:'Германия',en:'Germany'}, city:{ru:'Франкфурт',en:'Frankfurt'}, n:37},
+    {id:'pl', flag:'PL', country:{ru:'Польша',en:'Poland'}, city:{ru:'Варшава',en:'Warsaw'}, n:48},
+    {id:'nl', flag:'NL', country:{ru:'Нидерланды',en:'Netherlands'}, city:{ru:'Амстердам',en:'Amsterdam'}, n:51},
+    {id:'fi', flag:'FI', country:{ru:'Финляндия',en:'Finland'}, city:{ru:'Хельсинки',en:'Helsinki'}, n:44}
+  ];
+  var APPS = [
+    {id:'claude', name:'Claude'}, {id:'copilot', name:'Copilot'}, {id:'gemini', name:'Gemini'},
+    {id:'chrome', name:'Chrome'}, {id:'studio', name:'Studio64'}, {id:'telegram', name:'Telegram'}
+  ];
+  var DEFAULT_APPS = ['claude','copilot','gemini','chrome','studio'];
+  var state = {};
+  var timer = 0, toastTimer = 0, fillTimer = 0, sheetType = '', lastFocus = null, sheetOpenedFrom = null;
+
+  function $(id){ return document.getElementById(id); }
+  function fmt(s, o){ return String(s).replace(/\{(\w+)\}/g, function(_, k){ return o && o[k] !== undefined ? o[k] : ''; }); }
+  function nodeInfo(id){
+    var n = NODES.filter(function(x){ return x.id === id; })[0] || NODES[0];
+    var fast = NODES.filter(function(x){ return !x.auto; }).sort(function(a,b){ return a.n - b.n; })[0];
+    var cur = n.auto ? fast : n;
+    return {node:n, cur:cur};
+  }
+  function currentApps(){
+    return APPS.filter(function(a){ return state.apps.indexOf(a.id) >= 0; });
+  }
+  function appsSummary(){
+    if (state.mode === 'full') return T.appsDetailFull;
+    var a = currentApps();
+    if (!a.length) return T.appsDetailNone;
+    if (a.length <= 3) return a.map(function(x){ return x.name; }).join(', ');
+    var names = a.slice(0,3).map(function(x){ return x.name; }).join(', ');
+    return lang === 'ru' ? names + ' и ещё ' + (a.length - 3) : names + ' and ' + (a.length - 3) + ' more';
+  }
+
+  function setTheme(theme, announce){
+    state.theme = theme;
+    $('vdPhone').setAttribute('data-theme', theme);
+    $('vdThemeBtn').setAttribute('aria-label', theme === 'dark' ? T.themeToLight : T.themeToDark);
+    if (announce) toast(theme === 'light' ? T.toastThemeLight : T.toastThemeDark);
+  }
+
+  /* -------- theme wave: the Android ThemeWaveView look --------
+     840 ms, cubic-bezier(.25,.3,.7,.73): a soft hole (smoothstep .70–1.0)
+     grows from the theme button through a live DOM copy of the old theme with
+     a blurred lens band (.66–1.0, bell ×.68) and a 1.25% zoom. DOM copy — not
+     a raster — so fonts and layout never reload or flash. */
+  var waveAnim = null, reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var WAVE_STEPS = 48;
+
+  function bezierY(t){
+    var lo = 0, hi = 1, u = t;
+    for (var i = 0; i < 16; i++) {
+      u = (lo + hi) / 2;
+      var mu = 1 - u;
+      var x = 3 * mu * mu * u * 0.25 + 3 * mu * u * u * 0.7 + u * u * u;
+      if (x < t) lo = u; else hi = u;
+    }
+    var v = (lo + hi) / 2, m = 1 - v;
+    return 3 * m * m * v * 0.3 + 3 * m * v * v * 0.73 + v * v * v;
+  }
+
+  function waveMask(kind, R, cx, cy){
+    var stops = [], n = kind === 'band' ? 12 : WAVE_STEPS;
+    for (var i = 0; i <= n; i++) {
+      var u = i / n, al = 0;
+      if (kind === 'old') {
+        var t = Math.max(0, Math.min(1, (u - 0.70) / 0.30));
+        al = t * t * (3 - 2 * t);
+      } else if (u > 0.66 && u < 1) {
+        var x = (u - 0.66) / 0.34, bell = Math.sin(Math.PI * x);
+        al = bell * bell * 0.68;
+      }
+      stops.push('rgba(0,0,0,' + al.toFixed(4) + ') ' + (u * 100).toFixed(2) + '%');
+    }
+    return 'radial-gradient(circle ' + R.toFixed(2) + 'px at ' + cx.toFixed(2) + 'px ' + cy.toFixed(2) + 'px,' + stops.join(',') + ')';
+  }
+
+  function makeWaveLayer(oldTheme){
+    var frame = document.querySelector('.vd-phone-frame');
+    var screenEl = document.querySelector('.vd-screen');
+    var layer = document.createElement('div');
+    layer.className = 'vd-wave';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.setAttribute('data-theme', oldTheme);
+    function copyScreen(){
+      var c = screenEl.cloneNode(true);
+      Array.prototype.forEach.call(c.querySelectorAll('[id]'), function(el){ el.removeAttribute('id'); });
+      c.style.transform = 'none';
+      return c;
+    }
+    var oldLayer = document.createElement('div'); oldLayer.className = 'vd-wave-old'; oldLayer.appendChild(copyScreen());
+    var bandLayer = document.createElement('div'); bandLayer.className = 'vd-wave-band'; bandLayer.appendChild(copyScreen());
+    layer.appendChild(oldLayer); layer.appendChild(bandLayer);
+    frame.appendChild(layer);
+    var w = screenEl.clientWidth, h = screenEl.clientHeight;
+    var sr = screenEl.getBoundingClientRect(), br = $('vdThemeBtn').getBoundingClientRect();
+    var k = w / sr.width;
+    var cx = (br.left + br.width / 2 - sr.left) * k;
+    var cy = (br.top + br.height / 2 - sr.top) * k;
+    var far = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
+    return { layer:layer, frame:frame, screenEl:screenEl, cx:cx, cy:cy, maxR:Math.max(1, far / 0.72) };
+  }
+
+  function startWave(next){
+    var prev = document.querySelector('.vd-wave');
+    if (prev) prev.remove();
+    var wv = makeWaveLayer(state.theme);
+    var layer = wv.layer, screenEl = wv.screenEl, cx = wv.cx, cy = wv.cy;
+
+    var anim = { raf: 0, done: false };
+    waveAnim = anim;
+    wv.frame.classList.add('is-theme-waving');
+    setTheme(next, false);
+    layer.style.setProperty('--vd-wave-mask-old', waveMask('old', 1, cx, cy));
+    layer.style.setProperty('--vd-wave-mask-band', waveMask('band', 1, cx, cy));
+    var started = performance.now();
+    function step(now){
+      if (anim.done) return;
+      var t = Math.min(1, (now - started) / 840);
+      var p = bezierY(t);
+      var R = Math.max(1, wv.maxR * p);
+      layer.style.setProperty('--vd-wave-mask-old', waveMask('old', R, cx, cy));
+      layer.style.setProperty('--vd-wave-mask-band', waveMask('band', R, cx, cy));
+      if (t < 1) anim.raf = requestAnimationFrame(step);
+      else finishWave();
+    }
+    anim.raf = requestAnimationFrame(step);
+  }
+
+  /* Pre-rasterise the blur+mask pipeline while idle: the very first wave would
+     otherwise block ~200 ms on first paint (that is what looked like fonts
+     resetting and flicker). The warm layer is a 1 px hole of the same screen. */
+  function warmWave(theme){
+    if (reducedMotion || waveAnim || document.querySelector('.vd-wave')) return;
+    var wv = makeWaveLayer(theme || state.theme);
+    wv.layer.style.setProperty('--vd-wave-mask-old', waveMask('old', 1, wv.cx, wv.cy));
+    wv.layer.style.setProperty('--vd-wave-mask-band', waveMask('band', 1, wv.cx, wv.cy));
+    wv.layer.classList.add('is-warm');
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ wv.layer.remove(); }); });
+  }
+
+  function finishWave(){
+    if (!waveAnim) return;
+    waveAnim.done = true;
+    cancelAnimationFrame(waveAnim.raf);
+    waveAnim = null;
+    var frame = document.querySelector('.vd-phone-frame');
+    Array.prototype.forEach.call(frame.querySelectorAll('.vd-wave'), function(l){ l.remove(); });
+    frame.classList.remove('is-theme-waving');
+  }
+
+  function toggleTheme(){
+    if (waveAnim) return;
+    var next = state.theme === 'dark' ? 'light' : 'dark';
+    if (reducedMotion) { setTheme(next, true); return; }
+    startWave(next);
+  }
+
+  function render(){
+    var ni = nodeInfo(state.node);
+    var cur = ni.cur;
+    var full = state.mode === 'full';
+    var sub = full ? T.subFull : T.subSelected + ' (' + state.apps.length + ')';
+    $('vdSub').textContent = sub;
+    $('vdCountry').textContent = cur.country[lang];
+    $('vdFlag').className = 'vd-flag vd-flag-' + cur.flag.toLowerCase();
+    $('vdAppsDetail').textContent = appsSummary();
+    $('vdNodeDetail').textContent = ni.node.auto ? T.autoDetail : T.nodeManual.replace('{country}', ni.node.country[lang]).replace('{city}', ni.node.city[lang]);
+    var phoneEl = $('vdPhone');
+    var prevConn = phoneEl.dataset.connection;
+    phoneEl.dataset.connection = state.connection;
+    // Заполнение кольца — только на переходе connecting → connected, не при загрузке/открытии оверлея.
+    if (state.connection === 'connected' && prevConn === 'connecting') {
+      phoneEl.classList.remove('is-reconnecting');
+      void phoneEl.offsetWidth;
+      phoneEl.classList.add('is-reconnecting');
+      clearTimeout(fillTimer);
+      fillTimer = setTimeout(function(){ phoneEl.classList.remove('is-reconnecting'); }, 950);
+    } else if (state.connection !== 'connected') {
+      phoneEl.classList.remove('is-reconnecting');
+    }
+    var status = state.connection === 'connected' ? T.statusOn : state.connection === 'disconnected' ? T.statusOff : T.statusConnecting;
+    $('vdStatus').textContent = status;
+    $('vdPing').textContent = state.connection === 'connecting' ? '…' : fmt(T.ms, {n:cur.n});
+    $('vdHint').textContent = state.connection === 'connected' ? T.hintOn : state.connection === 'disconnected' ? T.hintOff : T.hintConnecting;
+    $('vdRing').setAttribute('aria-pressed', state.connection === 'connected' ? 'true' : 'false');
+    $('vdRing').setAttribute('aria-label', state.connection === 'connected' ? T.ringOn : state.connection === 'disconnected' ? T.ringOff : T.ringBusy);
+    $('vdRing').disabled = state.connection === 'connecting';
+    $('vdBlockSwitch').setAttribute('aria-checked', state.blockHttp ? 'true' : 'false');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-mode') === state.mode ? 'true' : 'false'); });
+    $('vdAppsRow').classList.toggle('is-off', full);
+    $('vdAppsRow').setAttribute('aria-disabled', full ? 'true' : 'false');
+    $('vdNodeRow').setAttribute('aria-disabled', 'false');
+  }
+
+  function toast(msg){
+    var t = $('vdToast');
+    t.textContent = msg;
+    t.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('is-on'); }, 2200);
+  }
+
+  function connect(after){
+    clearTimeout(timer);
+    state.connection = 'connecting';
+    render();
+    timer = setTimeout(function(){
+      state.connection = 'connected';
+      render();
+      var cur = nodeInfo(state.node).cur;
+      toast(fmt(T.toastOn, {country:cur.country[lang], n:cur.n}));
+      if (typeof after === 'function') after();
+    }, 950);
+  }
+
+  function toggleRing(){
+    if (state.connection === 'connecting') return;
+    if (state.connection === 'connected') {
+      clearTimeout(timer);
+      state.connection = 'disconnected';
+      render();
+      toast(T.toastOff);
+    } else {
+      connect();
+    }
+  }
+
+  function setMode(mode){
+    if (mode === state.mode) return;
+    state.mode = mode;
+    render();
+    toast(mode === 'full' ? T.toastModeFull : T.toastModeSel);
+  }
+
+  /* -------- bottom sheets -------- */
+  function openSheet(type, from){
+    sheetType = type; sheetOpenedFrom = from || document.activeElement; lastFocus = null;
+    clearTimeout(toastTimer); $('vdToast').classList.remove('is-on');
+    var layer = $('vdSheetLayer');
+    var title = $('vdSheetTitle'); var body = $('vdSheetBody');
+    title.textContent = type === 'apps' ? T.appsTitle : T.nodeTitle;
+    body.innerHTML = '';
+    if (type === 'apps') {
+      var note = document.createElement('p'); note.className = 'vd-sheet-note'; note.textContent = T.appsNote; body.appendChild(note);
+      APPS.forEach(function(a){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'vd-pick'; b.setAttribute('aria-pressed', state.apps.indexOf(a.id) >= 0 ? 'true' : 'false'); b.dataset.app = a.id;
+        b.innerHTML = '<span class="vd-pick-letter">' + a.name.charAt(0) + '</span><span><span class="vd-pick-name">' + a.name + '</span></span><span class="vd-pick-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span>';
+        b.addEventListener('click', function(){
+          var i = state.apps.indexOf(a.id);
+          if (i >= 0) state.apps.splice(i,1); else state.apps.push(a.id);
+          b.setAttribute('aria-pressed', state.apps.indexOf(a.id) >= 0 ? 'true' : 'false');
+          $('vdSheetCount').textContent = fmt(T.appsCount, {n:state.apps.length});
+          render();
+        });
+        body.appendChild(b);
+      });
+      var foot = document.createElement('div'); foot.className = 'vd-sheet-foot';
+      foot.innerHTML = '<span class="vd-sheet-count" id="vdSheetCount"></span><button type="button" class="vd-sheet-done" data-sheet-done>' + T.done + '</button>';
+      body.appendChild(foot);
+      foot.querySelector('#vdSheetCount').textContent = fmt(T.appsCount, {n:state.apps.length});
+      foot.querySelector('[data-sheet-done]').addEventListener('click', function(){ closeSheet(); toast(fmt(T.toastApps, {n:state.apps.length})); });
+    } else {
+      var note2 = document.createElement('p'); note2.className = 'vd-sheet-note'; note2.textContent = T.nodeNote; body.appendChild(note2);
+      NODES.forEach(function(n){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'vd-pick'; b.setAttribute('aria-pressed', n.id === state.node ? 'true' : 'false'); b.dataset.node = n.id;
+        var sub = n.auto ? T.autoD : n.city[lang] + ' · ' + fmt(T.ms, {n:n.n});
+        b.innerHTML = '<span class="vd-pick-letter">' + (n.auto ? 'A' : n.flag) + '</span><span><span class="vd-pick-name">' + (n.auto ? T.nodeAuto : n.country[lang]) + '</span><span class="vd-pick-sub">' + sub + '</span></span><span class="vd-pick-radio" aria-hidden="true"></span>';
+        b.addEventListener('click', function(){
+          state.node = n.id; closeSheet(); render();
+          if (state.connection === 'connected') { connect(); } else { toast(fmt(T.toastNode, {name:n.auto ? T.nodeAuto : n.country[lang]})); }
+        });
+        body.appendChild(b);
+      });
+    }
+    layer.hidden = false;
+    $('vdSheet').setAttribute('aria-label', title.textContent);
+    setTimeout(function(){ $('vdSheet').focus(); }, 20);
+  }
+
+  function closeSheet(){
+    var layer = $('vdSheetLayer');
+    if (layer.hidden) return;
+    layer.hidden = true;
+    sheetType = '';
+    var f = sheetOpenedFrom;
+    sheetOpenedFrom = null;
+    if (f && f.focus) f.focus({preventScroll:true});
+  }
+
+  /* -------- events -------- */
+  $('vdRing').addEventListener('click', toggleRing);
+  $('vdThemeBtn').addEventListener('click', toggleTheme);
+  $('vdRefreshBtn').addEventListener('click', function(){
+    if (state.connection === 'connecting') return;
+    var b = $('vdRefreshBtn'); b.classList.add('is-spinning'); setTimeout(function(){ b.classList.remove('is-spinning'); }, 800);
+    if (state.connection === 'connected') { clearTimeout(timer); state.connection = 'connecting'; render(); timer = setTimeout(function(){ state.connection='connected'; render(); toast(T.toastRefresh); }, 720); }
+    else { connect(); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function(b){ b.addEventListener('click', function(){ setMode(b.getAttribute('data-mode')); }); });
+  $('vdAppsRow').addEventListener('click', function(){ if (state.mode === 'full') return; openSheet('apps', this); });
+  $('vdNodeRow').addEventListener('click', function(){ openSheet('node', this); });
+  $('vdBlockSwitch').addEventListener('click', function(){ state.blockHttp = !state.blockHttp; render(); toast(state.blockHttp ? T.toastBlockOn : T.toastBlockOff); });
+  $('vdSheetClose').addEventListener('click', closeSheet);
+  $('vdScrim').addEventListener('click', closeSheet);
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') {
+      if (!$('vdSheetLayer').hidden) { e.preventDefault(); closeSheet(); return; }
+      e.preventDefault();
+      if (!embed && window.parent !== window) window.parent.postMessage({type:'vpn-demo-close'}, '*');
+    }
+    if (e.key === 'Tab' && !$('vdSheetLayer').hidden) {
+      var focusables = Array.prototype.slice.call($('vdSheet').querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'));
+      if (!focusables.length) return;
+      var first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === $('vdSheet'))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* -------- language -------- */
+  function applyLang(){
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function(el){ var k = el.getAttribute('data-i18n'); if (T[k] !== undefined) el.textContent = T[k]; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-html]'), function(el){ var k = el.getAttribute('data-i18n-html'); if (T[k] !== undefined) el.innerHTML = T[k]; });
+    $('vdTopTag').textContent = T.topTag;
+    document.title = 'MyVPN · ' + T.topTag;
+  }
+
+  function fitPhone(){
+    var w = window.innerWidth, h = window.innerHeight, scale;
+    if (embed) {
+      var top = window.parent !== window && window.parent.innerWidth <= 600 ? 46 : 0;
+      scale = Math.min(1, (w - 16) / 390, (h - top - 16) / 844);
+      document.documentElement.style.setProperty('--vd-embed-top', top + 'px');
+    } else {
+      var m = document.querySelector('.vd-main');
+      var cs = getComputedStyle(m);
+      var pw = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      var ph = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      scale = Math.min(1, (w - pw) / 390, (h - ph) / 844);
+    }
+    document.documentElement.style.setProperty('--vd-phone-zoom', Math.max(.25, Math.min(1, scale)).toFixed(4));
+  }
+
+  /* Лайт-режим хоста (html.perf-lite): пакет в кольце — бесконечный SMIL-полёт с blur-фильтром,
+     который каждый кадр перерисовывает SVG. В тихом режиме гасим его: display:none + пауза SMIL. */
+  function syncLiteMode(){
+    var lite = false;
+    try { lite = window.parent !== window && window.parent.document.documentElement.classList.contains('perf-lite'); } catch (e) {}
+    document.documentElement.classList.toggle('vd-lite', lite);
+    var scene = document.querySelector('.vd-scene');
+    if (scene) {
+      try { if (lite && scene.pauseAnimations) scene.pauseAnimations(); else if (!lite && scene.unpauseAnimations) scene.unpauseAnimations(); } catch (e) {}
+    }
+  }
+  syncLiteMode();
+  if (window.parent !== window) {
+    try { new MutationObserver(syncLiteMode).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+  }
+
+  function boot(){
+    state = {connection:'connected', mode:'selected', apps:DEFAULT_APPS.slice(), node:'auto', blockHttp:true, theme:initialTheme};
+    applyLang();
+    setTheme(initialTheme, false);
+    $('vdThemeBtn').setAttribute('aria-label', initialTheme === 'dark' ? T.themeToLight : T.themeToDark);
+    $('vdRefreshBtn').setAttribute('aria-label', T.refresh);
+    $('vdAppsRow').setAttribute('aria-label', T.apps);
+    $('vdBlockSwitch').setAttribute('aria-label', T.blockHttp);
+    $('vdSheetClose').setAttribute('aria-label', T.sheetClose);
+    $('vdScrim').setAttribute('aria-label', T.sheetClose);
+    render();
+  }
+  setTimeout(function(){ (function warmUp(n){ warmWave(n % 2 ? 'light' : 'dark'); if (n > 1) setTimeout(function(){ warmUp(n - 1); }, 160); })(4); }, 450);
+  window.addEventListener('resize', fitPhone, {passive:true});
+  fitPhone();
+  boot();
+})();
+</script>
+</body>
+</html>
