@@ -17,13 +17,13 @@
 
     /* Сохраняем видимый фокус в верхней части hero-карточки (аватар, стат-пилюли, кнопки):
        выносим интерактивные элементы выше декор-слоёв .glass и задаём явное кольцо фокуса */
-    .hero-card .avatar-image,
+    .hero-card .avatar-button,
     .hero-card .stat-pill,
     .hero-card .btn {
         position: relative;
         z-index: 1;
     }
-    .hero-card .avatar-image:focus-visible {
+    .hero-card .avatar-button:focus-visible {
         outline: 3px solid var(--spec-2);
         outline-offset: 5px;
         border-radius: 50%;

@@ -1,17 +1,17 @@
 /* ============================================================
-   BUGS — «Жуки в контактах» (desktop only, ≥1024px).
+   BUGS — «Баги в портфолио» (desktop only, ≥1024px).
    Изолировано под .bug-* / .bug-layer / .bug-toasts / .bug-popup.
    Без canvas, только DOM. Переиспользует токены :root из style.css.
    ============================================================ */
 
 /* Контекст позиционирования для триггера */
-.landing-section#contact { position: relative; }
+#work #siteCard { position: relative; }
 
-/* ---------- Триггер (рядом с карточкой доступности, объёмный жук) ---------- */
+/* ---------- Триггер (объёмный жук на верхнем ребре карточки сайта) ---------- */
 .bug-trigger {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 0;
+    left: 0;
     width: 34px;
     height: 34px;
     cursor: pointer;
@@ -79,11 +79,19 @@
     transition: opacity .6s ease, visibility .6s; /* плавное появление */
     /* движение задаёт JS (процедурное, плавное) */
 }
+.bug-trigger:focus-visible {
+    outline: 2px solid var(--spec-2);
+    outline-offset: 3px;
+    border-radius: 50%;
+}
+
+/* Карточка сайта кликабельна, пока жук уже вылез (класс ставит bugs.js). */
+#work #siteCard.bugs-ready { cursor: pointer; }
 
 /* ПЕРФ: бесконечные анимации жука (лапки ×6, глаза, зрачки, усики, тело, приседания)
-   не должны крутиться, когда триггер скрыт (вне вьюпорта контактов / до появления)
+   не должны крутиться, когда триггер скрыт (карточка вне вьюпорта / до появления)
    и при reduced-motion. В тихом режиме (html.perf-lite), пока триггер видим (.show),
-   анимации работают: это маленькая деталь в контактах, и владелец хочет её видеть
+   анимации работают: это маленькая деталь у карточки сайта, и владелец хочет её видеть
    живой в любом режиме. */
 .bug-trigger:not(.show) .bug-leg,
 .bug-trigger:not(.show) .bug-body,
@@ -150,6 +158,11 @@
     position: fixed;
     left: 0;
     top: 0;
+    /* v59: place() строит translate(x,y)·scale·translate(-size/2), поэтому якорь
+       должен быть в левом верхнем углу. При transform-origin:center после scale(1.714)
+       видимое тело уезжало на 18px вверх-влево от b.x,b.y — отсюда была коллизия
+       босса с клавиатурой при радиусе 43px. */
+    transform-origin: 0 0;
     cursor: none;
     will-change: transform, opacity;
     z-index: 1001;
@@ -864,13 +877,6 @@
 }
 .bug-popup-primary:hover { filter: saturate(1.1); }
 
-/* ---------- Секретная строчка ---------- */
-.bug-secret {
-    margin-top: 22px;
-    font-size: .88rem;
-    color: var(--ink-3);
-    font-style: italic;
-}
 
 /* ---------- Тихий режим (lite): облегчённая пасхалка ----------
    На CPU-композитинге (слабый GPU / Retina-ноутбук) каждая анимированная часть жука —
@@ -936,3 +942,9 @@ html.perf-lite .bug-layer .bug.is-sleeping::before { opacity: .85; }
     .bug-particle, .bug-popup, .bug-aim, .bug-swatter, .bug-impact,
     .bug-screenflash { display: none !important; }
 }
+
+/* v37 (25.12.2026): по просьбе +20% к жукам (BASE 30 → 36) и пропорционально
+   к мухобойке: viewBox 44×84 прежний, а бокс/центр вращения/длина рукояти ×1.2. */
+.bug-swatter { width: 52.8px; height: 100.8px; transform-origin: 26.4px 98.4px; }
+.bug::after { inset: -9.6px; } /* хитбокс: inset 8px × 1.2 */
+.bug-impact { width: 26.4px; height: 26.4px; margin: -13.2px 0 0 -13.2px; border-width: 2.4px; box-shadow: 0 0 16.8px rgba(251, 191, 36, .55); }

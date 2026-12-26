@@ -41,6 +41,28 @@
 }
 .avatar-image:hover { border-color: rgba(255, 255, 255, .4); }
 
+/* Нативная кнопка вокруг picture: без неё по роли avatar-image было img role=button. */
+.avatar-button {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: 0;
+    cursor: zoom-in;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.avatar-button:focus-visible {
+    outline: 3px solid var(--spec-2);
+    outline-offset: 5px;
+    border-radius: 50%;
+}
+
 .hero-stats {
     flex-direction: column;
     gap: 8px;

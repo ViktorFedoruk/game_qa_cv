@@ -1,0 +1,1099 @@
+/* CV Easter EGG — visual refresh patch
+   Append this file AFTER bugs.css. No gameplay or DOM changes required. */
+
+/* Full-screen game stage: top-down QA/dev desk (25.12.2026), slightly more
+   cartoonish. Centre has QA-object islands; backdrop + props are dimmed a
+   touch for readability (bugs keep their lightmap-driven brightness). */
+.bug-layer {
+    isolation: isolate;
+    overflow: hidden;
+    background:
+        linear-gradient(180deg, rgba(4, 10, 20, .30) 0%, rgba(3, 9, 18, .38) 52%, rgba(2, 7, 15, .52) 100%),
+        url("../../assets/bugs-game-backdrop-devdesk-empty.webp") left bottom / cover no-repeat,
+        #050b16;
+}
+.bug-layer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 46%, transparent 34%, rgba(0, 0, 0, .36) 100%);
+}
+.bug-layer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: .08;
+    background-image: repeating-linear-gradient(
+        0deg, transparent 0, transparent 3px, rgba(115, 170, 220, .10) 4px
+    );
+    mix-blend-mode: screen;
+}
+
+/* Small restrained vignette around the playable field, never obscuring targets. */
+.bug-layer {
+    box-shadow: inset 0 0 120px rgba(0, 0, 0, .28);
+}
+
+/* HUD: one coherent instrument panel instead of three unrelated pills. */
+.bug-hud-bottom {
+    right: clamp(14px, 2.2vw, 30px);
+    bottom: clamp(14px, 2.2vw, 30px);
+    align-items: stretch;
+    gap: 9px;
+    min-width: 220px;
+    padding: 14px;
+    border: 1px solid rgba(112, 163, 211, .34);
+    border-radius: 16px;
+    background:
+        linear-gradient(145deg, rgba(18, 33, 52, .94), rgba(5, 12, 23, .96));
+    box-shadow:
+        0 16px 46px rgba(0, 0, 0, .48),
+        inset 0 1px 0 rgba(206, 230, 255, .10),
+        inset 0 0 0 1px rgba(3, 9, 18, .55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+.bug-hud-bottom::before {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, #55b8ee 22%, #f5b84b 78%, transparent);
+    opacity: .9;
+}
+.bug-hud-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.bug-objective,
+.bug-timer,
+.bug-counter {
+    box-sizing: border-box;
+    border-radius: 9px;
+    border: 1px solid rgba(118, 163, 204, .22);
+    background: rgba(3, 10, 20, .66);
+    color: #dceafa;
+    font-family: var(--font-d);
+    font-size: .76rem;
+    font-weight: 650;
+    letter-spacing: .045em;
+    text-align: center;
+    padding: 10px 12px;
+}
+.bug-objective {
+    border-color: rgba(245, 184, 75, .32);
+    color: #f5d69b;
+    line-height: 1.4;
+    text-align: left;
+}
+.bug-timer,
+.bug-counter {
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+.bug-timer::before { content: "TIME"; display: block; margin-bottom: 3px; color: #7897b7; font-size: .58rem; letter-spacing: .16em; }
+.bug-counter::before { content: "CAPTURED"; display: block; margin-bottom: 3px; color: #7897b7; font-size: .58rem; letter-spacing: .13em; }
+.bug-exit {
+    align-self: stretch;
+    min-height: 40px;
+    border-radius: 9px;
+    border: 1px solid rgba(245, 184, 75, .45);
+    background: linear-gradient(180deg, #39475a, #202c3c);
+    color: #f3f7fc;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 3px 0 #101925, 0 7px 16px rgba(0,0,0,.32);
+    letter-spacing: .10em;
+}
+.bug-exit:hover {
+    border-color: rgba(245, 184, 75, .78);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 4px 0 #101925, 0 10px 20px rgba(0,0,0,.4);
+}
+
+/* Toasts become compact incident notifications, visually tied to the HUD. */
+.bug-toasts { right: clamp(14px, 2.2vw, 30px); bottom: 205px; }
+.bug-toast {
+    border: 1px solid rgba(113, 161, 205, .28);
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(13, 27, 44, .97), rgba(5, 12, 23, .97));
+    box-shadow: 0 12px 32px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* 25.12.2026: чуть светлее после отзыва «жутки стали слишком тёмные».
+   Меньше чёрного в нижней части панциря, мягче тени, ярче блик.
+   Объём и цвета из конфига сохранены. */
+/* Тень — отдельное мягкое пятно на столе (::after занят хитбоксом).
+   Направление и длина --shadow-* задаются в overlay.js от тёплой лампы (1583,60). */
+.bug {
+    --shadow-dx: -2px;
+    --shadow-dy: 4px;
+    --shadow-blur: 3px;
+    --shadow-rot: -20deg;
+    filter: drop-shadow(var(--shadow-dx) var(--shadow-dy) var(--shadow-blur) rgba(0, 0, 0, .30));
+}
+.bug::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 62%;
+    width: 76%;
+    height: 42%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,.55) 0%, rgba(0,0,0,.31) 44%, rgba(0,0,0,0) 72%);
+    transform: translate(calc(-50% + var(--shadow-dx)), calc(-50% + var(--shadow-dy))) rotate(var(--shadow-rot));
+    filter: blur(var(--shadow-blur));
+    opacity: .78;
+    pointer-events: none;
+    z-index: -1;
+    transition: opacity .16s ease, filter .16s ease;
+}
+.bug.is-airborne::before {
+    width: 92%;
+    height: 48%;
+    opacity: .42;
+    filter: blur(calc(var(--shadow-blur) + 2px));
+}
+/* 25.12.2026: блик должен светить со стороны лампы (верх-право), а не зеркалиться
+   вместе с разворотом. .bug-inner зеркалит весь спрайт через --facing, поэтому
+   сам .bug-shell (full-box, симметричный по X) контр-флипается и остаётся в мире. */
+.bug-shell { transform: scaleX(var(--facing, 1)); }
+
+.bug-shell {
+    background:
+        radial-gradient(ellipse at 68% 18%, rgba(255,255,255,.54), transparent 38%),
+        linear-gradient(215deg, color-mix(in srgb, var(--bug-color) 70%, white), var(--bug-color) 47%, color-mix(in srgb, var(--bug-color) 80%, black));
+    border: 1px solid rgba(255,255,255,.30);
+    box-shadow:
+        inset 4px -6px 8px rgba(0,0,0,.27),
+        inset -2px 3px 5px rgba(255,255,255,.36),
+        0 3px 5px rgba(0,0,0,.24);
+}
+.bug-shell::before {
+    left: 10%; right: 18%; top: 7%; bottom: 52%;
+    background: linear-gradient(205deg, rgba(255,255,255,.62), rgba(255,255,255,0) 78%);
+    filter: blur(.3px);
+}
+.bug-shell::after {
+    width: 2px;
+    background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(0,0,0,.32));
+}
+.bug-leg, .bug-leg::after {
+    background: #1a2636;
+    box-shadow: 0 0 1px rgba(255,255,255,.32);
+}
+.bug-eye {
+    background: radial-gradient(circle at 35% 28%, #fff 0 28%, #edf2f8 68%, #c4d0de 100%);
+    border: 1px solid rgba(10,18,28,.5);
+    box-shadow: 0 1px 3px rgba(0,0,0,.32), inset -1px -2px 3px rgba(0,0,0,.18);
+}
+.bug-eye .pupil {
+    background: radial-gradient(circle at 30% 25%, #718aa8 0 12%, #07111f 45%);
+}
+.bug-antennae span {
+    width: 2px;
+    background: linear-gradient(180deg, #b6c9db, #1f3248);
+    box-shadow: 0 0 3px rgba(100,180,230,.3);
+}
+.bug-boss {
+    filter: drop-shadow(var(--shadow-dx) var(--shadow-dy) var(--shadow-blur) rgba(0,0,0,.34)) drop-shadow(0 0 8px rgba(239,68,68,.72));
+}
+.bug-boss .bug-shell {
+    border: 2px solid rgba(255, 190, 170, .48);
+    box-shadow: inset 5px -7px 14px rgba(0,0,0,.34), inset -3px 4px 8px rgba(255,255,255,.36), 0 0 18px rgba(239,68,68,.24);
+}
+
+/* 25.12.2026: objects are a separate foreground layer (same art crop as the base).
+   The layer is above bugs (z1001) but below the aim/swatter (3002+) and HUD. */
+.bug-object-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1500;
+    pointer-events: none;
+    background: url("../../assets/bugs-game-foreground-devdesk-empty.webp") left bottom / cover no-repeat;
+    filter: brightness(.86) saturate(.90);
+}
+
+/* 25.12.2026: карта света/тени из фона (lightmap.js) слегка охлаждает/сажает
+   жука в теневых зонах и добавляет света под лампой. Цвет остаётся читаемым. */
+.bug-inner { filter: brightness(var(--light-b, 1)) saturate(var(--light-s, 1)); transition: filter .25s linear; }
+
+/* Keep overlays usable on narrower desktop windows / 16:10 layouts. */
+@media (max-width: 1200px) {
+    .bug-hud-bottom { min-width: 194px; padding: 11px; }
+    .bug-toasts { bottom: 220px; width: min(340px, calc(100vw - 28px)); }
+    .bug-toast { width: 100%; box-sizing: border-box; }
+}
+
+/* Local integration fix (25.12.2026): at 1024–1080px the mobile bottom nav has
+   z-index 9999 and was drawn above the game layer. Hide it only while the game is active. */
+@media (min-width: 1024px) and (max-width: 1080px) {
+    body.bugs-active .m-slit { visibility: hidden !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bug-hud-bottom, .bug-toast, .bug-exit { transition: none !important; }
+}
+
+/* ==========================================================================
+   v32 (25.12.2026): HUD переехал на блокнот слева — бумага, чек-лист, кнопки.
+   Старые правила .bug-hud-bottom/.bug-exit остались выше и перекрываются здесь.
+   ========================================================================== */
+.bug-hud-bottom {
+    left: clamp(12px, 1.7vw, 24px);
+    right: auto;
+    bottom: clamp(10px, 1.5vw, 20px);
+    width: clamp(236px, 20.5vw, 300px);
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 21px 13px 11px 17px;
+    gap: 6px;
+    align-items: stretch;
+    transform: rotate(-.8deg);
+    transform-origin: 38% 100%;
+    color: #1d2b36;
+    border: 1px solid rgba(45, 57, 62, .55);
+    border-radius: 4px 7px 8px 5px;
+    background:
+        linear-gradient(90deg, transparent 0 12px, rgba(165, 70, 60, .45) 12px 13px, transparent 13px),
+        linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(0, 0, 0, .08)),
+        linear-gradient(97deg, #dedac2 0%, #d2d0b6 58%, #c6c8ae 100%);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, .55), 0 5px 0 rgba(51, 42, 33, .55),
+        inset 0 1px 0 rgba(255, 255, 255, .48), inset 0 -14px 30px rgba(56, 63, 49, .18);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+/* Скрепка сверху: рисуем только CSS, без дополнительных картинок. */
+.bug-hud-bottom::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    right: auto;
+    top: -9px;
+    width: 88px;
+    height: 17px;
+    border-radius: 4px 4px 6px 6px;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, #d6c69c 0%, #ab966b 52%, #85704d 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 3px 4px rgba(0, 0, 0, .36);
+    opacity: 1;
+    z-index: 2;
+    pointer-events: none;
+}
+.bug-note-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.bug-note-heading { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.bug-note-kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .49rem; font-weight: 700; letter-spacing: .17em; line-height: 1.15; color: #7a684b;
+}
+.bug-note-title {
+    font-family: var(--font-d); font-size: 1rem; font-weight: 850; line-height: 1.05;
+    letter-spacing: .045em; color: #1e3444;
+}
+.bug-note-tools { display: flex; flex: none; gap: 4px; margin-top: -2px; }
+.bug-note-tool {
+    pointer-events: auto;
+    display: flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; padding: 0; box-sizing: border-box;
+    border: 1.4px solid rgba(28, 52, 66, .68);
+    border-radius: 7px 10px 8px 9px;
+    background: rgba(255, 255, 255, .18);
+    box-shadow: 1px 1px 0 rgba(29, 46, 54, .22);
+    color: #293f4d; font-family: var(--font-d); font-size: .82rem; font-weight: 800; line-height: 1;
+    cursor: none; user-select: none; -webkit-user-select: none;
+    transition: transform .12s ease, background .12s ease, box-shadow .12s ease;
+}
+.bug-note-tool:hover { background: rgba(255, 255, 255, .50); transform: translateY(-1px) rotate(-1.6deg); }
+.bug-hud-bottom.is-help-open .bug-note-help-btn { background: rgba(57, 91, 105, .27); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .24); }
+.bug-hud-bottom.is-folded .bug-note-tool--fold { background: rgba(57, 91, 105, .22); }
+.bug-hud-bottom .bug-objective {
+    padding: 0 0 5px; border: 0; border-bottom: 1px dashed rgba(45, 70, 86, .35); border-radius: 0;
+    background: transparent; box-shadow: none; color: #465b65;
+    font-family: var(--font-d); font-size: .65rem; font-weight: 600; line-height: 1.25;
+    letter-spacing: .005em; text-align: left;
+}
+.bug-hud-bottom .bug-hud-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.bug-hud-bottom .bug-timer, .bug-hud-bottom .bug-counter {
+    margin: 0; padding: 4px 7px 5px; min-width: 0; box-sizing: border-box;
+    border: 1px solid rgba(37, 67, 82, .38); border-radius: 5px 8px 5px 7px;
+    background: rgba(255, 255, 255, .18); color: #19384a;
+    font-family: var(--font-d); font-size: .86rem; font-weight: 800; line-height: 1.15;
+    letter-spacing: .012em; text-align: left;
+}
+.bug-hud-bottom .bug-timer::before, .bug-hud-bottom .bug-counter::before {
+    content: attr(data-label); display: block; margin-bottom: 1px;
+    color: #526a73; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .47rem; font-weight: 700; letter-spacing: .14em; line-height: 1.25;
+}
+.bug-note-logwrap { display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+.bug-note-loglabel {
+    color: #5b6d69; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .49rem; font-weight: 700; line-height: 1.2; letter-spacing: .16em;
+}
+.bug-note-log { list-style: none; display: flex; flex-direction: column; margin: 0; padding: 0; }
+.bug-note-line {
+    display: flex; align-items: center; gap: 5px; min-width: 0; min-height: 17px;
+    border-bottom: 1px dotted rgba(48, 70, 80, .27);
+    color: rgba(30, 47, 57, .55); font-family: var(--font-d); font-size: .66rem;
+    font-weight: 600; line-height: 1.15; letter-spacing: .01em;
+}
+.bug-note-line:last-child { border-bottom: 0; }
+.bug-note-check {
+    position: relative; flex: none; width: 11px; height: 11px; box-sizing: border-box;
+    border: 1.4px solid rgba(47, 69, 80, .65); border-radius: 2px;
+    background: rgba(255, 255, 255, .15); transform: rotate(-2deg);
+}
+.bug-note-line.is-caught .bug-note-check { border-color: #3c6e55; background: rgba(73, 128, 97, .16); }
+.bug-note-line.is-caught .bug-note-check::after {
+    content: '✓'; position: absolute; left: -1px; top: -8px; transform: rotate(-8deg);
+    color: #2f7655; font-size: 15px; font-weight: 900; line-height: 1;
+}
+.bug-note-idx {
+    flex: none; width: 16px; color: #7c8473; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .49rem; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums;
+}
+.bug-note-dot {
+    flex: none; width: 6px; height: 6px; border-radius: 50%; opacity: 0;
+    background: var(--note-color, #667); box-shadow: 0 0 0 1px rgba(0, 0, 0, .1);
+    transition: opacity .2s ease;
+}
+.bug-note-line.is-caught .bug-note-dot { opacity: 1; }
+.bug-note-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bug-note-line:not(.is-caught) .bug-note-name { letter-spacing: .26em; }
+.bug-note-line.is-caught { color: #1b2d3b; font-weight: 800; }
+.bug-note-line.is-fresh { animation: bug-note-pop 520ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes bug-note-pop {
+    0% { opacity: .2; transform: translateX(-6px) scale(1.025); background: rgba(255, 205, 109, .72); }
+    55% { opacity: 1; transform: translateX(0) scale(1.012); background: rgba(255, 205, 109, .38); }
+    100% { transform: none; background: transparent; }
+}
+.bug-note-help { display: none; padding: 3px 0 1px; border-top: 1px dashed rgba(45, 70, 86, .35); }
+.bug-hud-bottom.is-help-open .bug-note-help { display: block; }
+.bug-hud-bottom.is-help-open .bug-note-logwrap { display: none; }
+.bug-note-help-title { margin-bottom: 3px; color: #213b4b; font-family: var(--font-d); font-size: .72rem; font-weight: 800; letter-spacing: .03em; }
+.bug-note-help-text { color: #304a57; font-family: var(--font-d); font-size: .63rem; font-weight: 600; line-height: 1.44; }
+.bug-hud-bottom.is-folded .bug-note-body { display: none; }
+.bug-note-actions { display: flex; flex-direction: column; gap: 4px; }
+.bug-hud-bottom .bug-exit {
+    align-self: stretch; min-height: 32px; padding: 7px 10px;
+    border: 1.5px solid rgba(120, 48, 39, .72);
+    border-radius: 10px 13px 9px 11px / 11px 9px 13px 10px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(180, 74, 57, .17));
+    color: #6b2e27; box-shadow: 1px 2px 0 rgba(79, 54, 42, .25), inset 0 1px 0 rgba(255, 255, 255, .3);
+    font-family: var(--font-d); font-size: .76rem; font-weight: 800; letter-spacing: .09em; line-height: 1.1;
+    transform: rotate(.25deg);
+}
+.bug-hud-bottom .bug-exit:hover {
+    transform: translateY(-1px) rotate(-.5deg);
+    border-color: rgba(126, 44, 34, .9);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .4), rgba(180, 74, 57, .26));
+    box-shadow: 1px 3px 0 rgba(79, 54, 42, .24), inset 0 1px 0 rgba(255, 255, 255, .34);
+}
+.bug-hud-bottom .bug-exit:active, .bug-hud-bottom .bug-exit.is-pressed {
+    transform: translateY(1px); box-shadow: inset 0 2px 3px rgba(60, 30, 20, .25);
+}
+/* На 1024×768 блокнот занимает левый нижний угол, не залезая в зону Тихони. */
+@media (max-width: 1200px) {
+    .bug-hud-bottom { width: 232px; padding: 20px 10px 10px 14px; gap: 5px; }
+    .bug-note-line { min-height: 16px; font-size: .62rem; }
+    .bug-hud-bottom .bug-timer, .bug-hud-bottom .bug-counter { font-size: .79rem; }
+    .bug-note-title { font-size: .92rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bug-note-line.is-fresh { animation: none !important; }
+    .bug-note-tool, .bug-hud-bottom .bug-exit, .bug-note-dot { transition: none !important; }
+}
+
+/* v32: тосты теперь привязаны к блокноту и висят прямо над ним —
+   это те самые всплывающие подписи с именем пойманного жука. */
+.bug-toasts {
+    left: var(--bug-hud-left, clamp(12px, 1.7vw, 24px));
+    right: auto;
+    width: var(--bug-hud-width, clamp(236px, 20.5vw, 300px));
+    bottom: calc(100vh - var(--bug-hud-top, 0px) + 10px);
+    gap: 8px;
+    align-items: stretch;
+}
+.bug-toast {
+    width: 100%;
+    box-sizing: border-box;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 5px 11px 4px 9px;
+    font-size: .76rem;
+    line-height: 1.34;
+}
+.bug-toast-text b { font-size: .94em; }
+
+/* ==========================================================================
+   v33 (25.12.2026): карандашный HUD прямо на листе блокнота.
+   Рукописный шрифт, нарисованные часы/штрихи/жук, живые подчёркивания,
+   никаких «карточек» и коробочек у статистики.
+   ========================================================================== */
+.bug-note-body { display: flex; flex-direction: column; gap: 5px; }
+.bug-hud-bottom, .bug-hud-bottom * {
+    font-family: "Segoe Print", "Comic Sans MS", cursive !important;
+}
+.bug-hud-bottom .bug-timer::before, .bug-hud-bottom .bug-counter::before {
+    font-family: "Segoe Print", "Comic Sans MS", cursive !important;
+}
+.bug-note-kicker {
+    display: inline-block; transform: rotate(-1.8deg); transform-origin: left center;
+    font-size: .52rem !important; letter-spacing: .055em; color: #6b5c49;
+}
+.bug-note-title {
+    font-size: 1.01rem; font-weight: 700; letter-spacing: 0; line-height: 1.1;
+    text-transform: none; text-decoration: underline wavy rgba(51, 62, 65, .62) 1px;
+    text-underline-offset: 4px; text-decoration-skip-ink: none; color: #273a46;
+}
+.bug-note-sketch {
+    position: absolute; right: 82px; top: 27px; width: 36px; height: 26px;
+    color: #2c3b44; opacity: .8; transform: rotate(7deg); pointer-events: none;
+}
+.bug-note-sketch svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bug-hud-bottom .bug-objective {
+    text-transform: none; letter-spacing: 0; color: #4b5b60; font-size: .67rem;
+    font-weight: 600; line-height: 1.3; transform: rotate(-.3deg); border-bottom-style: dotted;
+}
+.bug-hud-bottom .bug-hud-row { gap: 12px; }
+.bug-hud-bottom .bug-timer, .bug-hud-bottom .bug-counter {
+    position: relative; display: block; padding: 0 0 0 28px; min-height: 28px;
+    border: 0; border-radius: 0; background: transparent; box-shadow: none;
+    color: #263744; font-size: .95rem; font-weight: 700; line-height: 1.08;
+    letter-spacing: 0; text-align: left; text-transform: none;
+}
+.bug-hud-bottom .bug-timer::before, .bug-hud-bottom .bug-counter::before {
+    content: attr(data-label); display: block; margin-bottom: 1px;
+    color: #5d695f; font-size: .56rem; font-weight: 600; line-height: 1.15;
+    letter-spacing: .015em; text-transform: none;
+}
+.bug-hud-bottom .bug-timer::after, .bug-hud-bottom .bug-counter::after {
+    content: ''; position: absolute; left: 0; top: 2px; width: 23px; height: 28px;
+    background-position: center; background-repeat: no-repeat; background-size: contain;
+    opacity: .82; pointer-events: none;
+}
+.bug-hud-bottom .bug-timer::after { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2030%2034%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232c3a44%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2220%22%20r%3D%2211%22%2F%3E%3Cpath%20d%3D%22M15%2013v7l4%203%22%2F%3E%3Cpath%20d%3D%22M12%204h6M15%204v4%22%2F%3E%3Cpath%20d%3D%22M24%208l2%202%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
+.bug-hud-bottom .bug-counter::after { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2030%2034%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232c3a44%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M7%204c1%208%201%2016%200%2026M14%203c1%209%201%2018%200%2027M21%205c0%208%200%2015-1%2023M3%2025c8-3%2017-4%2025-5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
+.bug-note-loglabel {
+    display: inline-block; transform: rotate(-1.1deg); transform-origin: left center;
+    font-size: .58rem !important; font-weight: 600; letter-spacing: .025em; text-transform: none;
+    color: #58665f; text-decoration: underline dotted rgba(50, 64, 72, .45) .8px;
+    text-underline-offset: 2px;
+}
+.bug-note-line { font-size: .69rem; letter-spacing: 0; min-height: 18px; }
+.bug-note-idx { font-size: .54rem; }
+.bug-note-line:not(.is-caught) .bug-note-name { letter-spacing: .2em; }
+.bug-note-line.is-caught { font-weight: 700; }
+.bug-note-check { transform: rotate(-4deg); border-radius: 3px 2px 3px 1px; border-color: rgba(37, 51, 59, .7); }
+.bug-note-line.is-caught .bug-note-check::after { top: -9px; font-size: 16px; transform: rotate(-13deg); }
+.bug-note-tool {
+    border: 1.45px solid rgba(38, 48, 50, .7); border-radius: 7px 9px 6px 11px / 10px 6px 9px 7px;
+    background: rgba(255, 255, 255, .08); box-shadow: 1px 1px 0 rgba(35, 45, 43, .16);
+    color: #2d3a42; font-weight: 700; transform: rotate(-2.4deg);
+}
+.bug-note-tool:hover { background: rgba(45, 61, 61, .13); transform: translateY(-1px) rotate(1.5deg); }
+.bug-hud-bottom.is-help-open .bug-note-help-btn { background: rgba(45, 61, 61, .16); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .16); }
+.bug-hud-bottom.is-folded .bug-note-tool--fold { background: rgba(45, 61, 61, .13); }
+.bug-hud-bottom .bug-exit {
+    min-height: 32px; padding: 6px 9px;
+    border: 1.5px solid rgba(108, 56, 45, .8);
+    border-radius: 6px 10px 4px 8px / 9px 5px 8px 4px;
+    background: rgba(255, 255, 255, .10);
+    color: #682f29; box-shadow: 1.5px 2px 0 rgba(60, 47, 37, .26), inset 0 1px 0 rgba(255, 255, 255, .25);
+    font-size: .83rem; font-weight: 700; letter-spacing: 0; text-transform: none; transform: rotate(-.6deg);
+}
+.bug-hud-bottom .bug-exit::before { content: '×'; display: inline-block; margin-right: 6px; font-size: 1.1em; line-height: 1; transform: rotate(-9deg); }
+.bug-hud-bottom .bug-exit:hover {
+    background: rgba(164, 80, 63, .14); border-color: rgba(112, 47, 37, .95);
+    box-shadow: 1.5px 3px 0 rgba(60, 47, 37, .24), inset 0 1px 0 rgba(255, 255, 255, .28);
+    transform: translateY(-1px) rotate(-.6deg);
+}
+.bug-hud-bottom .bug-exit:active, .bug-hud-bottom .bug-exit.is-pressed {
+    transform: translateY(1px) rotate(-.6deg); box-shadow: inset 0 2px 3px rgba(60, 30, 20, .22);
+}
+@media (max-width: 1200px) {
+    .bug-note-title { font-size: .9rem; }
+    .bug-note-sketch { width: 27px; height: 21px; top: 25px; right: 78px; opacity: .65; }
+    .bug-note-line { font-size: .65rem; min-height: 17px; }
+}
+
+/* ==========================================================================
+   v34 (25.12.2026): HUD пишется на настоящем блокноте из фона оверлея.
+   Больше нет второй бумажки, скрепки и плашки: контейнер поворачивается
+   по углу блокнота и масштабируется вместе с cover-фоном. left/top приходят
+   из overlay.js через project(20, 810) в координатах исходной картинки.
+   ========================================================================== */
+.bug-hud-bottom {
+    left: var(--bug-note-left, 20px);
+    top: var(--bug-note-top, 631px);
+    right: auto;
+    bottom: auto;
+    width: 245px;
+    min-width: 0;
+    min-height: 350px; /* при fold/help лист остаётся закрашен и не показывает старую фоновую заготовку */
+    padding: 17px 11px 10px 15px;
+    gap: 5px;
+    transform: rotate(-22.7deg) scale(var(--bug-note-scale, 1));
+    transform-origin: 0 0;
+    border: 0;
+    border-radius: 4px 8px 8px 4px;
+    background: linear-gradient(118deg, rgba(219, 211, 234, .985) 0%, rgba(204, 196, 225, .985) 54%, rgba(189, 182, 213, .985) 100%);
+    box-shadow: inset 0 0 30px rgba(58, 62, 112, .12), 0 1px 0 rgba(255, 255, 255, .22);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+/* Своя скрепка и внешняя плашка больше не нужны: они уже нарисованы в оверлее. */
+.bug-hud-bottom::before { display: none; }
+/* На узких окнах ничего не ужимаем дважды: всё уже масштабируется вместе с фоном. */
+@media (max-width: 1200px) {
+    .bug-note-title { font-size: 1.01rem; }
+    .bug-hud-bottom { min-height: 350px; }
+    .bug-note-line { font-size: .69rem; min-height: 18px; }
+    .bug-hud-bottom .bug-timer, .bug-hud-bottom .bug-counter { font-size: .95rem; }
+    .bug-note-sketch { width: 36px; height: 26px; top: 27px; right: 82px; opacity: .8; }
+    .bug-hud-bottom { width: 245px; padding: 17px 11px 10px 15px; gap: 5px; }
+}
+
+/* v34: на 245 px заголовку уже некуда ставить рисунок жука: оставляем часы и талли, скетч убираем. */
+.bug-note-sketch { display: none !important; }
+
+/* v35: попапов нет, весь список жуков виден сразу; галочка = пойман. */
+.bug-note-line { color: rgba(30, 47, 57, .78); }
+.bug-note-line:not(.is-caught) .bug-note-name { letter-spacing: 0; }
+.bug-note-dot { opacity: .62; }
+.bug-note-line.is-caught .bug-note-dot { opacity: 1; }
+
+/* ==========================================================================
+   v36 (25.12.2026): цель пишется на жёлтом стикере со стола; итог остаётся
+   в блокноте (без отдельного попапа), рядом с 'Выйти' появляется 'Ещё раз'.
+   ========================================================================== */
+.bug-goal-note {
+    position: fixed;
+    left: var(--bug-goal-left, 671px);
+    top: var(--bug-goal-top, 603px);
+    z-index: 3000;
+    box-sizing: border-box;
+    width: 91px;
+    height: 90px;
+    padding: 8px 5px 4px 6px;
+    transform: rotate(-20deg) scale(var(--bug-goal-scale, 1));
+    transform-origin: 0 0;
+    pointer-events: none;
+    white-space: pre-line;
+    text-align: center;
+    color: #4b2d12;
+    font-family: "Segoe Print", "Comic Sans MS", cursive;
+    font-size: .84rem;
+    font-weight: 700;
+    line-height: 1.03;
+    letter-spacing: -.01em;
+    text-shadow: 0 1px 0 rgba(255, 245, 202, .35);
+    overflow: hidden;
+}
+.bug-goal-note.is-done { color: #224c3b; }
+.bug-hud-bottom .bug-again {
+    display: none;
+    align-self: stretch;
+    min-height: 32px;
+    box-sizing: border-box;
+    padding: 6px 9px;
+    border: 1.5px solid rgba(43, 92, 76, .8);
+    border-radius: 6px 10px 4px 8px / 9px 5px 8px 4px;
+    background: rgba(255, 255, 255, .10);
+    color: #254f40;
+    box-shadow: 1.5px 2px 0 rgba(45, 63, 52, .24), inset 0 1px 0 rgba(255, 255, 255, .25);
+    font-family: "Segoe Print", "Comic Sans MS", cursive;
+    font-size: .83rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0;
+    text-transform: none;
+    transform: rotate(.5deg);
+    -webkit-appearance: none;
+    appearance: none;
+}
+.bug-hud-bottom.is-complete .bug-again { display: block; }
+.bug-hud-bottom.is-complete .bug-note-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    gap: 5px;
+}
+.bug-hud-bottom.is-complete .bug-note-tools { display: none; }
+.bug-hud-bottom.is-complete .bug-objective { color: #294a3f; font-weight: 700; }
+.bug-hud-bottom .bug-again:hover {
+    background: rgba(132, 160, 137, .17);
+    border-color: rgba(34, 77, 62, .95);
+    transform: translateY(-1px) rotate(.5deg);
+}
+.bug-hud-bottom .bug-again:active { transform: translateY(1px) rotate(.5deg); }
+/* В состоянии итога обычный курсор возвращаем: прицел и мухобойка больше не нужны. */
+body.bugs-complete .bug-aim, body.bugs-complete .bug-swatter { display: none !important; }
+body.bugs-complete .bug-layer, body.bugs-complete .bug-hud-bottom, body.bugs-complete .bug-hud-bottom * { cursor: default !important; }
+
+/* v36: просьба «шрифт записей мелкий» — крупнее имена, номера, подписи целей/списка. */
+.bug-note-line { font-size: .8rem; min-height: 18px; }
+.bug-note-idx { font-size: .6rem; width: 18px; }
+.bug-note-loglabel { font-size: .64rem !important; }
+.bug-hud-bottom .bug-objective { font-size: .7rem; }
+.bug-hud-bottom .bug-timer::before, .bug-hud-bottom .bug-counter::before { font-size: .62rem; }
+.bug-note-check { width: 12px; height: 12px; }
+
+/* ==========================================================================
+   v38 (25.12.2026): итог — блокнот поднимается с угла в центр, становится
+   крупнее; фон за ним размывается. Внутри появляется штамп «Охота завершена»
+   и разбивка пойманных багов по серьёзности.
+   ========================================================================== */
+.bug-finale-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 3001; /* выше layer (3000) и стикера, ниже поднятого HUD (3010) */
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    background: rgba(4, 9, 18, .28);
+    -webkit-backdrop-filter: blur(0px) saturate(1) brightness(1);
+    backdrop-filter: blur(0px) saturate(1) brightness(1);
+    transition: opacity .55s ease, -webkit-backdrop-filter .68s ease, backdrop-filter .68s ease, visibility 0s linear .68s;
+}
+body.bugs-complete .bug-finale-veil {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    background: rgba(4, 9, 18, .36);
+    -webkit-backdrop-filter: blur(6px) saturate(.78) brightness(.68);
+    backdrop-filter: blur(6px) saturate(.78) brightness(.68);
+    transition: opacity .55s ease, -webkit-backdrop-filter .68s ease, backdrop-filter .68s ease, visibility 0s linear 0s;
+}
+.bug-hud-bottom.is-complete {
+    left: 50%;
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    z-index: 3010;
+    transform: translate(-50%, -50%) rotate(-2.2deg) scale(1.18);
+    transform-origin: 50% 50%;
+    box-shadow: 0 32px 74px rgba(0, 0, 0, .68), 0 12px 0 rgba(41, 35, 29, .42), inset 0 0 30px rgba(58, 62, 112, .12), inset 0 1px 0 rgba(255, 255, 255, .34);
+    transition: left .68s cubic-bezier(.18, .84, .22, 1), top .68s cubic-bezier(.18, .84, .22, 1), transform .68s cubic-bezier(.18, .84, .22, 1), transform-origin .68s cubic-bezier(.18, .84, .22, 1), box-shadow .68s ease;
+    will-change: transform, left, top;
+}
+.bug-hud-bottom.is-complete .bug-note-head { justify-content: center; }
+.bug-hud-bottom.is-complete .bug-note-heading { align-items: center; text-align: center; }
+.bug-hud-bottom.is-complete .bug-objective {
+    border-bottom: 0;
+    padding-bottom: 0;
+    text-align: center;
+    color: #21483a;
+    font-size: .98rem;
+    font-weight: 800;
+    line-height: 1.15;
+    transform: none;
+}
+.bug-finale-summary {
+    display: none;
+    padding: 4px 0 5px;
+    border-top: 1px dashed rgba(45, 70, 86, .35);
+    border-bottom: 1px dashed rgba(45, 70, 86, .35);
+    text-align: center;
+}
+.bug-hud-bottom.is-complete .bug-finale-summary { display: block; animation: bug-finale-ink .38s ease .3s both; }
+.bug-finale-title {
+    display: inline-block;
+    padding: 2px 9px 3px;
+    border: 2px solid rgba(47, 101, 76, .72);
+    border-radius: 9px 12px 8px 10px;
+    background: rgba(218, 239, 215, .25);
+    color: #286146;
+    font-size: .86rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: .02em;
+    transform: rotate(-1.4deg);
+}
+.bug-finale-title::before { content: '✓ '; font-weight: 900; }
+.bug-finale-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1px 4px;
+    margin-top: 4px;
+    color: #304b56;
+    font-size: .66rem;
+    font-weight: 600;
+    line-height: 1.32;
+}
+.bug-finale-breakdown span { white-space: nowrap; }
+.bug-finale-breakdown span:not(:last-child)::after { content: ' ·'; color: #5f777d; }
+@keyframes bug-finale-ink {
+    from { opacity: 0; transform: translateY(4px) rotate(-.8deg); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bug-hud-bottom.is-complete, .bug-finale-veil { transition: none !important; }
+    .bug-hud-bottom.is-complete .bug-finale-summary { animation: none !important; }
+}
+
+/* ==========================================================================
+   v39 (25.12.2026): лист ложится гомографией точно по реальной бумаге
+   блокнота; в финале поднимается вся физическая группа (cutout блокнота +
+   лист). На освобождённом месте — пустой стол из восстановленного фона.
+   ========================================================================== */
+.bug-notebook-rig {
+    position: fixed;
+    inset: 0;
+    z-index: 3001; /* same layer as the old HUD: above layer(3000), below aim/swatter */
+    pointer-events: none;
+    transform-origin: var(--bug-rig-ox, 50vw) var(--bug-rig-oy, 50vh);
+    transition: transform .68s cubic-bezier(.18, .84, .22, 1);
+    will-change: transform;
+}
+.bug-notebook-rig .bug-hud-bottom { pointer-events: auto; }
+.bug-notebook-art {
+    position: fixed;
+    left: var(--bug-note-art-left, 0px);
+    top: var(--bug-note-art-top, 0px);
+    width: var(--bug-note-art-width, 0px);
+    height: var(--bug-note-art-height, 0px);
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    background: url("../../assets/bugs-game-notebook-devdesk.webp") center / 100% 100% no-repeat;
+    filter: brightness(.86) saturate(.90);
+}
+body.bugs-complete .bug-notebook-art {
+    opacity: 1;
+    visibility: visible;
+    filter: brightness(.86) saturate(.90) drop-shadow(0 28px 26px rgba(0, 0, 0, .56));
+}
+body.bugs-complete .bug-notebook-rig {
+    z-index: 3010;
+    transform: translate(var(--bug-rig-dx, 0px), var(--bug-rig-dy, 0px)) rotate(20.68deg) scale(1.18);
+}
+/* HUD теперь не отдельный повёрнутый листик, а гомографически привязанный
+   к измеренному контуру бумаги (matrix3d приходит из publishHudZone). */
+.bug-hud-bottom {
+    left: 0;
+    top: 0;
+    right: auto;
+    bottom: auto;
+    transform: var(--bug-note-tf, rotate(-22.7deg) scale(var(--bug-note-scale, 1)));
+    transform-origin: 0 0;
+}
+body .bug-notebook-rig .bug-hud-bottom.is-complete {
+    left: 0;
+    top: 0;
+    right: auto;
+    bottom: auto;
+    z-index: auto;
+    transform: var(--bug-note-tf);
+    transform-origin: 0 0;
+    box-shadow: inset 0 0 30px rgba(58, 62, 112, .12), 0 1px 0 rgba(255, 255, 255, .22);
+    transition: none;
+    will-change: auto;
+}
+/* Пустое место вместо блокнота в финале: фон без предмета + foreground без
+   его alpha-компонента (остальные предметы не трогаем). */
+body.bugs-complete .bug-layer {
+    background:
+        linear-gradient(180deg, rgba(4, 10, 20, .30) 0%, rgba(3, 9, 18, .38) 52%, rgba(2, 7, 15, .52) 100%),
+        url("../../assets/bugs-game-backdrop-devdesk-empty.webp") left bottom / cover no-repeat,
+        #050b16;
+}
+body.bugs-complete .bug-object-layer {
+    background: url("../../assets/bugs-game-foreground-devdesk-empty.webp") left bottom / cover no-repeat;
+}
+/* v40: двухколоночные override-ы v39 удалены — список берёт базовые правила геймплея. */
+@media (prefers-reduced-motion: reduce) {
+    .bug-notebook-rig { transition: none !important; }
+}
+
+
+/* v40: в финале — одноколоночный нумерованный список с цветными точками,
+   в точности как в геймплее. Итог помещается на ту же бумагу (h=350, как в v39)
+   не колонками, а компактной вёрсткой служебных блоков: скрыты мелкий кикер
+   и дублирующий бейдж, плотнее внешние отступы. */
+body .bug-hud-bottom.is-complete { padding: 8px 11px 5px 15px; gap: 2px; }
+body .bug-hud-bottom.is-complete .bug-note-kicker { display: none; }
+body .bug-hud-bottom.is-complete .bug-note-body { gap: 2px; }
+body .bug-hud-bottom.is-complete .bug-finale-summary { padding: 1px 0 2px; }
+body .bug-hud-bottom.is-complete .bug-finale-title { display: none; }
+body .bug-hud-bottom.is-complete .bug-finale-breakdown { margin-top: 1px; font-size: .62rem; line-height: 1.2; }
+body .bug-hud-bottom.is-complete .bug-again,
+body .bug-hud-bottom.is-complete .bug-exit { min-height: 28px; padding-top: 3px; padding-bottom: 3px; }
+
+/* v40: «Ещё раз» — возвращаем весь блокнот из центра в его угол, одновременно
+   растворяя финальную вуаль/блюр. После .58s JS пересоздаёт охоту (0/10). */
+body.bugs-replaying .bug-notebook-rig {
+    transform: none;
+    transition: transform .58s cubic-bezier(.3, .62, .25, 1);
+}
+body.bugs-replaying .bug-finale-veil {
+    opacity: 0;
+    background: rgba(4, 9, 18, .28);
+    -webkit-backdrop-filter: blur(0px) saturate(1) brightness(1);
+    backdrop-filter: blur(0px) saturate(1) brightness(1);
+    transition: opacity .44s ease, -webkit-backdrop-filter .56s ease, backdrop-filter .56s ease, visibility 0s linear .58s;
+}
+body.bugs-replaying .bug-hud-bottom { pointer-events: none; }
+
+/* ==========================================================================
+   v43: один блокнот из webp на весь забег. В фоне больше нет старого
+   блокнота (empty backdrop/foreground), новый cutout виден всегда и лежит
+   над столом; HUD на всех экранах сидит на той же PAPER_QUAD.
+   ========================================================================== */
+body.bugs-active .bug-layer {
+    background:
+        linear-gradient(180deg, rgba(4, 10, 20, .30) 0%, rgba(3, 9, 18, .38) 52%, rgba(2, 7, 15, .52) 100%),
+        url("../../assets/bugs-game-backdrop-devdesk-empty.webp") left bottom / cover no-repeat,
+        #050b16;
+}
+body.bugs-active .bug-object-layer {
+    background: url("../../assets/bugs-game-foreground-devdesk-empty.webp") left bottom / cover no-repeat;
+}
+body.bugs-active .bug-notebook-art { opacity: 1; visibility: visible; }
+
+/* v43: «?» — пауза. Блокнот подъезжает к игроку так же, как в финале,
+   фон размывается тем же veil'ом, прицел/мухобойка убираются. */
+body.bugs-help .bug-notebook-rig {
+    z-index: 3010;
+    transform: translate(var(--bug-rig-dx, 0px), var(--bug-rig-dy, 0px)) rotate(20.68deg) scale(1.18);
+}
+body.bugs-help .bug-notebook-art {
+    filter: brightness(.86) saturate(.90) drop-shadow(0 28px 26px rgba(0, 0, 0, .56));
+}
+body.bugs-help .bug-finale-veil {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    background: rgba(4, 9, 18, .36);
+    -webkit-backdrop-filter: blur(6px) saturate(.78) brightness(.68);
+    backdrop-filter: blur(6px) saturate(.78) brightness(.68);
+    transition: opacity .55s ease, -webkit-backdrop-filter .68s ease, backdrop-filter .68s ease, visibility 0s linear 0s;
+}
+body.bugs-help .bug-aim, body.bugs-help .bug-swatter { display: none !important; }
+body.bugs-help, body.bugs-help .bug-layer, body.bugs-help .bug-hud-bottom, body.bugs-help .bug-hud-bottom * { cursor: default !important; }
+body.bugs-help .bug-note-tool { cursor: pointer !important; }
+body.bugs-help .bug-layer .bug, body.bugs-help .bug-layer .bug * { animation-play-state: paused !important; }
+
+/* v44: «Ускользающий» выдохся после погони: лапки медленнее, тело бледнее.
+   Длится ~1 с, затем силы возвращаются (класс снимает behaviors.flee). */
+.bug.is-tired .bug-leg { animation-duration: calc(var(--leg-duration, .32s) * 2.4); }
+.bug.is-tired .bug-body { animation-duration: calc(var(--idle-duration, 3s) * 1.8); filter: saturate(.7) brightness(.93); }
+.bug.is-tired { opacity: .86; }
+
+/* v45: Replication Protocol. Пока клоны живы, полоски HP скрыты — иначе они бы
+   сразу выдавали настоящего босса. */
+.bug-boss-bars.is-masked { opacity: 0 !important; visibility: hidden; }
+
+/* Деление: тело босса пульсирует и подрагивает, пока идёт 0.95 с анимации. */
+.bug.is-replicating .bug-body { animation: bug-replicating .24s ease-in-out infinite alternate; }
+@keyframes bug-replicating {
+    0% { transform: scale(1) rotate(0deg); }
+    100% { transform: scale(1.07, .93) rotate(1.6deg); }
+}
+
+/* Признаки для внимательных: у клона тень чуть слабее и размытее, ореол слабее.
+   Анимация панциря — с запозданием (--idle-delay задаёт overlay при спавне). */
+.bug.is-boss-clone { filter: drop-shadow(var(--shadow-dx) var(--shadow-dy) var(--shadow-blur) rgba(0,0,0,.30)) drop-shadow(0 0 7px rgba(239,68,68,.56)); }
+.bug.is-boss-clone::before { opacity: .60; filter: blur(calc(var(--shadow-blur) + 1.2px)); }
+.bug.is-boss-clone.is-airborne::before { opacity: .32; }
+
+/* Удар по настоящему боссу вне окна уязвимости: короткий «звон»/отскок. */
+.bug.is-blocked .bug-inner { animation: bug-blocked .28s ease; }
+@keyframes bug-blocked {
+    0% { transform: scaleX(var(--facing, 1)); }
+    30% { transform: scaleX(var(--facing, 1)) scale(1.05, .94) translateY(-1px); }
+    60% { transform: scaleX(var(--facing, 1)) scale(.97, 1.03); }
+    100% { transform: scaleX(var(--facing, 1)); }
+}
+
+/* v46: итоговая таблица времени в блокноте. База, ошибки, штраф, итог. */
+.bug-finale-times {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 3px 0 2px;
+    text-align: left;
+    color: #304b56;
+    font-family: var(--font-d);
+    font-size: .66rem;
+    font-weight: 600;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+.bug-finale-time { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bug-finale-time-label { white-space: nowrap; }
+.bug-finale-time-val { flex: none; color: #1b2d3b; font-weight: 800; white-space: nowrap; }
+.bug-finale-time.is-total {
+    margin-top: 1px;
+    padding-top: 1px;
+    border-top: 1px dashed rgba(45, 70, 86, .35);
+    font-weight: 800;
+}
+body .bug-hud-bottom.is-complete .bug-finale-times { margin: 1px 0; font-size: .62rem; line-height: 1.24; }
+
+/* v46: освобождаем место под таблицу времени. Статичная разбивка по серьёзности
+   в финале скрыта (она не зависит от игры), строки чеклиста чуть плотнее. */
+body .bug-hud-bottom.is-complete .bug-finale-breakdown { display: none; }
+body .bug-hud-bottom.is-complete .bug-note-line { min-height: 14px; }
+
+/* v47: штраф за клонов — красные песочные часы и «+1 сек.» в месте взрыва.
+   Не попап: короткая всплывающая метка, pointer-events: none. */
+.bug-penalty-pop {
+    position: fixed;
+    z-index: 3005;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: #ef4444;
+    font-family: var(--font-d);
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 1px 3px rgba(15, 5, 5, .75), 0 0 6px rgba(239, 68, 68, .35);
+    transform: translate(-50%, -50%);
+    animation: bug-penalty-rise 1.25s ease-out forwards;
+}
+.bug-penalty-icon { width: 19px; height: 19px; flex: none; }
+.bug-penalty-text { display: inline-block; }
+@keyframes bug-penalty-rise {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.65); }
+    16% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+    72% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, calc(-50% - 42px)) scale(1); }
+}
+
+/* ==========================================================================
+   v49: экран интро. Тот же поднятый блокнот по центру и та же анимация подъёма,
+   что у финала (is-complete + bugs-complete); содержимое HUD на время интро
+   скрыто, внутри — заголовок, текст и кнопка «[ НАЧАТЬ ОХОТУ ]».
+   ========================================================================== */
+.bug-intro { display: none; }
+
+body.bugs-intro .bug-hud-bottom.is-complete > .bug-note-head,
+body.bugs-intro .bug-hud-bottom.is-complete > .bug-note-body,
+body.bugs-intro .bug-hud-bottom.is-complete > .bug-note-actions { display: none !important; }
+
+body.bugs-intro .bug-hud-bottom.is-complete {
+    min-height: 350px;
+    padding: 16px 15px 14px 19px;
+    gap: 0;
+}
+body.bugs-intro .bug-intro {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: 5px;
+    min-height: 0;
+    text-align: center;
+    color: #20343f;
+    font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.bug-intro-title {
+    margin: 0 0 1px;
+    font-size: 1.28rem;
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: .02em;
+    color: #1f4e3b;
+    text-wrap: balance;
+    transform: rotate(-.8deg);
+}
+.bug-intro-p { margin: 0; font-size: .78rem; line-height: 1.3; font-weight: 600; }
+.bug-intro-lead { text-align: left; }
+.bug-intro-goal { color: #173f30; font-size: .86rem; font-weight: 800; }
+.bug-intro-fakes { color: #8a3a30; font-weight: 700; }
+.bug-intro-start {
+    align-self: stretch;
+    margin-top: 3px;
+    min-height: 36px;
+    padding: 6px 8px 5px;
+    border: 1.6px solid rgba(43, 92, 76, .9);
+    border-radius: 7px 11px 5px 9px / 10px 6px 9px 5px;
+    background: rgba(255, 255, 255, .17);
+    color: #1d4a39;
+    box-shadow: 1.5px 2px 0 rgba(45, 63, 52, .24), inset 0 1px 0 rgba(255, 255, 255, .25);
+    font-family: inherit;
+    font-size: .82rem;
+    font-weight: 800;
+    letter-spacing: .035em;
+    line-height: 1.1;
+    cursor: pointer;
+    transform: rotate(-.4deg);
+    -webkit-appearance: none;
+    appearance: none;
+}
+.bug-intro-start:hover {
+    background: rgba(255, 255, 255, .30);
+    border-color: rgba(34, 77, 62, .95);
+    transform: translateY(-1px) rotate(-.4deg);
+}
+.bug-intro-start:active { transform: translateY(1px) rotate(-.4deg); }
+.bug-intro-start:focus-visible { outline: 3px solid rgba(35, 108, 82, .68); outline-offset: 3px; }
+.bug-intro-start:disabled { opacity: .65; cursor: default; }
+
+/* v51: кликабельный текст «Вернуться к резюме» под кнопкой старта. */
+.bug-intro-back {
+    align-self: center;
+    margin: 0;
+    padding: 1px 4px;
+    border: 0;
+    background: transparent;
+    color: #36535a;
+    font-family: inherit;
+    font-size: .68rem;
+    font-weight: 600;
+    line-height: 1.15;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    transform: rotate(-.3deg);
+    -webkit-appearance: none;
+    appearance: none;
+}
+.bug-intro-back:hover { color: #1d4a39; }
+.bug-intro-back:active { transform: translateY(1px) rotate(-.3deg); }
+.bug-intro-back:focus-visible { outline: 2px dashed rgba(35, 108, 82, .68); outline-offset: 2px; }
+.bug-intro-back:disabled { opacity: .55; cursor: default; }
+
+/* v51: вход в интро — сразу в центре (transition отключён на время установки состояния). */
+body.bugs-intro-instant .bug-notebook-rig,
+body.bugs-intro-instant .bug-finale-veil { transition: none !important; }
+
+/* В интро курсор снова pointer: общее complete-правило ставит default на весь HUD. */
+body.bugs-intro .bug-intro-start,
+body.bugs-intro .bug-intro-back { cursor: pointer !important; }
+body.bugs-intro .bug-intro-start:disabled,
+body.bugs-intro .bug-intro-back:disabled { cursor: default !important; }
+
+/* v55: видимые «zzz» у спящего. В bugs.css остался старый ::before, но новое
+   правило .bug::before ниже по каскаду описывает тень (ширина/высота/фон/
+   фильтр/z-index) и ломает его. Перекрываем тень только для is-sleeping;
+   сама анимация и reduced/lite-правила остаются из bugs.css. */
+.bug.is-sleeping::before {
+    content: 'zzz';
+    left: auto;
+    top: -16px;
+    right: -7px;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: none;
+    filter: none;
+    transform: none;
+    opacity: 1;
+    z-index: 5;
+    white-space: nowrap;
+    letter-spacing: .01em;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+}

@@ -341,7 +341,7 @@ border-radius:0;}
 /* правка: анимация волны не должна перебивать :hover */
 
 /* просмотр аватара */
-#hero .avatar-container:focus-visible{ outline: 1px solid rgba(103,232,249,.6); outline-offset: 6px; border-radius: 50%; }
+#hero .avatar-button:focus-visible{ outline: 1px solid rgba(103,232,249,.6); outline-offset: 6px; border-radius: 50%; }
 .main-nav, .language-switcher, .site-header{ transition: opacity .3s ease; }
 
 /* редизайн просмотра аватара: полноформат из миниатюры */

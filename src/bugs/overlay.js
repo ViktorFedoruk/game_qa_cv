@@ -7,44 +7,329 @@ window.BUGS.overlay = (function () {
 
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function isLite() { return document.documentElement.classList.contains('perf-lite'); }
-  var BASE = 30;        // базовый размер жука (px, +25%)
-  var MIN_DIST = 40;    // мин. дистанция между жуками при спавне
+  var BUG_SCALE = 1.2;  // v37: все жуки и мухобойка +20% к прежнему размеру
+  var BASE = 30 * BUG_SCALE;  // 36px — базовый размер жука
+  var MIN_DIST = 40;    // мин. дистанция между жуками при спавне (резерв)
   var SPLIT_SHAKE = 340; // мс: дрожь жука перед раздвоением
 
   var layer = null;
+  var objLayer = null;
+  var savedBodyOverflow = null; // снимок inline-стиля до входа в игру
   var hudEl = null;
   var objectiveEl = null;
   var exitEl = null;
   var hudRowEl = null;
   var counterEl = null;
   var timerEl = null;
+  var finaleTimesEl = null; // v46: таблица «время / ошибки / штраф / итог» в финале
+  var introEl = null;        // v49: экран интро в том же блокноте
+  var introBtnEl = null;
+  var introBackEl = null;   // v51: текстовая ссылка «Вернуться к резюме»
+  var introActive = false;
+  var introLeaving = false;
+  var introTimer = null;
+  var onIntroStart = null;   // колбэк: старт охоты после анимации интро
+  var noteRows = [];
   var timerInterval = null;
   var bugs = [];
   var halvesCaught = {};   // { parentId: count } для duplicate
   var onComplete = null;
   var onExit = null;       // колбэк выхода из игры (кнопка в HUD) — §18.1
+  var onRestart = null;    // колбэк «Ещё раз» из встроенного результата
+  var goalEl = null;       // цель на жёлтом стикере в фоне
+  var finaleVeilEl = null; // размытая подложка финального результата
+  var againEl = null;
+  var replaying = false;   // v40: идёт плавный возврат блокнота после «Ещё раз»
+  var replayTimer = null;
+  var resultTimeMs = 0;
   var bossSpawned = false;
   var BOSS_BASE = 1.4;                    // размер босса в config (size)
-  var BOSS_SIZES = [1.4, 1.9, 2.4, 2.9];  // раунды 1–3 + взрыв (× BASE=30)
-  var BOSS_HIT_RADII = [26, 30, 34]; // радиус хитбокса босса по раундам, px
-  var AIM_ASSIST = 16; // aim assist: прощение промаха, px (15–20)
+  var BOSS_SIZES = [1.4, 1.9, 2.4, 2.9];  // раунды 1–3 + взрыв (× BASE=36)
+  var BOSS_HIT_RADII = [26, 30, 34].map(function (r) { return r * BUG_SCALE; }); // хитбокс босса, px
+  var AIM_ASSIST = 16 * BUG_SCALE; // aim assist: прощение промаха, px
 
   var aimEl = null;        // прицел (точка удара)
   var swatterEl = null;    // мухобойка
+  var rigEl = null;        // v39: общий контейнер «физический блокнот + лист HUD»
+  var notebookArtEl = null; // вырезанный блокнот (clipboard + бумага + зажим) из foreground-слоя
   var swatting = false;
   var swatT = 0;
   var swatHitDone = false;
-  var SWAT_PIVOT_X = 22;   // рукоять мухобойки в SVG-координатах (viewBox 44×84)
-  var SWAT_PIVOT_Y = 82;
-  var SWAT_REACH = 61;     // расстояние рукоять → центр сетки
+  var SWAT_PIVOT_X = 22 * BUG_SCALE; // рукоять мухобойки: viewBox 44×84, масштаб 1.2 → 52.8×100.8
+  var SWAT_PIVOT_Y = 82 * BUG_SCALE;
+  var SWAT_REACH = 61 * BUG_SCALE;   // расстояние рукоять → центр сетки
   var SWAT_ORBIT = 90;     // градусов: поворот всей мухобойки вокруг курсора (ССW)
+
+  // v43: один и тот же блокнот из webp во всех состояниях. Контур его бумаги
+  // снят по кромке (координаты 2048×1152; TL, TR, BR, BL). Раньше в игре брали
+  // бумагу старого фона, а в финале — новую; теперь HUD всегда ложится на эту.
+  var PAPER_QUAD = [
+    { x: -6.56, y: 806.40 },
+    { x: 246.13, y: 703.85 },
+    { x: 412.09, y: 1035.83 },
+    { x: 146.82, y: 1154.07 }
+  ];
+  var PAPER_FIT = .95; // 5% поля: лист остаётся внутри экрана на всех вьюпортах
+  // v41: новый cutout обрезан по alpha и лежит в той же системе координат
+  // 2048×1152, что и старый: x=-29 (5px слева), y=684; 462×498 при 1:1.
+  // Сам файл 924×996 (2× для резкости) — CSS растягивает его на этот bbox.
+  var NOTEBOOK_ART = { x: -29, y: 684, w: 462, h: 498 };
+  var FINALE_ROT = 20.68; // deg: подъём поворачивает весь блокнот, а не отдельный лист
+  var FINALE_SCALE = 1.18;
 
   function state() { return window.BUGS.state.runtime; }
   function cfgById(id) { return window.BUGS.config.byId(id); }
   function toasts() { return window.BUGS.toasts; }
   function i18n() { return window.BUGS.i18n; }
 
+  // v43: пауза на время подсказки (?). Игровые setTimeout-ы (дрожь дубликата и
+  // взрыв босса) тоже должны стоять, а не догонять после продолжения.
+  var gameTimers = [];
+  function startGameTimer(rec, delay) {
+    rec.started = performance.now();
+    rec.id = setTimeout(function () {
+      var i = gameTimers.indexOf(rec);
+      if (i >= 0) gameTimers.splice(i, 1);
+      rec.id = 0;
+      rec.fn();
+    }, delay);
+  }
+  function gameTimeout(fn, ms) {
+    var rec = { fn: fn, remain: ms, started: 0, id: 0 };
+    gameTimers.push(rec);
+    startGameTimer(rec, ms);
+    return rec;
+  }
+  function pauseGameTimers(now) {
+    for (var i = 0; i < gameTimers.length; i++) {
+      var r = gameTimers[i];
+      if (!r.id) continue;
+      clearTimeout(r.id);
+      r.id = 0;
+      r.remain = Math.max(0, r.remain - (now - r.started));
+    }
+  }
+  function resumeGameTimers() {
+    for (var i = 0; i < gameTimers.length; i++) {
+      var r = gameTimers[i];
+      if (!r.id) startGameTimer(r, r.remain);
+    }
+  }
+  function clearGameTimers() {
+    for (var i = 0; i < gameTimers.length; i++) if (gameTimers[i].id) clearTimeout(gameTimers[i].id);
+    gameTimers = [];
+  }
+
+  var helpStartedAt = 0;
+
+  function pauseHunt() {
+    if (state().paused) return;
+    state().paused = true;
+    helpStartedAt = performance.now();
+    document.body.classList.add('bugs-help');
+    pauseGameTimers(helpStartedAt);
+    if (timerEl && state().startTime != null) timerEl.textContent = window.BUGS.formatTime(helpStartedAt - state().startTime);
+  }
+
+  function resumeHunt() {
+    if (!state().paused) return;
+    var now = performance.now();
+    if (state().startTime != null) state().startTime += now - helpStartedAt;
+    state().paused = false;
+    helpStartedAt = 0;
+    document.body.classList.remove('bugs-help');
+    resumeGameTimers();
+    if (timerEl && state().startTime != null) timerEl.textContent = window.BUGS.formatTime(now - state().startTime);
+  }
+
+  function setHelpOpen(open) {
+    if (!hudEl) return;
+    var next = !!open;
+    if (hudEl.classList.contains('is-help-open') === next) return;
+    hudEl.classList.toggle('is-help-open', next);
+    var hb = hudEl.querySelector('.bug-note-help-btn');
+    if (hb) hb.setAttribute('aria-expanded', next ? 'true' : 'false');
+    var htitle = hudEl.querySelector('.bug-note-help-title');
+    if (htitle) htitle.textContent = i18n().t('bugs.journal.help', 'How to play') + (next ? ' · ' + i18n().t('bugs.journal.paused', 'Пауза') : '');
+    if (next) pauseHunt(); else resumeHunt();
+    publishHudZone();
+  }
+
+  function closeHelp() {
+    if (hudEl && hudEl.classList.contains('is-help-open')) setHelpOpen(false);
+  }
+
+  function goalText() {
+    if (state().completed) {
+      return i18n().t('bugs.goal.done', 'Desk cleared!\n10/10 · {time}')
+        .replace('{time}', window.BUGS.formatTime(totalTimeMs()));
+    }
+    if (bossSpawned) {
+      var bb = bossMain();
+      if (bb && bb.boss) {
+        if (bossClones().length) return i18n().t('bugs.goal.findReal', 'Find the real one');
+        if (bb.boss.round === 1) return i18n().t('bugs.goal.wave1', 'Wave 1\nBoss can\nrestore\nhealth');
+        if (bb.boss.round === 2) return i18n().t('bugs.goal.wave2', 'Wave 2\nDefeat the boss');
+        if (bb.boss.round === 3) return i18n().t('bugs.goal.wave3', 'Wave 3\nDefeat the boss');
+      }
+      return i18n().t('bugs.goal.boss', 'Only the critical bug is left. Hit it in the window.');
+    }
+    return i18n().t('bugs.goal.start', 'Catch all the bugs and clear the desk');
+  }
+
+  function syncGoal() {
+    if (!goalEl) return;
+    var txt = goalText();
+    if (goalEl.textContent !== txt) goalEl.textContent = txt;
+    goalEl.classList.toggle('is-done', !!state().completed);
+  }
+
+  // v46: базовое время + штраф = итог. Штраф живёт в state().runtime и не
+  // зависит от паузы, подсказки и переходов интерфейса.
+  function totalTimeMs() { return resultTimeMs + (state().penaltyMs || 0); }
+
+  function renderFinaleTimes() {
+    if (!finaleTimesEl) return;
+    var rt = state();
+    var base = resultTimeMs || 0;
+    var pen = rt.penaltyMs || 0;
+    var vals = {
+      base: window.BUGS.formatTime(base),
+      wrong: String(rt.wrongHits || 0),
+      penalty: '+' + window.BUGS.formatTime(pen),
+      total: window.BUGS.formatTime(base + pen)
+    };
+    var nodes = finaleTimesEl.querySelectorAll('[data-time]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = vals[nodes[i].getAttribute('data-time')] || '';
+  }
+
+  // Решаем гомографию единичного квадрата → 4 точки (TL, TR, BR, BL).
+  function homographyUnitQuad(p) {
+    var u = [0, 1, 1, 0], v = [0, 0, 1, 1], m = [], i, c, r;
+    for (i = 0; i < 4; i++) {
+      m.push([u[i], v[i], 1, 0, 0, 0, -u[i] * p[i].x, -v[i] * p[i].x, p[i].x]);
+      m.push([0, 0, 0, u[i], v[i], 1, -u[i] * p[i].y, -v[i] * p[i].y, p[i].y]);
+    }
+    for (c = 0; c < 8; c++) {
+      var piv = c;
+      for (r = c + 1; r < 8; r++) if (Math.abs(m[r][c]) > Math.abs(m[piv][c])) piv = r;
+      if (piv !== c) { var tmp = m[c]; m[c] = m[piv]; m[piv] = tmp; }
+      var d = m[c][c] || 1;
+      for (i = c; i <= 8; i++) m[c][i] /= d;
+      for (r = 0; r < 8; r++) { if (r === c) continue; var f = m[r][c]; if (!f) continue; for (i = c; i <= 8; i++) m[r][i] -= f * m[c][i]; }
+    }
+    var h = [];
+    for (i = 0; i < 8; i++) h.push(m[i][8]);
+    return h;
+  }
+  // CSS matrix3d для прямоугольника w×h → экранный четырёхугольник.
+  function noteMatrix3d(w, h, quad) {
+    var k = homographyUnitQuad(quad);
+    var m = [k[0] / w, k[3] / w, 0, k[6] / w, k[1] / h, k[4] / h, 0, k[7] / h, 0, 0, 1, 0, k[2], k[5], 0, 1];
+    return 'matrix3d(' + m.map(function (v) { return (Math.abs(v) < 1e-14 ? 0 : v).toFixed(9); }).join(',') + ')';
+  }
+  function paperQuadScreen(ob) {
+    var cx = 0, cy = 0, i;
+    for (i = 0; i < 4; i++) { cx += PAPER_QUAD[i].x; cy += PAPER_QUAD[i].y; }
+    cx /= 4; cy /= 4;
+    return PAPER_QUAD.map(function (p) { return ob.project(cx + (p.x - cx) * PAPER_FIT, cy + (p.y - cy) * PAPER_FIT); });
+  }
+  // Центр объединённого габарита «блокнот + лист» до подъёма. Он же —
+  // transform-origin wrapper-а, чтобы вся физическая группа шла в центр.
+  function publishRigOrigin(ob) {
+    if (!rigEl || !notebookArtEl || !hudEl || !ob || !ob.project) return;
+    // Чистая геометрия (без getBoundingClientRect): та же формула верна и после
+    // resize уже в финале, когда wrapper.transform.active.
+    var q = paperQuadScreen(ob);
+    var ax = ob.project(NOTEBOOK_ART.x, NOTEBOOK_ART.y);
+    var bx = ob.project(NOTEBOOK_ART.x + NOTEBOOK_ART.w, NOTEBOOK_ART.y + NOTEBOOK_ART.h);
+    if (!q || q.length !== 4 || !ax || !bx) return;
+    var xl = Math.min(q[0].x, q[1].x, q[2].x, q[3].x, ax.x), xr = Math.max(q[0].x, q[1].x, q[2].x, q[3].x, bx.x);
+    var yt = Math.min(q[0].y, q[1].y, q[2].y, q[3].y, ax.y), yb = Math.max(q[0].y, q[1].y, q[2].y, q[3].y, bx.y);
+    var cx = (xl + xr) / 2, cy = (yt + yb) / 2;
+    var st = document.documentElement.style;
+    st.setProperty('--bug-rig-ox', cx.toFixed(2) + 'px');
+    st.setProperty('--bug-rig-oy', cy.toFixed(2) + 'px');
+    st.setProperty('--bug-rig-dx', (window.innerWidth / 2 - cx).toFixed(2) + 'px');
+    st.setProperty('--bug-rig-dy', (window.innerHeight / 2 - cy).toFixed(2) + 'px');
+  }
+
+  // 25.12.2026: прямоугольник блокнота для behaviors (не пускать жуков под HUD).
+  function publishHudZone() {
+    if (!hudEl) return;
+    var rootStyle = document.documentElement.style;
+    // v34: HUD лежит НА блокноте из фона оверлея, поэтому привязываем его к
+    // координатам картинки. project() уже учитывает left/bottom cover-кадрирование.
+    var ob = window.BUGS.obstacles;
+    if (ob && ob.project) {
+      var anchorPx = ob.project(20, 810);
+      var unit = ob.project(1, 0), zero = ob.project(0, 0);
+      var imgScale = unit.x - zero.x;
+      rootStyle.setProperty('--bug-note-left', anchorPx.x.toFixed(2) + 'px');
+      rootStyle.setProperty('--bug-note-top', anchorPx.y.toFixed(2) + 'px');
+      rootStyle.setProperty('--bug-note-scale', imgScale.toFixed(5));
+      var goalPx = ob.project(859, 772);
+      rootStyle.setProperty('--bug-goal-left', goalPx.x.toFixed(2) + 'px');
+      rootStyle.setProperty('--bug-goal-top', goalPx.y.toFixed(2) + 'px');
+      rootStyle.setProperty('--bug-goal-scale', imgScale.toFixed(5));
+      // v39: лист HUD кладём НА настоящую бумагу тем же гомографическим переносом.
+      if (hudEl.offsetWidth && hudEl.offsetHeight) {
+        rootStyle.setProperty('--bug-note-tf', noteMatrix3d(hudEl.offsetWidth, hudEl.offsetHeight, paperQuadScreen(ob)));
+      }
+      var artPx = ob.project(NOTEBOOK_ART.x, NOTEBOOK_ART.y);
+      rootStyle.setProperty('--bug-note-art-left', artPx.x.toFixed(2) + 'px');
+      rootStyle.setProperty('--bug-note-art-top', artPx.y.toFixed(2) + 'px');
+      rootStyle.setProperty('--bug-note-art-width', (NOTEBOOK_ART.w * imgScale).toFixed(2) + 'px');
+      rootStyle.setProperty('--bug-note-art-height', (NOTEBOOK_ART.h * imgScale).toFixed(2) + 'px');
+      publishRigOrigin(ob);
+    }
+    var r = hudEl.getBoundingClientRect();
+    // Резервируем и полосу тостов над блокнотом (до 2 шт. по 4.5 с): иначе
+    // всплывающая карточка на минуту закрывает жука. Сами тосты ставятся CSS
+    // относительно этих переменных (они в документе, а не внутри hudEl).
+    var reserve = 0; // попапов нет: над блокнотом больше не нужна пустая полоса
+    // v43: зона-исключение для жуков — контур листа (PAPER_QUAD .95) + весь
+    // физический блокнот (борт/зажим; cutout теперь лежит над жуками). Считаем
+    // из геометрии, а не из getBoundingClientRect: во время .68s transform
+    // (подъём/возврат ?) rect промежуточный и толкал бы жуков по неверной зоне.
+    var z;
+    if (ob && ob.project) {
+      var qz = paperQuadScreen(ob);
+      var za = ob.project(NOTEBOOK_ART.x, NOTEBOOK_ART.y);
+      var zb = ob.project(NOTEBOOK_ART.x + NOTEBOOK_ART.w, NOTEBOOK_ART.y + NOTEBOOK_ART.h);
+      var zleft = Math.min(qz[0].x, qz[1].x, qz[2].x, qz[3].x, za.x);
+      var zright = Math.max(qz[0].x, qz[1].x, qz[2].x, qz[3].x, zb.x);
+      var ztop = Math.min(qz[0].y, qz[1].y, qz[2].y, qz[3].y, za.y);
+      var zbottom = Math.max(qz[0].y, qz[1].y, qz[2].y, qz[3].y, zb.y);
+      z = { left: zleft, top: Math.max(0, ztop - reserve), right: zright, bottom: zbottom,
+        width: zright - zleft, height: zbottom - Math.max(0, ztop - reserve), vw: window.innerWidth, vh: window.innerHeight };
+    } else {
+      z = { left: r.left, top: Math.max(0, r.top - reserve), right: r.right, bottom: r.bottom,
+        width: r.width, height: r.height, vw: window.innerWidth, vh: window.innerHeight };
+    }
+    window.BUGS.hudZone = z;
+    rootStyle.setProperty('--bug-hud-top', Math.round(r.top) + 'px');
+    rootStyle.setProperty('--bug-hud-left', Math.round(r.left) + 'px');
+    rootStyle.setProperty('--bug-hud-width', Math.round(r.width) + 'px');
+  }
+
   /* ---------- слой и счётчик ---------- */
+
+  function lockPageScroll() {
+    if (savedBodyOverflow) return;
+    savedBodyOverflow = {
+      value: document.body.style.getPropertyValue('overflow'),
+      priority: document.body.style.getPropertyPriority('overflow')
+    };
+    document.body.style.overflow = 'hidden';
+  }
+
+  function restorePageScroll() {
+    if (!savedBodyOverflow) return;
+    if (savedBodyOverflow.value) document.body.style.setProperty('overflow', savedBodyOverflow.value, savedBodyOverflow.priority);
+    else document.body.style.removeProperty('overflow');
+    savedBodyOverflow = null;
+  }
 
   function create() {
     if (layer) return layer;
@@ -53,50 +338,324 @@ window.BUGS.overlay = (function () {
     layer.className = 'bug-layer';
     layer.setAttribute('aria-hidden', 'false');
     document.body.appendChild(layer);
-    document.body.style.overflow = 'hidden'; // блокируем скролл фона во время игры
+    lockPageScroll(); // блокируем скролл фона, сохранив его исходный inline-overflow
     // флаг для CSS/JS: во время игры в lite прячем «фонарик» курсора (лишний слой и rAF)
     document.body.classList.add('bugs-active');
+
+    // ОБЪЕКТЫ ОТДЕЛЬНЫМ СЛОЕМ (25.12.2026): тот же кадр-маска, что лежит в фоне,
+    // но выше жуков. Так предмет, имеющий высоту, перекрывает их, а не наоборот.
+    objLayer = document.createElement('div');
+    objLayer.className = 'bug-object-layer';
+    objLayer.setAttribute('aria-hidden', 'true');
+    layer.appendChild(objLayer);
     // в lite пыль (9 fps, свой rAF-цикл) на время игры ставим на паузу: меньше
     // конкурирующих кадров, ровнее 30 fps; после игры возвращается
     if (isLite() && window.__dustStop) window.__dustStop();
 
     hudEl = document.createElement('div');
-    hudEl.className = 'bug-hud-bottom';
+    hudEl.className = 'bug-hud-bottom bug-note-hud';
+
+    // 25.12.2026: HUD переехал на блокнот слева. Шапка с названием, цель,
+    // статистика, чек-лист пойманных жуков, подсказка и две служебные кнопки.
+    var noteHeadEl = document.createElement('div');
+    noteHeadEl.className = 'bug-note-head';
+    var noteHeadingEl = document.createElement('div');
+    noteHeadingEl.className = 'bug-note-heading';
+    var noteKickerEl = document.createElement('span');
+    noteKickerEl.className = 'bug-note-kicker';
+    noteKickerEl.textContent = i18n().t('bugs.journal.kicker', 'QA // BUG REPORT');
+    var noteTitleEl = document.createElement('span');
+    noteTitleEl.className = 'bug-note-title';
+    noteTitleEl.textContent = i18n().t('bugs.journal.title', 'Bug hunt log');
+    noteHeadingEl.appendChild(noteKickerEl);
+    noteHeadingEl.appendChild(noteTitleEl);
+
+    var noteToolsEl = document.createElement('div');
+    noteToolsEl.className = 'bug-note-tools';
+    var helpBtnEl = document.createElement('button');
+    helpBtnEl.type = 'button';
+    helpBtnEl.className = 'bug-note-tool bug-note-help-btn';
+    helpBtnEl.setAttribute('aria-label', i18n().t('bugs.journal.help', 'How to play'));
+    helpBtnEl.setAttribute('aria-expanded', 'false');
+    helpBtnEl.textContent = '?';
+    helpBtnEl.title = i18n().t('bugs.journal.help', 'How to play');
+    var foldBtnEl = document.createElement('button');
+    foldBtnEl.type = 'button';
+    foldBtnEl.className = 'bug-note-tool bug-note-tool--fold';
+    foldBtnEl.setAttribute('aria-label', i18n().t('bugs.journal.fold', 'Fold'));
+    foldBtnEl.setAttribute('aria-expanded', 'true');
+    foldBtnEl.textContent = '\u2212';
+    foldBtnEl.title = i18n().t('bugs.journal.fold', 'Fold');
+    noteToolsEl.appendChild(helpBtnEl);
+    noteToolsEl.appendChild(foldBtnEl);
+    noteHeadEl.appendChild(noteHeadingEl);
+    noteHeadEl.appendChild(noteToolsEl);
+
+    // Карандашный рисунок жука — часть листа, не кнопка и не цель.
+    var noteSketchEl = document.createElement('span');
+    noteSketchEl.className = 'bug-note-sketch';
+    noteSketchEl.setAttribute('aria-hidden', 'true');
+    noteSketchEl.innerHTML = "<svg viewBox=\"0 0 72 52\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 31c0-10 5-18 15-18s16 8 16 18c0 9-6 15-16 15s-15-6-15-15Z\"/><path d=\"M35.5 14c-.5 8-.5 22 .5 32\"/><path d=\"M23 18C18 15 15 12 11 7M48 18c5-4 7-8 9-13\"/><path d=\"M20 29 7 24M20 35 6 36M23 43l-10 6M51 29l13-5M52 35l13 2M49 43l10 6\"/><path d=\"M28 24q3-2 6 0M39 24q3-2 6 0\"/><path d=\"M32 36q4 3 8 0\"/><path d=\"M58 8l3 6M61 6l-4 8\"/></g><path d=\"M7 48c16 3 37 3 54-2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.15\" opacity=\".5\"/></svg>";
+    noteHeadEl.appendChild(noteSketchEl);
 
     objectiveEl = document.createElement('div');
     objectiveEl.className = 'bug-objective';
-    objectiveEl.textContent = i18n().t('bugs.hint', 'Catch all the bugs · ESC to exit');
+    objectiveEl.textContent = i18n().t('bugs.journal.controls', 'Click: swat · ESC: exit');
 
-    // Кнопка выхода — объёмная «клавиша», по которой бьют мухобойкой (§18.1).
-    // Это <div> (не <button>): без tabindex, без фокуса, Tab/Enter не активируют.
-    // Выход доступен мышью (удар мухобойкой) или ESC с клавиатуры.
-    exitEl = document.createElement('div');
+    // Нативная кнопка выхода — работает с Enter/Space и доступна с клавиатуры.
+    exitEl = document.createElement('button');
+    exitEl.type = 'button';
     exitEl.className = 'bug-exit';
-    exitEl.setAttribute('role', 'button');
     exitEl.setAttribute('aria-label', i18n().t('bugs.exitLabel', 'Exit game'));
     exitEl.textContent = i18n().t('bugs.exit', 'Exit');
     exitEl.addEventListener('click', onExitClick);
 
+    againEl = document.createElement('button');
+    againEl.type = 'button';
+    againEl.className = 'bug-again';
+    againEl.textContent = i18n().t('bugs.journal.again', 'Play again');
+    againEl.addEventListener('click', function () {
+      if (state().completed) startReplay();
+    });
+
     hudRowEl = document.createElement('div');
     hudRowEl.className = 'bug-hud-row';
-
     timerEl = document.createElement('div');
     timerEl.className = 'bug-timer';
-    timerEl.textContent = '0.0s';
-
+    timerEl.setAttribute('data-label', i18n().t('bugs.journal.time', 'TIME'));
+    timerEl.textContent = window.BUGS.formatTime(0);
     counterEl = document.createElement('div');
     counterEl.className = 'bug-counter';
     counterEl.setAttribute('aria-live', 'polite');
+    counterEl.setAttribute('data-label', i18n().t('bugs.journal.caught', 'CAPTURED'));
     counterEl.textContent = '0/10';
-
     hudRowEl.appendChild(timerEl);
     hudRowEl.appendChild(counterEl);
-    // колонка: цель сверху, кнопка выхода под ней (больше объёма для анимации),
-    // ниже — таймер и счётчик.
-    hudEl.appendChild(objectiveEl);
-    hudEl.appendChild(exitEl);
-    hudEl.appendChild(hudRowEl);
-    document.body.appendChild(hudEl);
+
+    // Журнал: строки-чекбоксы. До поимки имя скрыто, после — появляется с цветной точкой.
+    var noteLogWrapEl = document.createElement('div');
+    noteLogWrapEl.className = 'bug-note-logwrap';
+    var noteLogLabelEl = document.createElement('div');
+    noteLogLabelEl.className = 'bug-note-loglabel';
+    noteLogLabelEl.textContent = i18n().t('bugs.journal.log', 'CAPTURED');
+    var noteLogEl = document.createElement('ol');
+    noteLogEl.className = 'bug-note-log';
+    noteLogEl.setAttribute('aria-label', i18n().t('bugs.journal.log', 'CAPTURED'));
+    noteRows = [];
+    var noteBugList = window.BUGS.config.bugs;
+    for (var nri = 0; nri < noteBugList.length; nri++) {
+      var ne = noteBugList[nri];
+      var nr = document.createElement('li');
+      nr.className = 'bug-note-line';
+      nr.style.setProperty('--note-color', ne.color);
+      nr.dataset.bug = ne.id;
+      nr.setAttribute('aria-label', i18n().t('bugs.journal.uncaught', 'Not caught') + ': ' + i18n().name(ne));
+      nr.title = i18n().name(ne) + ': ' + i18n().toast(ne);
+      var nrCheck = document.createElement('span');
+      nrCheck.className = 'bug-note-check';
+      nrCheck.setAttribute('aria-hidden', 'true');
+      var nrIdx = document.createElement('span');
+      nrIdx.className = 'bug-note-idx';
+      nrIdx.textContent = (nri + 1 < 10 ? '0' : '') + (nri + 1);
+      var nrDot = document.createElement('span');
+      nrDot.className = 'bug-note-dot';
+      nrDot.setAttribute('aria-hidden', 'true');
+      var nrName = document.createElement('span');
+      nrName.className = 'bug-note-name';
+      nrName.textContent = i18n().name(ne);
+      nr.appendChild(nrCheck);
+      nr.appendChild(nrIdx);
+      nr.appendChild(nrDot);
+      nr.appendChild(nrName);
+      noteLogEl.appendChild(nr);
+      noteRows.push({ id: ne.id, el: nr, nameEl: nrName, entry: ne, on: false });
+    }
+    noteLogWrapEl.appendChild(noteLogLabelEl);
+    noteLogWrapEl.appendChild(noteLogEl);
+
+    // v38: подробный итог. Показывается только после 10/10: заголовок окончания
+    // и разбивка по серьёзности — те данные, которые раньше были в попапе.
+    var finaleSummaryEl = document.createElement('div');
+    finaleSummaryEl.className = 'bug-finale-summary';
+    finaleSummaryEl.setAttribute('role', 'status');
+    var finaleTitleEl = document.createElement('div');
+    finaleTitleEl.className = 'bug-finale-title';
+    finaleTitleEl.textContent = i18n().t('bugs.journal.finished', 'Hunt complete');
+    var finaleBreakdownEl = document.createElement('div');
+    finaleBreakdownEl.className = 'bug-finale-breakdown';
+    var severityCounts = { critical: 0, major: 0, minor: 0, cosmetic: 0 };
+    for (var sci = 0; sci < noteBugList.length; sci++) {
+      var sev = noteBugList[sci].severity;
+      if (severityCounts[sev] !== undefined) severityCounts[sev] += 1;
+    }
+    var breakdownText = i18n().t('bugs.popup.breakdown', '{critical} critical · {major} major · {minor} minor · {cosmetic} cosmetic')
+      .replace('{critical}', severityCounts.critical)
+      .replace('{major}', severityCounts.major)
+      .replace('{minor}', severityCounts.minor)
+      .replace('{cosmetic}', severityCounts.cosmetic);
+    var breakdownParts = breakdownText.split('·');
+    for (var bpi = 0; bpi < breakdownParts.length; bpi++) {
+      var bpart = document.createElement('span');
+      bpart.textContent = breakdownParts[bpi].trim();
+      finaleBreakdownEl.appendChild(bpart);
+    }
+    finaleSummaryEl.appendChild(finaleTitleEl);
+
+    // v46: итоговая таблица времени. Базовое время — resultTimeMs; штраф и число
+    // ошибочных попаданий — в state().runtime (живут при паузе и открытом блокноте).
+    finaleTimesEl = document.createElement('div');
+    finaleTimesEl.className = 'bug-finale-times';
+    var timeDefs = [
+      ['base', 'bugs.finale.base', 'Completion time'],
+      ['wrong', 'bugs.finale.wrong', 'Wrong hits'],
+      ['penalty', 'bugs.finale.penalty', 'Penalty time'],
+      ['total', 'bugs.finale.total', 'Final time']
+    ];
+    for (var tdi = 0; tdi < timeDefs.length; tdi++) {
+      var tRow = document.createElement('div');
+      tRow.className = 'bug-finale-time' + (timeDefs[tdi][0] === 'total' ? ' is-total' : '');
+      var tLab = document.createElement('span');
+      tLab.className = 'bug-finale-time-label';
+      tLab.textContent = i18n().t(timeDefs[tdi][1], timeDefs[tdi][2]) + ':';
+      var tVal = document.createElement('b');
+      tVal.className = 'bug-finale-time-val';
+      tVal.setAttribute('data-time', timeDefs[tdi][0]);
+      tVal.textContent = '0';
+      tRow.appendChild(tLab);
+      tRow.appendChild(tVal);
+      finaleTimesEl.appendChild(tRow);
+    }
+    finaleSummaryEl.appendChild(finaleTimesEl);
+    finaleSummaryEl.appendChild(finaleBreakdownEl);
+
+    var helpEl = document.createElement('div');
+    helpEl.className = 'bug-note-help';
+    var helpTitleEl = document.createElement('div');
+    helpTitleEl.className = 'bug-note-help-title';
+    helpTitleEl.textContent = i18n().t('bugs.journal.help', 'How to play');
+    var helpTextEl = document.createElement('div');
+    helpTextEl.className = 'bug-note-help-text';
+    helpTextEl.textContent = i18n().t('bugs.journal.helpText', '');
+    helpEl.appendChild(helpTitleEl);
+    helpEl.appendChild(helpTextEl);
+
+    var noteBodyEl = document.createElement('div');
+    noteBodyEl.className = 'bug-note-body';
+    noteBodyEl.appendChild(objectiveEl);
+    noteBodyEl.appendChild(hudRowEl);
+    noteBodyEl.appendChild(finaleSummaryEl);
+    noteBodyEl.appendChild(noteLogWrapEl);
+    noteBodyEl.appendChild(helpEl);
+    var noteActionsEl = document.createElement('div');
+    noteActionsEl.className = 'bug-note-actions';
+    noteActionsEl.appendChild(againEl);
+    noteActionsEl.appendChild(exitEl);
+    hudEl.appendChild(noteHeadEl);
+    hudEl.appendChild(noteBodyEl);
+    hudEl.appendChild(noteActionsEl);
+
+    // v49: экран интро. Тот же блокнот по центру (is-complete/bugs-complete),
+    // но вместо HUD и итогов — только текст и кнопка «[ НАЧАТЬ ОХОТУ ]».
+    introEl = document.createElement('div');
+    introEl.className = 'bug-intro';
+    introEl.setAttribute('role', 'dialog');
+    introEl.setAttribute('aria-modal', 'true');
+    introEl.setAttribute('aria-labelledby', 'bug-intro-title');
+
+    var introTitleEl = document.createElement('h2');
+    introTitleEl.id = 'bug-intro-title';
+    introTitleEl.className = 'bug-intro-title';
+    introTitleEl.textContent = i18n().t('bugs.intro.title', 'THESE BUGS AGAIN!');
+
+    var introLeadEl = document.createElement('p');
+    introLeadEl.className = 'bug-intro-p bug-intro-lead';
+    introLeadEl.textContent = i18n().t('bugs.intro.lead', 'Looks like they have crawled all over the desk again. We need to tidy up before they ruin everything for good.');
+
+    var introControlEl = document.createElement('p');
+    introControlEl.className = 'bug-intro-p bug-intro-control';
+    introControlEl.textContent = i18n().t('bugs.intro.control', 'LMB - flyswatter strike.');
+
+    var introGoalEl = document.createElement('p');
+    introGoalEl.className = 'bug-intro-p bug-intro-goal';
+    introGoalEl.textContent = i18n().t('bugs.intro.goal', 'Find and swat every bug.');
+
+    var introFakesEl = document.createElement('p');
+    introFakesEl.className = 'bug-intro-p bug-intro-fakes';
+    introFakesEl.textContent = i18n().t('bugs.intro.fakes', 'Do not hit copies - every wrong hit adds a second.');
+
+    introBtnEl = document.createElement('button');
+    introBtnEl.type = 'button';
+    introBtnEl.className = 'bug-intro-start';
+    introBtnEl.textContent = i18n().t('bugs.intro.start', '[ START THE HUNT ]');
+    introBtnEl.addEventListener('click', function () { beginIntroOut(); });
+
+    introBackEl = document.createElement('button');
+    introBackEl.type = 'button';
+    introBackEl.className = 'bug-intro-back';
+    introBackEl.textContent = i18n().t('bugs.intro.back', 'Back to the resume');
+    introBackEl.addEventListener('click', function () {
+      if (introLeaving) return;
+      onExitClick(); // тот же выход, что ESC / «Выйти»: снять оверлей и вернуть резюме
+    });
+
+    introEl.appendChild(introTitleEl);
+    introEl.appendChild(introLeadEl);
+    introEl.appendChild(introControlEl);
+    introEl.appendChild(introGoalEl);
+    introEl.appendChild(introFakesEl);
+    introEl.appendChild(introBtnEl);
+    introEl.appendChild(introBackEl);
+    hudEl.appendChild(introEl);
+
+    function setNoteFolded(folded) {
+      hudEl.classList.toggle('is-folded', folded);
+      foldBtnEl.textContent = folded ? '+' : '\u2212';
+      foldBtnEl.setAttribute('aria-label', i18n().t(folded ? 'bugs.journal.unfold' : 'bugs.journal.fold', folded ? 'Unfold' : 'Fold'));
+      foldBtnEl.title = i18n().t(folded ? 'bugs.journal.unfold' : 'bugs.journal.fold', folded ? 'Unfold' : 'Fold');
+      foldBtnEl.setAttribute('aria-expanded', folded ? 'false' : 'true');
+      if (folded) setHelpOpen(false);
+      publishHudZone();
+    }
+    helpBtnEl.addEventListener('click', function () {
+      if (hudEl.classList.contains('is-folded')) setNoteFolded(false);
+      setHelpOpen(!hudEl.classList.contains('is-help-open'));
+    });
+    foldBtnEl.addEventListener('click', function () {
+      setNoteFolded(!hudEl.classList.contains('is-folded'));
+    });
+
+    // v39: HUD и вырезанный физический блокнот — одна движущаяся группа.
+    rigEl = document.createElement('div');
+    rigEl.className = 'bug-notebook-rig';
+    notebookArtEl = document.createElement('div');
+    notebookArtEl.className = 'bug-notebook-art';
+    notebookArtEl.setAttribute('aria-hidden', 'true');
+    rigEl.appendChild(notebookArtEl);
+    rigEl.appendChild(hudEl);
+    document.body.appendChild(rigEl);
+    publishHudZone();
+    // v43: после подъёма/возврата блокнота (?) пересчитываем hudZone по ФАКТИЧЕСКОМУ
+    // положению HUD: во время .68s transform getBoundingClientRect ещё старый.
+    rigEl.addEventListener('transitionend', function (e) {
+      if (e.target === rigEl && e.propertyName === 'transform') publishHudZone();
+    });
+
+    // Цель пишется на жёлтом стикере, который уже лежит на столе в фоне.
+    goalEl = document.createElement('div');
+    goalEl.className = 'bug-goal-note';
+    goalEl.setAttribute('role', 'status');
+    goalEl.setAttribute('aria-live', 'polite');
+    document.body.appendChild(goalEl);
+    syncGoal();
+
+    // v38: подложка под итогом. Стоит после стикера (значит, выше него),
+    // но ниже HUD z-index 3001: размывает фон, сам блокнот остаётся резким.
+    finaleVeilEl = document.createElement('div');
+    finaleVeilEl.className = 'bug-finale-veil';
+    finaleVeilEl.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(finaleVeilEl);
+    window.addEventListener('resize', publishHudZone);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(publishHudZone);
 
     // прицел + мухобойка (визуал курсора)
     aimEl = document.createElement('div');
@@ -117,7 +676,7 @@ window.BUGS.overlay = (function () {
     // Мухобойка: круглая сетка на деревянной рукояти — читается однозначно,
     // в отличие от прежнего прямоугольника с точками (выглядел как молоток).
     swatterEl.innerHTML =
-      '<svg width="44" height="84" viewBox="0 0 44 84">' +
+      '<svg width="52.8" height="100.8" viewBox="0 0 44 84">' +
         // рукоять (дерево, чуть сужается к сетке)
         '<path d="M22 82 L22 40" stroke="#b8946a" stroke-width="4.5" stroke-linecap="round"/>' +
         '<path d="M22 82 L22 76" stroke="#9c7b55" stroke-width="4.5" stroke-linecap="round" opacity=".55"/>' +
@@ -144,7 +703,8 @@ window.BUGS.overlay = (function () {
 
     var start = state().startTime || performance.now();
     timerInterval = setInterval(function () {
-      if (timerEl) timerEl.textContent = window.BUGS.formatTime(performance.now() - start);
+      if (!timerEl || state().paused || state().intro) return;
+      timerEl.textContent = window.BUGS.formatTime(performance.now() - (state().startTime || start));
     }, 200);
 
     return layer;
@@ -161,19 +721,30 @@ window.BUGS.overlay = (function () {
       if (list[i].id === 'boss') continue; // босс спавнится отдельно (§18.3)
       spawnOne(list[i], 'normal', null);
     }
+    resultTimeMs = 0;
     updateCounter();
+    syncGoal();
   }
 
   function spawnOne(entry, role, parent, pos) {
     var p = pos || randomPosAway();
-    // «Тихоня» (tiny, обычная роль) спавнится в зоне текста секции контактов
+    // «Тихоня» (tiny, обычная роль) спавнится в зоне карточки сайта
     if (entry.id === 'tiny' && role === 'normal') {
       var z = window.BUGS.behaviors.textZone();
       if (z) {
         p.x = Math.max(z.left, Math.min(z.right, p.x));
         p.y = Math.max(z.top, Math.min(z.bottom, p.y));
+        // после зажима в зону точка могла попасть в недоступный карман — переподбираем
+        var tz = 0, q = null;
+        while (obstacleBlocked(p) && tz++ < 80) {
+          q = randomPosAway();
+          p.x = Math.max(z.left, Math.min(z.right, q.x));
+          p.y = Math.max(z.top, Math.min(z.bottom, q.y));
+        }
       }
     }
+    // Явная точка (половинки после split) тоже должна быть свободна и в связной зоне.
+    if (pos && obstacleBlocked(p)) p = randomPosAway();
     var el = document.createElement('div');
     el.className = 'bug bug-shape-' + entry.shape;
     el.dataset.id = entry.id;
@@ -232,13 +803,27 @@ window.BUGS.overlay = (function () {
     return bug;
   }
 
+  function obstacleBlocked(p, radius) {
+    // не спавним под блокнотом-HUD (и с запасом на тело/тень)
+    var rad = radius || 16;
+    var hpad = 18 + Math.max(0, rad - 16);
+    var z = window.BUGS.hudZone;
+    if (z && p.x > z.left - hpad && p.x < z.right + hpad && p.y > z.top - hpad && p.y < z.bottom + hpad) return true;
+    var ob = window.BUGS.obstacles;
+    return !!(ob && (ob.hits(p.x, p.y, rad) || (ob.walkable && !ob.walkable(p.x, p.y, rad))));
+  }
+
+  // 25.12.2026: не просто «первая свободная точка», а лучший из кандидатов по
+  // расстоянию до уже посаженных жуков — это даёт ровную стартовую раскладку без куч.
   function randomPosAway() {
-    var p, tries = 0;
-    do {
+    var best = null, bestMin = -1, i, p, d;
+    for (i = 0; i < 96; i++) {
       p = window.BUGS.behaviors.randomPos();
-      tries++;
-    } while (minDistTo(p) < MIN_DIST && tries < 30);
-    return p;
+      if (obstacleBlocked(p)) continue;
+      d = minDistTo(p);
+      if (d > bestMin) { best = p; bestMin = d; }
+    }
+    return best || window.BUGS.behaviors.randomPos();
   }
 
   function minDistTo(p) {
@@ -248,6 +833,39 @@ window.BUGS.overlay = (function () {
       if (d < min) min = d;
     }
     return min;
+  }
+
+  // Радиус для столкновений: чуть меньше полного силуэта, чтобы жук мог частично
+  // спрятаться за предметом (для этого есть foreground-слой).
+  function collisionRadius(bug) {
+    // v58: боссу/клонам нужен полный радиус силуэта с запасом на idle-качание
+    // (верх тела уходит от центра на 0.48–0.50 коробки). 0.36 оставлял четверть
+    // тела под предметами; обычные жуки с ним двигались аккуратно и остаются как были.
+    var share = (bug.boss || bug.role === 'clone') ? 0.50 : 0.36;
+    return Math.max(8, BASE * bug.cfg.size * (bug.scale || 1) * share);
+  }
+
+  // Тёплая лампа из нового фона (координата 2048×1152). Тень жука направлена ОТ неё,
+  // длина/размытие растут с расстоянием: под лампой тень короткая, в углу длиннее.
+  var LAMP_IMG = { x: 1583, y: 60 };
+  function updateShadow(bug) {
+    var lp = window.BUGS.obstacles ? window.BUGS.obstacles.project(LAMP_IMG.x, LAMP_IMG.y)
+                                  : { x: window.innerWidth * .77, y: window.innerHeight * .05 };
+    var dx = bug.x - lp.x, dy = bug.y - lp.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var reach = Math.min(14, 3.5 + len * 0.012);
+    var sx = dx / len * reach, sy = dy / len * reach;
+    var blur = Math.min(6, 2.6 + len * 0.0035);
+    var lf = window.BUGS.lightmap ? window.BUGS.lightmap.factors(bug.x, bug.y) : { b: 1, s: 1 };
+    var key = sx.toFixed(1) + '|' + sy.toFixed(1) + '|' + blur.toFixed(1) + '|' + lf.b.toFixed(3) + '|' + lf.s.toFixed(3);
+    if (bug._shadowKey === key) return;
+    bug._shadowKey = key;
+    bug.el.style.setProperty('--shadow-dx', sx.toFixed(1) + 'px');
+    bug.el.style.setProperty('--shadow-dy', sy.toFixed(1) + 'px');
+    bug.el.style.setProperty('--shadow-blur', blur.toFixed(1) + 'px');
+    bug.el.style.setProperty('--shadow-rot', (Math.atan2(sy, sx) * 180 / Math.PI).toFixed(0) + 'deg');
+    bug.el.style.setProperty('--light-b', lf.b.toFixed(3));
+    bug.el.style.setProperty('--light-s', lf.s.toFixed(3));
   }
 
   function place(bug) {
@@ -296,6 +914,43 @@ window.BUGS.overlay = (function () {
       bug.el.style.setProperty('--trail-ox', (-bug.vx / spd * 30 * trail).toFixed(1) + 'px');
       bug.el.style.setProperty('--trail-oy', (-bug.vy / spd * 30 * trail).toFixed(1) + 'px');
     }
+    updateShadow(bug);
+  }
+
+  // Мягкое расталкивание: не даём жукам слипаться в кучу уже в процессе движения.
+  // Только позиция (без изменения state/mechanics), затем снова resolve + place.
+  var SEP_MIN = 66 * BUG_SCALE;
+  function separateBugs(dt) {
+    var n = bugs.length, i, j, a, b, dx, dy, d, push, ux, uy, moved = false;
+    if (n < 2) return;
+    var ox = new Array(n), oy = new Array(n);
+    for (i = 0; i < n; i++) { ox[i] = bugs[i].x; oy[i] = bugs[i].y; }
+    var k = Math.min(1, dt * 3.5);
+    for (i = 0; i < n; i++) {
+      a = bugs[i];
+      if (a.cfg.id === 'tiny') continue;
+      for (j = i + 1; j < n; j++) {
+        b = bugs[j];
+        if (b.cfg.id === 'tiny') continue;
+        dx = b.x - a.x; dy = b.y - a.y; d = Math.sqrt(dx * dx + dy * dy);
+        // v45: босс и клоны крупные — им нужен свой радиус расталкивания,
+        // иначе четыре одинаковых существа постоянно перекрывают друг друга.
+        // v58: дистанция расталкивания = сумма боевых радиусов (у босса это 0.50·размер),
+        // а не прежние 0.82 — иначе клоны впритык всё ещё перекрывали бы друг друга.
+        var pairMin = Math.max(SEP_MIN, collisionRadius(a) + collisionRadius(b));
+        if (d >= pairMin || d < 0.01) continue;
+        push = (pairMin - d) * 0.5 * k; ux = dx / d; uy = dy / d;
+        a.x -= ux * push; a.y -= uy * push;
+        b.x += ux * push; b.y += uy * push;
+        moved = true;
+      }
+    }
+    if (!moved) return;
+    for (i = 0; i < n; i++) {
+      b = bugs[i];
+      if (window.BUGS.obstacles) window.BUGS.obstacles.resolve(b, ox[i], oy[i], collisionRadius(b));
+      place(b);
+    }
   }
 
   /* ---------- тик ---------- */
@@ -304,6 +959,7 @@ window.BUGS.overlay = (function () {
     updateAim(cursor, dt);
 
     var beh = window.BUGS.behaviors;
+    if (beh.noteCursor) beh.noteCursor(cursor, dt);
     var i, b, fn;
     if (REDUCED) {
       // §10: жуки статичны, но босс должен проживать фазы (окна/HP) — §18.3
@@ -318,15 +974,19 @@ window.BUGS.overlay = (function () {
       for (i = 0; i < bugs.length; i++) {
         b = bugs[i];
         fn = b.split ? beh.split : beh[b.cfg.behavior]; // половинка: разлёт → scurry
+        var prevX = b.x, prevY = b.y;
         if (fn) fn(b, dt, cursor);
+        if (window.BUGS.obstacles) window.BUGS.obstacles.resolve(b, prevX, prevY, collisionRadius(b));
         place(b);
       }
+      separateBugs(dt);
     }
 
     // обработка флагов босса (события, поднятые в behaviors)
     for (i = 0; i < bugs.length; i++) {
       b = bugs[i];
       if (!b.boss) continue;
+      if (b.boss.repReady) { b.boss.repReady = false; finishReplication(b); }
       if (b.boss.barsDirty) { b.boss.barsDirty = false; updateBossBars(b); }
     }
   }
@@ -399,7 +1059,7 @@ window.BUGS.overlay = (function () {
 
   function hitRadius(b) {
     if (b.boss) return BOSS_HIT_RADII[Math.min((b.boss.round || 1) - 1, 2)] || BOSS_HIT_RADII[0];
-    return (BASE * b.cfg.size + 16) / 2; // элемент + inset 8px с каждой стороны
+    return (BASE * b.cfg.size + 16 * BUG_SCALE) / 2; // элемент + inset 9.6px с каждой стороны
   }
 
   function swatImpact(x, y) {
@@ -414,6 +1074,9 @@ window.BUGS.overlay = (function () {
 
   function onMouseDown(e) {
     if (e.button !== 0) return; // только ЛКМ
+    if (state().completed || state().paused || state().intro) return; // итог/подсказка/интро: только их кнопки
+    // v43: клики по самому HUD (?, −, «Выйти», «Ещё раз») не должны бить мухобойкой
+    if (e.target && e.target.closest && e.target.closest('.bug-hud-bottom')) return;
     swat(); // удар по ЛКМ
   }
 
@@ -442,6 +1105,9 @@ window.BUGS.overlay = (function () {
   function handleCatch(bug) {
     var c = bug.cfg;
 
+    // v45: клон настоящего босса. Один удар — рассыпается; HP босса и счёт не меняются.
+    if (c.behavior === 'bossClone') { killBossClone(bug); return; }
+
     // duplicate (split): дрожит, затем раздваивается на месте — две половинки
     // разлетаются в противоположные стороны (до разлёта неуязвимы).
     if (c.behavior === 'split') {
@@ -460,15 +1126,26 @@ window.BUGS.overlay = (function () {
       return;
     }
 
-    // босс: трёхраундовая механика (§18.3)
+    // босс: Replication Protocol (v45) — три волны, клонирование
     if (c.behavior === 'boss') {
       var B = bug.boss;
-      if (!B || B.phase !== 'vulnerable') return; // ловится только в окне уязвимости
+      if (!B) return;
+      if (B.phase === 'replicating') return; // идёт деление: в это окно не уязвим
+      if (B.phase !== 'vulnerable') { bossArmorHit(bug); return; }
       B.failStreak = 0; // успешный удар сбрасывает серию провалов
+      var hadClones = bossClones().length > 0;
+      if (hadClones) clearBossClones(); // попал в настоящего — клоны исчезают
       B.hp++;
       updateBossBars(bug);
-      if (B.hp >= 3) completeRound(bug);
-      else { flash(bug); place(bug); }
+      if (B.hp >= 3) {
+        completeRound(bug);
+      } else {
+        // v48: клоны волны 3 появляются сразу после роста/сброса HP, а не на
+        // втором попадании. Повторно деление не запускается (repDone = true).
+        if (hadClones) window.BUGS.behaviors.bossStartWindow(bug); // окно уязвимости возвращается
+        flash(bug);
+        place(bug);
+      }
       return;
     }
 
@@ -479,7 +1156,6 @@ window.BUGS.overlay = (function () {
       var n = (halvesCaught[bug.parent] || 0) + 1;
       halvesCaught[bug.parent] = n;
       if (n >= 2) resolve(bug.parent);
-      else toasts().push(i18n().name(c), c.color, i18n().t('bugs.halfToast', 'One more half'));
       return;
     }
 
@@ -487,7 +1163,6 @@ window.BUGS.overlay = (function () {
     if (bug.role === 'extra') {
       particlesAt(bug.x, bug.y, c.color);
       removeBug(bug);
-      toasts().push(i18n().name(c), c.color, i18n().toast(c));
       return;
     }
 
@@ -510,9 +1185,8 @@ window.BUGS.overlay = (function () {
       bug.el.style.pointerEvents = 'none';
       bug.el.classList.add('is-splitting');
     }
-    toasts().push(i18n().name(c), c.color, i18n().t('bugs.split', 'Split into two halves'));
 
-    setTimeout(function () {
+    gameTimeout(function () {
       if (!layer) return;
       removeBug(bug);
       spawnSplitHalf(sx, sy, angle, c.id);           // первая половинка
@@ -540,11 +1214,6 @@ window.BUGS.overlay = (function () {
   function resolve(id) {
     if (state().caught.has(id)) return; // идемпотентно (§15)
     state().caught.add(id);
-    var c = cfgById(id);
-    if (c && id !== 'boss') { // босс: тост уже показан при спавне (§18.3)
-      var text = (id === 'duplicate') ? i18n().t('bugs.duplicateCaught', 'Caught') : i18n().toast(c);
-      toasts().push(i18n().name(c), c.color, text);
-    }
     updateCounter();
     if (state().caught.size === 9 && !bossSpawned) spawnBoss();
     if (state().caught.size === 10 && onComplete) onComplete();
@@ -579,12 +1248,13 @@ window.BUGS.overlay = (function () {
 
   function spawnBoss() {
     bossSpawned = true;
+    if (window.BUGS.behaviors.bossResetTrail) window.BUGS.behaviors.bossResetTrail();
     var c = cfgById('boss');
 
     shake(200);
     flashScreen();
     if (objectiveEl) objectiveEl.textContent = i18n().t('bugs.oneLeft', 'One left');
-    toasts().push(i18n().name(c), c.color, i18n().toast(c)); // тост при появлении
+    syncGoal();
 
     clearBugs(); // бой один на один — убираем оставшихся пустышек
     var bug = spawnOne(c, 'normal', null);
@@ -602,6 +1272,7 @@ window.BUGS.overlay = (function () {
       spawnTimer: 0.7,
       windowTimer: 0,
       failStreak: 0,
+      repDone: false,
       targetX: tx,
       targetY: ty,
       startX: sx,
@@ -614,6 +1285,7 @@ window.BUGS.overlay = (function () {
     buildBossBars(bug);
     bug.el.classList.add('is-spawning');
     place(bug);
+    syncGoal(); // уже с bug.boss: показываем «Волна 1 · Original»
   }
 
   var BOSS_BAR_W = [84, 112, 140]; // ширина бара по раундам — сегменты длиннее = жук «сильнее»
@@ -687,15 +1359,201 @@ window.BUGS.overlay = (function () {
     for (var j = 0; j < r.length; j++) r[j].classList.toggle('empty', j >= filledRounds);
   }
 
-  // завершение раунда (HP = 0): рост + контузия → лечение, либо взрыв на 3-м
+  // ---------- v45: Replication Protocol ----------
+  // Волна 1 Original — один босс, 3 HP.
+  // Волна 2 Replication — после 3-го попадания деление: 2 клона (всего 3 существа).
+  // Волна 3 — сразу после роста: 3 клона (всего 4 существа), HP 3.
+  // Клон гибнет от одного удара и не трогает HP босса. Попадание в настоящего
+  // сразу убирает всех клонов и возвращает стандартное окно уязвимости.
+  var REPL_TIME = 0.95;
+
+  function bossMain() {
+    for (var i = 0; i < bugs.length; i++) if (bugs[i].boss) return bugs[i];
+    return null;
+  }
+
+  function bossClones() {
+    var out = [];
+    for (var i = 0; i < bugs.length; i++) if (bugs[i].role === 'clone') out.push(bugs[i]);
+    return out;
+  }
+
+  function cloneSpot(boss, idx, total) {
+    var bx = boss.x, by = boss.y;
+    var brad = collisionRadius(boss);
+    var base = Math.random() * Math.PI * 2;
+    for (var t = 0; t < 60; t++) {
+      var ang = base + idx * Math.PI * 2 / total + ((t % 9) - 4) * 0.16;
+      var rad = 88 + (t % 6) * 22 + Math.random() * 12;
+      var x = bx + Math.cos(ang) * rad;
+      var y = by + Math.sin(ang) * rad;
+      var edge = Math.max(28, brad + 2);
+      if (x < edge || y < edge || x > window.innerWidth - edge || y > window.innerHeight - edge) continue;
+      var p = { x: x, y: y };
+      if (obstacleBlocked(p, brad)) continue;
+      var near = 1e9;
+      for (var k = 0; k < bugs.length; k++) {
+        var dd = Math.hypot(bugs[k].x - x, bugs[k].y - y);
+        if (dd < near) near = dd;
+      }
+      if (near < Math.max(72, brad * 2.05)) continue;
+      return p;
+    }
+    var nav = window.BUGS.nav;
+    var q = nav && nav.randomPoint(bx, by, 80, 220, null, brad);
+    if (q) return q;
+    return randomPosAway();
+  }
+
+  function spawnBossClone(boss, idx, total) {
+    var c = window.BUGS.config.spawned.clone;
+    var b = spawnOne(c, 'clone', null, cloneSpot(boss, idx, total));
+    b.scale = boss.scale;
+    b.cloneWave = boss.boss.round;
+    b.el.classList.add('is-boss-clone');
+    // Признак для внимательных: анимация панциря клона повторяет босса
+    // с маленьким запозданием (те же duration/delay, сдвинутые на 0.14–0.22 с).
+    var bd = parseFloat(boss.el.style.getPropertyValue('--idle-delay')) || 0;
+    var bdur = parseFloat(boss.el.style.getPropertyValue('--idle-duration')) || 3;
+    b.el.style.setProperty('--idle-duration', bdur.toFixed(2) + 's');
+    b.el.style.setProperty('--idle-delay', (bd + 0.14 + idx * 0.04).toFixed(2) + 's');
+    place(b);
+    return b;
+  }
+
+  function startReplication(bug, count) {
+    var B = bug.boss;
+    if (!B) return;
+    B.phase = 'replicating';
+    B.repTimer = REPL_TIME;
+    B.repDur = REPL_TIME;
+    B.repCount = count;
+    B.repReady = false;
+    B.repDone = true; // клонирование в этой волне больше не повторится
+    B.scaleFrom = bug.scale;
+    bug.vx = 0; bug.vy = 0;
+    if (bug.el) {
+      bug.el.classList.remove('is-vulnerable', 'is-stunned', 'is-healing', 'is-crouching', 'is-airborne');
+      bug.el.classList.add('is-replicating');
+    }
+    if (bug.barsEl) bug.barsEl.classList.add('is-masked');
+    if (window.BUGS.behaviors.bossResetTrail) window.BUGS.behaviors.bossResetTrail();
+    shake(420);
+    flashScreen();
+    syncGoal();
+  }
+
+  // v47: после деления оригинал пересаживается в случайного клона, а клон
+  // занимает его прежнее место. Кто где стоял до деления — больше не подсказка.
+  function shuffleBossWithClone(boss) {
+    var list = bossClones();
+    if (!list.length) return null;
+    var pick = list[Math.floor(Math.random() * list.length)];
+    var bx = boss.x, by = boss.y;
+    boss.x = pick.x; boss.y = pick.y;
+    pick.x = bx; pick.y = by;
+    boss.vx = 0; boss.vy = 0;
+    pick.vx = 0; pick.vy = 0;
+    place(boss);
+    place(pick);
+    return pick;
+  }
+
+  function finishReplication(bug) {
+    var B = bug.boss;
+    if (!B) return;
+    B.repReady = false;
+    if (bug.el) bug.el.classList.remove('is-replicating');
+    var count = B.repCount || 0;
+    for (var i = 0; i < count; i++) spawnBossClone(bug, i, count);
+    if (count > 0) {
+      shuffleBossWithClone(bug);
+      // сбрасываем след старой позиции: клоны не должны бежать к прежнему месту
+      if (window.BUGS.behaviors.bossResetTrail) window.BUGS.behaviors.bossResetTrail();
+    }
+    window.BUGS.behaviors.bossStartWindow(bug);
+    updateBossBars(bug);
+    flashScreen();
+    syncGoal();
+  }
+
+
+  // v47: штраф показываем не попапом, а красной иконкой песочных часов и
+  // текстом прямо в месте взрыва клона (документ получает короткий float).
+  var PENALTY_HOURGLASS_SVG = '<svg class="bug-penalty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+    '<path d="M5 22h14"/><path d="M5 2h14"/>' +
+    '<path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/>' +
+    '<path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></svg>';
+
+  function penaltyPop(x, y) {
+    var pop = document.createElement('div');
+    pop.className = 'bug-penalty-pop';
+    pop.setAttribute('aria-hidden', 'true');
+    pop.style.left = Math.round(x) + 'px';
+    pop.style.top = Math.round(y) + 'px';
+    pop.innerHTML = PENALTY_HOURGLASS_SVG + '<span class="bug-penalty-text"></span>';
+    pop.lastChild.textContent = i18n().t('bugs.finale.penaltyToast', '+00:01.0');
+    document.body.appendChild(pop);
+    setTimeout(function () { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 1300);
+  }
+
+  function killBossClone(bug) {
+    if (!bug) return;
+    // v46: ошибочное попадание по клону = +1 сек к итоговому времени.
+    // Считаем строго один раз на копию: removeBug вызывается ниже синхронно,
+    // а флаг penaltyCounted страхует от повторного начисления анимацией.
+    if (!bug.penaltyCounted) {
+      bug.penaltyCounted = true;
+      var rt = state();
+      rt.wrongHits = (rt.wrongHits || 0) + 1;
+      rt.penaltyMs = (rt.penaltyMs || 0) + 1000;
+      penaltyPop(bug.x, bug.y);
+    }
+    particlesAt(bug.x, bug.y, bug.cfg.color, 16, 32);
+    removeBug(bug);
+    if (bossClones().length) return;
+    var b = bossMain();
+    if (!b || !b.boss) return;
+    if (b.barsEl) b.barsEl.classList.remove('is-masked');
+    if (b.boss.phase === 'vulnerable') window.BUGS.behaviors.bossStartWindow(b);
+    syncGoal();
+  }
+
+  function clearBossClones() {
+    var list = bossClones();
+    if (!list.length) return;
+    for (var i = 0; i < list.length; i++) {
+      particlesAt(list[i].x, list[i].y, list[i].cfg.color, 12, 28);
+      removeBug(list[i]);
+    }
+    var b = bossMain();
+    if (b && b.barsEl) b.barsEl.classList.remove('is-masked');
+    syncGoal();
+  }
+
+  function bossArmorHit(bug) {
+    if (!bug.el) return;
+    bug.el.classList.remove('is-blocked');
+    void bug.el.offsetWidth;
+    bug.el.classList.add('is-blocked');
+    gameTimeout(function () { if (bug.el) bug.el.classList.remove('is-blocked'); }, 300);
+  }
+
+  // завершение волны (3 попадания по настоящему боссу)
   function completeRound(bug) {
     var B = bug.boss;
     if (B.round >= 3) { explodeBoss(bug); return; }
     B.round++;
+    B.hp = 0;
+    B.failStreak = 0;
+    B.repDone = false; // новая волна — своё (одно) клонирование
     B.scaleTo = BOSS_SIZES[B.round - 1] / BOSS_BASE;
     updateBossBars(bug);
-    window.BUGS.behaviors.bossStartRecover(bug, true);
-    place(bug);
+    syncGoal();
+    // v48: с каждой новой волной число клонов = её номер. Волна 2 — 2 клона,
+    // волна 3 — сразу 3 клона после роста и сброса HP (раньше они ждали 2-го
+    // попадания, из-за чего начало волны 3 проходило без клонов).
+    startReplication(bug, B.round);
   }
 
   function explodeBoss(bug) {
@@ -705,13 +1563,13 @@ window.BUGS.overlay = (function () {
     bug.boss.growTimer = 0.3; // плавный рост до взрыва
     if (bug.barsEl) bug.barsEl.style.opacity = '0';
     // после плавного роста — вспышка + частицы + тряска, затем попап (не одновременно)
-    setTimeout(function () {
+    gameTimeout(function () {
       if (!layer) return;
       flashScreen();
       shake(300);
       particlesAt(bug.x, bug.y, bug.cfg.color, 26, 44);
       removeBug(bug);
-      setTimeout(function () {
+      gameTimeout(function () {
         if (layer) resolve('boss');
       }, 620);
     }, 360); // 0.3с роста + буфер
@@ -735,12 +1593,33 @@ window.BUGS.overlay = (function () {
 
   /* ---------- счётчик ---------- */
 
+  function syncNoteRows() {
+    if (!noteRows.length) return;
+    var caught = state().caught;
+    for (var i = 0; i < noteRows.length; i++) {
+      var nr = noteRows[i], on = caught.has(nr.id);
+      if (on === nr.on) continue;
+      nr.on = on;
+      nr.el.classList.toggle('is-caught', on);
+      nr.nameEl.textContent = i18n().name(nr.entry);
+      nr.el.setAttribute('aria-label', (on ? i18n().t('bugs.journal.caught', 'Caught') : i18n().t('bugs.journal.uncaught', 'Not caught')) + ': ' + i18n().name(nr.entry));
+      if (on) {
+        nr.el.classList.remove('is-fresh');
+        void nr.el.offsetWidth;
+        nr.el.classList.add('is-fresh');
+      } else {
+        nr.el.classList.remove('is-fresh');
+      }
+    }
+  }
+
   function updateCounter() {
     if (!counterEl) return;
     counterEl.textContent = state().caught.size + '/10';
     counterEl.classList.remove('bump');
     void counterEl.offsetWidth;
     counterEl.classList.add('bump');
+    syncNoteRows();
   }
 
   /* ---------- частицы ---------- */
@@ -800,21 +1679,151 @@ window.BUGS.overlay = (function () {
 
   /* ---------- жизненный цикл ---------- */
 
+  /* ---------- v49: интро перед охотой ---------- */
+
+  // Показываем блокнот по центру тем же ходом, что и итог (is-complete +
+  // bugs-complete: подъём rig, вуаль, пустой стол). Жуков ещё нет, игровой
+  // цикл не запущен, таймер стоит на 0.0s.
+  function showIntro() {
+    if (!hudEl || introActive) return;
+    introActive = true;
+    introLeaving = false;
+    if (hudEl.classList.contains('is-help-open')) setHelpOpen(false);
+    if (timerEl) timerEl.textContent = window.BUGS.formatTime(0);
+    if (counterEl) counterEl.textContent = '0/10';
+    // v51: при открытии игры блокнот уже в центре, без подъёма из угла.
+    // На время установки конечного состояния глушим transition rig/veil, затем
+    // снимаем подавление (свойства уже конечные, поэтому анимация не стартует).
+    document.body.classList.add('bugs-intro-instant');
+    hudEl.classList.add('is-complete', 'is-intro');
+    document.body.classList.add('bugs-intro');
+    publishHudZone();
+    document.body.classList.add('bugs-complete');
+    void hudEl.offsetWidth;
+    document.body.classList.remove('bugs-intro-instant');
+    if (introBtnEl) {
+      introBtnEl.disabled = false;
+      try { introBtnEl.focus({ preventScroll: true }); } catch (e) { introBtnEl.focus(); }
+    }
+  }
+
+  // Кнопка «[ НАЧАТЬ ОХОТУ ]»: блокнот плавно возвращается в угол (та же
+  // .bugs-replaying-механика, что и у «Ещё раз»), затем спавним жуков и стартуем.
+  function finishIntroOut() {
+    if (introTimer) { clearTimeout(introTimer); introTimer = null; }
+    introLeaving = false;
+    document.body.classList.remove('bugs-intro', 'bugs-complete', 'bugs-replaying');
+    if (hudEl) hudEl.classList.remove('is-complete', 'is-intro');
+    publishHudZone(); // HUD снова в углу: пересчитать гомографию листа под геймплей
+    spawn();
+    if (typeof onIntroStart === 'function') onIntroStart();
+  }
+
+  function beginIntroOut() {
+    if (!introActive || introLeaving) return;
+    introLeaving = true;
+    introActive = false;
+    if (introBtnEl) { introBtnEl.disabled = true; introBtnEl.blur(); }
+    if (introBackEl) introBackEl.disabled = true;
+    if (REDUCED) { finishIntroOut(); return; }
+    document.body.classList.add('bugs-replaying');
+    introTimer = setTimeout(finishIntroOut, 620);
+  }
+
+  // v40: «Ещё раз» не обрывает финальную сцену мгновенно. Сначала снимаем
+  // bugs-complete-состояние transform-а через .bugs-replaying: блокнот плавно
+  // едет обратно в угол, вуаль растворяется. Затем пересоздаём охоту (0/10).
+  function finishReplay() {
+    if (!replaying) return;
+    replaying = false;
+    if (replayTimer) { clearTimeout(replayTimer); replayTimer = null; }
+    if (typeof onRestart === 'function') onRestart();
+  }
+
+  function startReplay() {
+    if (replaying || !state().completed || typeof onRestart !== 'function') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onRestart();
+      return;
+    }
+    replaying = true;
+    document.body.classList.add('bugs-replaying');
+    replayTimer = setTimeout(finishReplay, 620); // CSS: transform .58s
+  }
+
   function setOnComplete(cb) { onComplete = cb; }
   function setOnExit(cb) { onExit = cb; }
+  function setOnRestart(cb) { onRestart = cb; }
+  function setOnIntroStart(cb) { onIntroStart = cb; }
+
+  // Итог ловли остаётся в оверлее: блокнот не закрываем и не показываем попап.
+  function complete(ms) {
+    if (!hudEl) return;
+    if (hudEl.classList.contains('is-help-open')) setHelpOpen(false);
+    state().completed = true;
+    resultTimeMs = ms || 0;
+    renderFinaleTimes();
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (timerEl) timerEl.textContent = window.BUGS.formatTime(totalTimeMs()); // v56: крупный таймер = итог со штрафами
+    if (counterEl) counterEl.textContent = '10/10';
+    if (objectiveEl) objectiveEl.textContent = i18n().t('bugs.journal.doneLine', 'The desk is now clean');
+    hudEl.classList.add('is-complete');
+    hudEl.classList.remove('is-folded', 'is-help-open');
+    swatting = false;
+    syncGoal();
+    // Сначала пересчитываем гомографию под выросший лист и центр группы,
+    // только потом включаем transform: так стартует переход из старой точки.
+    publishHudZone();
+    document.body.classList.add('bugs-complete');
+  }
 
   function destroy() {
-    document.body.classList.remove('bugs-active');
+    window.removeEventListener('resize', publishHudZone);
+    window.BUGS.hudZone = null;
+    document.documentElement.style.removeProperty('--bug-note-left');
+    document.documentElement.style.removeProperty('--bug-note-top');
+    document.documentElement.style.removeProperty('--bug-note-scale');
+    document.documentElement.style.removeProperty('--bug-goal-left');
+    document.documentElement.style.removeProperty('--bug-goal-top');
+    document.documentElement.style.removeProperty('--bug-goal-scale');
+    document.documentElement.style.removeProperty('--bug-hud-top');
+    document.documentElement.style.removeProperty('--bug-hud-left');
+    document.documentElement.style.removeProperty('--bug-hud-width');
+    document.documentElement.style.removeProperty('--bug-note-tf');
+    document.documentElement.style.removeProperty('--bug-note-art-left');
+    document.documentElement.style.removeProperty('--bug-note-art-top');
+    document.documentElement.style.removeProperty('--bug-note-art-width');
+    document.documentElement.style.removeProperty('--bug-note-art-height');
+    document.documentElement.style.removeProperty('--bug-rig-ox');
+    document.documentElement.style.removeProperty('--bug-rig-oy');
+    document.documentElement.style.removeProperty('--bug-rig-dx');
+    document.documentElement.style.removeProperty('--bug-rig-dy');
+    noteRows = [];
+    if (replayTimer) { clearTimeout(replayTimer); replayTimer = null; }
+    replaying = false;
+    if (introTimer) { clearTimeout(introTimer); introTimer = null; }
+    introActive = false; introLeaving = false;
+    clearGameTimers();
+    state().paused = false;
+    helpStartedAt = 0;
+    document.body.classList.remove('bugs-active', 'bugs-complete', 'bugs-replaying', 'bugs-help', 'bugs-intro');
     if (isLite() && window.__dustResume) window.__dustResume();
     if (layer) { layer.remove(); layer = null; }
+    objLayer = null;
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-    if (hudEl) { hudEl.remove(); hudEl = null; objectiveEl = null; exitEl = null; hudRowEl = null; counterEl = null; timerEl = null; }
+    if (hudEl) { hudEl.remove(); hudEl = null; objectiveEl = null; exitEl = null; againEl = null; hudRowEl = null; counterEl = null; timerEl = null; finaleTimesEl = null; }
+    introEl = null; introBtnEl = null; introBackEl = null; onIntroStart = null;
+    if (goalEl) { goalEl.remove(); goalEl = null; }
+    if (rigEl) { rigEl.remove(); rigEl = null; notebookArtEl = null; }
+    if (finaleVeilEl) { finaleVeilEl.remove(); finaleVeilEl = null; }
+    resultTimeMs = 0;
+    onRestart = null;
     if (aimEl) { aimEl.remove(); aimEl = null; }
     if (swatterEl) { swatterEl.remove(); swatterEl = null; }
     document.removeEventListener('mousedown', onMouseDown);
     document.removeEventListener('contextmenu', onContextMenu);
     swatting = false;
-    document.body.style.overflow = '';
+    restorePageScroll();
     for (var i = 0; i < bugs.length; i++) {
       if (bugs[i].barsEl) { bugs[i].barsEl.remove(); bugs[i].barsEl = null; }
     }
@@ -830,6 +1839,7 @@ window.BUGS.overlay = (function () {
   }
 
   function isActive() { return !!layer; }
+  function getBugs() { return bugs; }
 
   return {
     create: create,
@@ -838,6 +1848,14 @@ window.BUGS.overlay = (function () {
     destroy: destroy,
     setOnComplete: setOnComplete,
     setOnExit: setOnExit,
-    isActive: isActive
+    setOnRestart: setOnRestart,
+    setOnIntroStart: setOnIntroStart,
+    showIntro: showIntro,
+    complete: complete,
+    closeHelp: closeHelp,
+    isActive: isActive,
+    getBugs: getBugs,
+    randomPosAway: randomPosAway, // для телепорта sleeper: только связная доступная зона
+    collisionRadius: collisionRadius
   };
 })();

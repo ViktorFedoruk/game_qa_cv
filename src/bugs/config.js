@@ -20,7 +20,10 @@ window.BUGS.config = {
   // Спавненные «дети» (визуально как tiny; nameKey задаёт имя из bugs.names.*):
   spawned: {
     half:  { id: 'tiny', nameKey: 'half',  severity: 'minor', color: '#3B82F6', size: 0.9, shape: 'antennae', behavior: 'idle' },
-    extra: { id: 'tiny', nameKey: 'extra', severity: 'minor', color: '#3B82F6', size: 0.9, shape: 'antennae', behavior: 'idle' }
+    extra: { id: 'tiny', nameKey: 'extra', severity: 'minor', color: '#3B82F6', size: 0.9, shape: 'antennae', behavior: 'idle' },
+    // v45: клон настоящего босса. Тот же силуэт, цвет и размер (масштаб — как у оригинала),
+    // но своё поведение bossClone: гибнет с одного удара и не трогает HP босса.
+    clone: { id: 'bossClone', nameKey: 'boss', severity: 'critical', color: '#EF4444', size: 1.4, shape: 'horns', behavior: 'bossClone' }
   },
   byId: function (id) {
     for (var i = 0; i < this.bugs.length; i++) if (this.bugs[i].id === id) return this.bugs[i];
@@ -28,14 +31,17 @@ window.BUGS.config = {
   }
 };
 
-// Общий хелпер форматирования времени (используется overlay и popup).
+// v56: единый формат всех таймеров пасхалки — MM:SS.d (00:08.4, 03:04.0).
 window.BUGS.formatTime = function (ms) {
-  var total = ms / 1000;
-  var m = Math.floor(total / 60);
-  var s = total - m * 60;
-  if (m > 0) return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
-  return s.toFixed(1) + 's';
+  var tenths = Math.max(0, Math.round((ms || 0) / 100));
+  var m = Math.floor(tenths / 600);
+  var s = Math.floor(tenths / 10) % 60;
+  var d = tenths % 10;
+  return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s + '.' + d;
 };
+
+// Совместимый алиас: раньше итоговая таблица показывала mm:ss без десятых.
+window.BUGS.formatClock = window.BUGS.formatTime;
 
 // i18n-хелпер: имена/тосты берутся из window.__I18N__ по текущему языку.
 window.BUGS.i18n = (function () {

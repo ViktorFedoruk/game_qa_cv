@@ -8,6 +8,7 @@ window.BUGS.popup = (function () {
   var el = null;
   var opts = null;
   var lastFocus = null;
+  var savedBodyOverflow = null;
 
   function i18n() { return window.BUGS.i18n; }
 
@@ -88,7 +89,7 @@ window.BUGS.popup = (function () {
     // строки перечитываем при каждом открытии (язык мог смениться между заходами)
     var t = i18n().t;
     el.querySelector('.bug-popup-close').setAttribute('aria-label', t('bugs.popup.close', 'Close'));
-    el.querySelector('.bug-popup-title').textContent = t('bugs.popup.title', 'All 10 bugs caught');
+    el.querySelector('.bug-popup-title').textContent = t('bugs.popup.title', 'Bugs in the Portfolio: 10 of 10 caught');
     el.querySelector('.bug-popup-phrase').textContent = t('bugs.popup.phrase', '');
     el.querySelector('.bug-popup-secret').textContent = t('bugs.popup.secret', '');
     el.querySelector('[data-action="download"]').textContent = t('bugs.popup.download', 'Download CV');
@@ -117,6 +118,10 @@ window.BUGS.popup = (function () {
     });
 
     el.classList.add('active');
+    if (!savedBodyOverflow) savedBodyOverflow = {
+      value: document.body.style.getPropertyValue('overflow'),
+      priority: document.body.style.getPropertyPriority('overflow')
+    };
     document.body.style.overflow = 'hidden';
     var first = el.querySelector('.bug-popup-primary');
     if (first) first.focus();
@@ -125,7 +130,11 @@ window.BUGS.popup = (function () {
   function close(silent) {
     if (!el) return;
     el.classList.remove('active');
-    document.body.style.overflow = '';
+    if (savedBodyOverflow) {
+      if (savedBodyOverflow.value) document.body.style.setProperty('overflow', savedBodyOverflow.value, savedBodyOverflow.priority);
+      else document.body.style.removeProperty('overflow');
+      savedBodyOverflow = null;
+    }
     if (lastFocus && lastFocus.focus && !silent) lastFocus.focus();
     if (!silent && opts && opts.onDone) opts.onDone();
   }

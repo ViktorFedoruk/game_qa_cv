@@ -11,7 +11,12 @@ window.BUGS.state = (function () {
     startTime: null,
     triggerFired: false,
     popupShown: false,
-    layerActive: false
+    layerActive: false,
+    completed: false,
+    paused: false,      // v43: подсказка (?): таймер и цикл стоят
+    intro: false,       // v49: экран интро до старта охоты (жуков ещё нет)
+    wrongHits: 0,       // v46: ошибочные попадания по клонам (для итогов)
+    penaltyMs: 0        // v46: штраф +1000 мс за каждый уничтоженный клон
   };
 
   // Сброс рантайма (ESC / новое прохождение).
@@ -21,6 +26,11 @@ window.BUGS.state = (function () {
     runtime.triggerFired = false;
     runtime.popupShown = false;
     runtime.layerActive = false;
+    runtime.completed = false;
+    runtime.paused = false;
+    runtime.intro = false;
+    runtime.wrongHits = 0;
+    runtime.penaltyMs = 0;
   }
 
   return {

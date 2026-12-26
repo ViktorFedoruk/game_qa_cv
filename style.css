@@ -353,6 +353,28 @@ html.perf-lite .bugs-active .cursor-glow{ display:none !important; }
 }
 .avatar-image:hover { border-color: rgba(255, 255, 255, .4); }
 
+/* Нативная кнопка вокруг picture: без неё по роли avatar-image было img role=button. */
+.avatar-button {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: 0;
+    cursor: zoom-in;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.avatar-button:focus-visible {
+    outline: 3px solid var(--spec-2);
+    outline-offset: 5px;
+    border-radius: 50%;
+}
+
 .hero-stats {
     flex-direction: column;
     gap: 8px;
@@ -1071,7 +1093,7 @@ border-radius:0;}
 /* правка: анимация волны не должна перебивать :hover */
 
 /* просмотр аватара */
-#hero .avatar-container:focus-visible{ outline: 1px solid rgba(103,232,249,.6); outline-offset: 6px; border-radius: 50%; }
+#hero .avatar-button:focus-visible{ outline: 1px solid rgba(103,232,249,.6); outline-offset: 6px; border-radius: 50%; }
 .main-nav, .language-switcher, .site-header{ transition: opacity .3s ease; }
 
 /* редизайн просмотра аватара: полноформат из миниатюры */
@@ -2315,13 +2337,13 @@ html.fx-no-spot #projects .project-banner .fx-spot{ display:none !important; }
 
     /* Сохраняем видимый фокус в верхней части hero-карточки (аватар, стат-пилюли, кнопки):
        выносим интерактивные элементы выше декор-слоёв .glass и задаём явное кольцо фокуса */
-    .hero-card .avatar-image,
+    .hero-card .avatar-button,
     .hero-card .stat-pill,
     .hero-card .btn {
         position: relative;
         z-index: 1;
     }
-    .hero-card .avatar-image:focus-visible {
+    .hero-card .avatar-button:focus-visible {
         outline: 3px solid var(--spec-2);
         outline-offset: 5px;
         border-radius: 50%;

@@ -1,5 +1,5 @@
 // src/bugs/bugs.js
-// Точка входа пасхалки «Жуки в контактах» (desktop only, ≥1024px).
+// Точка входа пасхалки «Баги в портфолио» (desktop only, ≥1024px).
 // Загружается последним среди src/bugs/*.js и читает window.BUGS.*.
 window.BUGS = window.BUGS || {};
 
@@ -7,13 +7,13 @@ window.BUGS.entry = (function () {
   'use strict';
 
   var DESKTOP_MQ = '(min-width: 1024px)';
-  var APPEAR_MS = 2000;   // задержка появления триггера после входа в контакты
+  var APPEAR_MS = 2000;   // задержка появления триггера после входа в карточку сайта
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // тихий режим (perf-lite): включается/снимается классом на <html> (auto-lite, ?lite=1)
   function isLite() { return document.documentElement.classList.contains('perf-lite'); }
 
-  var contacts = null;
+  var siteCard = null;
   var trigger = null;
   var rafId = null;
   var loopTimer = null;
@@ -28,18 +28,19 @@ window.BUGS.entry = (function () {
   var overlay = window.BUGS.overlay;
   var toasts = window.BUGS.toasts;
   var popup = window.BUGS.popup;
-  var secret = window.BUGS.secret;
 
   function init() {
     if (!window.matchMedia(DESKTOP_MQ).matches) return; // §12
-    contacts = document.getElementById('contact');
-    if (!contacts) return;
+    siteCard = document.getElementById('siteCard');
+    if (!siteCard) return;
 
     // Состояние сессионное: при перезагрузке страницы пасхалка
     // сбрасывается и доступна заново (триггер показывается снова).
     setupTrigger();
+    setupCardClick();
     setupCursor();
     setupObserver();
+    setupPathSync();
     setupGlobalKeys();
     armAppear();
   }
@@ -67,21 +68,35 @@ window.BUGS.entry = (function () {
         '</span>' +
       '</span>';
     trigger.addEventListener('click', startGame); // <button> нативно ловит Enter/Space → click
-    // Размещаем возле карточки доступности (или в секции контактов как фолбэк).
-    var host = contacts.querySelector('.availability-card') || contacts;
-    host.appendChild(trigger);
+    // Триггер живёт внутри карточки сайта: жук ходит по её верхнему ребру.
+    siteCard.appendChild(trigger);
+  }
+
+  // Клик по карточке сайта запускает игру, когда жук уже вылез. Ссылок и других
+  // интерактивных элементов в карточке нет; <button> триггера обрабатывает себя сам.
+  function setupCardClick() {
+    siteCard.addEventListener('click', function (e) {
+      if (!trigger || !trigger.classList.contains('show')) return;
+      if (e.target && e.target.closest && e.target.closest('a, button, input, textarea, select, label, summary')) return;
+      startGame();
+    });
   }
 
   function showTrigger() {
     if (state.runtime.layerActive || state.runtime.popupShown) return;
     if (!inView) return;
     if (trigger) {
-      trigger.setAttribute('aria-label', window.BUGS.i18n.t('bugs.trigger', 'Secret bug'));
+      trigger.setAttribute('aria-label', window.BUGS.i18n.t('bugs.trigger', 'Secret bug: open the “Bugs in the Portfolio” game'));
       trigger.classList.add('show');
+      siteCard.classList.add('bugs-ready');
+      placeTrigger();
       startTriggerAnim();
       if (returnFocusOnShow) {
         returnFocusOnShow = false;
-        trigger.focus({ preventScroll: true });
+        // visibility переключается вместе с классом .show: фокусируем после пересчёта стилей
+        setTimeout(function () {
+          if (trigger && trigger.classList.contains('show')) trigger.focus({ preventScroll: true });
+        }, 30);
       }
     }
   }
@@ -91,21 +106,51 @@ window.BUGS.entry = (function () {
       trigger.classList.remove('show');
       stopTriggerAnim();
     }
+    if (siteCard) siteCard.classList.remove('bugs-ready');
   }
 
-  /* ---------- процедурная анимация триггера ---------- */
+  /* ---------- триггер ходит по верхнему ребру карточки сайта ---------- */
+
+  var TRIGGER_PAD = 14;     // насколько силуэт выступает за край карточки
+  var TRIGGER_SPEED = 46;   // px/с, спокойный шаг по верхнему ребру
 
   var trig = {
     rafId: null,
     timerId: null,
     lastT: 0,
-    x: 0, y: 0, rot: 0,
-    tx: 0, ty: 0, trot: 0,
-    timer: 0,
+    x: 0,                    // позиция вдоль верхнего ребра
+    dir: 1,                  // 1: слева направо, -1: обратно
     squatting: false,
     squatTimer: 0,
     squatCooldown: 5
   };
+
+  function triggerPath() {
+    var tw = trigger.offsetWidth || 34;
+    var th = trigger.offsetHeight || 34;
+    var left = -TRIGGER_PAD;
+    var top = -TRIGGER_PAD;
+    var right = siteCard.clientWidth - tw + TRIGGER_PAD;
+    return { left: left, top: top, maxX: Math.max(1, right - left) };
+  }
+
+  // Голова всегда смотрит вверх, поэтому по сторонам жук не разворачивается.
+  function placeTrigger() {
+    if (!trigger) return;
+    var g = triggerPath();
+    if (trig.x > g.maxX) trig.x = g.maxX;
+    trigger.style.transform =
+      'translate(' + (g.left + trig.x).toFixed(1) + 'px,' + g.top.toFixed(1) + 'px)';
+  }
+
+  function setupPathSync() {
+    function resync() {
+      if (!trigger || !trigger.classList.contains('show')) return;
+      placeTrigger();
+    }
+    window.addEventListener('resize', resync);
+    if (window.ResizeObserver) new ResizeObserver(resync).observe(siteCard);
+  }
 
   function startTriggerAnim() {
     // Процедурный цикл (ходьба/приседания) живёт, пока триггер показан (.show),
@@ -119,9 +164,8 @@ window.BUGS.entry = (function () {
   function stopTriggerAnim() {
     if (trig.rafId) { cancelAnimationFrame(trig.rafId); trig.rafId = null; }
     if (trig.timerId) { clearTimeout(trig.timerId); trig.timerId = null; }
-    trig.x = trig.y = trig.rot = 0;
-    trig.tx = trig.ty = trig.trot = 0;
-    trig.timer = 0;
+    trig.x = 0;
+    trig.dir = 1;
     trig.squatting = false;
     trig.squatTimer = 0;
     trig.squatCooldown = 5;
@@ -157,8 +201,6 @@ window.BUGS.entry = (function () {
   function updateTrigger(dt) {
     if (!trigger) return;
 
-    var k = 1 - Math.exp(-3 * dt);
-
     if (trig.squatting) {
       // приседание: стоим на месте, тело и ножки анимирует CSS-класс
       trig.squatTimer -= dt;
@@ -168,19 +210,12 @@ window.BUGS.entry = (function () {
         trigger.classList.remove('is-squatting');
       }
     } else {
-      // ходьба: дрейф к случайной точке, ножки перебираются (CSS)
-      trig.timer -= dt;
-      if (trig.timer <= 0) {
-        trig.timer = 1 + Math.random() * 0.6;
-        trig.tx = Math.random() * 38 - 36;   // -36..2px (больше влево, вглубь карточки)
-        trig.ty = Math.random() * 16 - 6;    // -6..10px (лёгкий bob)
-        trig.trot = Math.random() * 12 - 6;  // -6..6° (мелкое покачивание)
-      }
-      trig.x += (trig.tx - trig.x) * k;
-      trig.y += (trig.ty - trig.y) * k;
-      trig.rot += (trig.trot - trig.rot) * k;
+      // ходьба только по верхнему ребру; ножки перебираются через CSS
+      var g = triggerPath();
+      trig.x += TRIGGER_SPEED * trig.dir * dt;
+      if (trig.x >= g.maxX) { trig.x = g.maxX; trig.dir = -1; }
+      else if (trig.x <= 0) { trig.x = 0; trig.dir = 1; }
 
-      // запускаем серию приседаний
       trig.squatCooldown -= dt;
       if (trig.squatCooldown <= 0) {
         trig.squatting = true;
@@ -189,8 +224,7 @@ window.BUGS.entry = (function () {
       }
     }
 
-    trigger.style.transform =
-      'translate(' + trig.x.toFixed(1) + 'px,' + trig.y.toFixed(1) + 'px) rotate(' + trig.rot.toFixed(1) + 'deg)';
+    placeTrigger();
   }
 
   /* ---------- ввод / наблюдатели ---------- */
@@ -208,14 +242,14 @@ window.BUGS.entry = (function () {
       var nowVisible = entries[0].isIntersecting;
       if (nowVisible) {
         inView = true;
-        armAppear(); // вошли в контакты — запускаем таймер появления
+        armAppear(); // карточка сайта в кадре — запускаем таймер появления
       } else {
         inView = false;
         clearAppear();
         hideTrigger();
       }
     }, { threshold: 0.1 });
-    observer.observe(contacts);
+    observer.observe(siteCard);
   }
 
   function setupGlobalKeys() {
@@ -223,6 +257,11 @@ window.BUGS.entry = (function () {
       if (e.key !== 'Escape') return;
       if (state.runtime.popupShown) { popup.close(); return; }
       if (state.runtime.layerActive) {
+        // v43: при открытой подсказке Esc сначала закрывает её (снимает паузу).
+        if (state.runtime.paused && window.BUGS.overlay.closeHelp) {
+          window.BUGS.overlay.closeHelp();
+          return;
+        }
         exitGame();
       }
     });
@@ -266,44 +305,64 @@ window.BUGS.entry = (function () {
 
   /* ---------- игровой цикл ---------- */
 
-  function startGame() {
+  function startGame(opts) {
     if (state.runtime.layerActive) return;
     hideTrigger();
     clearAppear();
     state.resetRuntime();
-    state.runtime.startTime = performance.now();
     state.runtime.triggerFired = true;
     state.runtime.layerActive = true;
+    var withIntro = !(opts && opts.skipIntro); // v55: «Ещё раз» идёт без интро
+    state.runtime.intro = withIntro; // v49: при входе с сайта сначала интро в центре, жуков ещё нет
 
     overlay.create();
     lockBackground(true);
-    overlay.spawn();
     overlay.setOnComplete(onComplete);
     overlay.setOnExit(exitGame);
-    toasts.hint(window.BUGS.i18n.t('bugs.hint', 'Catch all the bugs · ESC to exit'));
+    overlay.setOnRestart(restart);
+    overlay.setOnIntroStart(beginHunt);
+    if (withIntro) {
+      overlay.showIntro();
+    } else {
+      // v55: после «Ещё раз» интро не показываем — сразу спавним жуков и таймер.
+      overlay.spawn();
+      startHunt();
+    }
+  }
 
+  function startHunt() {
+    state.runtime.intro = false;
+    state.runtime.startTime = performance.now();
     startLoop();
+  }
+
+  // v49: старт охоты после нажатия «[ НАЧАТЬ ОХОТУ ]» и возврата блокнота в угол.
+  // Таймер стартует именно здесь, а не в момент открытия интро.
+  function beginHunt() {
+    if (!state.runtime.intro) return;
+    startHunt();
   }
 
   function onComplete() {
     stopLoop();
     var elapsed = performance.now() - state.runtime.startTime;
-    overlay.destroy();
-    state.runtime.layerActive = false;
-    state.runtime.popupShown = true;
-    popup.open(elapsed, { onDone: finish, onRestart: restart });
+    state.runtime.completed = true;
+    // не уничтожаем оверлей: итог остаётся в блокноте, без отдельного экрана
+    overlay.complete(elapsed);
   }
 
   function finish() {
     state.runtime.popupShown = false;
     lockBackground(false);
-    secret.show(contacts);
     armAppear(); // даём перезапустить пасхалку после завершения
   }
 
   function restart() {
-    state.runtime.popupShown = false;
-    startGame();
+    if (!state.runtime.completed) return;
+    stopLoop();
+    overlay.destroy();
+    state.resetRuntime();
+    startGame({ skipIntro: true }); // v55: повторная игра — без интро
   }
 
   function startLoop() {
@@ -335,10 +394,12 @@ window.BUGS.entry = (function () {
     if (!state.runtime.layerActive) return;
     var dt = lastT ? Math.min(50, t - lastT) / 1000 : 1 / 60;
     lastT = t;
-    if (!document.hidden) {
+    if (!document.hidden && !state.runtime.paused) { // v43: на подсказке — пауза
       overlay.step(dt, cursor);
     }
-    if (state.runtime.layerActive) scheduleLoopNext();
+    // После последней поимки layerActive ещё true (оверлей с итогом открыт),
+    // но цикл продолжать нельзя: иначе он снова запланирует сам себя.
+    if (state.runtime.layerActive && !state.runtime.completed) scheduleLoopNext();
   }
 
   if (document.readyState === 'loading') {

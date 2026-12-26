@@ -105,10 +105,11 @@ button{font:inherit}
 .vd-theme-btn:hover{background:rgba(255,255,255,.08);border-color:var(--accent-2)}
 [data-theme=light] .vd-theme-btn:hover{background:#fff}
 .vd-theme-btn svg{width:18px;height:18px}
-.vd-theme-btn .vd-sun{display:none}
-.vd-theme-btn .vd-moon{display:block}
-[data-theme=light] .vd-theme-btn .vd-sun{display:block}
-[data-theme=light] .vd-theme-btn .vd-moon{display:none}
+/* Иконка показывает ДЕЙСТВИЕ: солнце — перейти на светлую (из тёмной), луна — на тёмную (из светлой). */
+.vd-theme-btn .vd-sun{display:block}
+.vd-theme-btn .vd-moon{display:none}
+[data-theme=light] .vd-theme-btn .vd-sun{display:none}
+[data-theme=light] .vd-theme-btn .vd-moon{display:block}
 .vd-server{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:45px;height:30px;white-space:nowrap;min-width:0}
 .vd-flag{display:inline-block;width:19px;height:13px;border-radius:2.5px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;background:linear-gradient(to bottom,#1b1b1b 33.33%,#d80621 33.33% 66.66%,#ffce00 66.66%)}
 .vd-flag.vd-flag-pl{background:linear-gradient(to bottom,#f4f4f4 50%,#d4213d 50%)}

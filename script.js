@@ -17,6 +17,37 @@
         set(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* ignore */ } }
     };
 
+    // Один снапшот до блокировки: возвращаем и значение, и !important-приоритет.
+    // Раньше модалки/игра очищали inline overflow в '' и затирали исходный стиль.
+    function createScrollLock() {
+        var saved = null;
+        function put(el, prop, value, priority) {
+            if (value) el.style.setProperty(prop, value, priority || '');
+            else el.style.removeProperty(prop);
+        }
+        return function (on) {
+            if (on) {
+                if (!saved) saved = {
+                    bodyOverflow: document.body.style.getPropertyValue('overflow'),
+                    bodyOverflowPrio: document.body.style.getPropertyPriority('overflow'),
+                    rootOverflow: document.documentElement.style.getPropertyValue('overflow'),
+                    rootOverflowPrio: document.documentElement.style.getPropertyPriority('overflow'),
+                    bodyPad: document.body.style.getPropertyValue('padding-right'),
+                    bodyPadPrio: document.body.style.getPropertyPriority('padding-right')
+                };
+                var sb = window.innerWidth - document.documentElement.clientWidth;
+                if (sb > 0) document.body.style.paddingRight = sb + 'px';
+                document.body.style.overflow = 'hidden';
+                document.documentElement.style.overflow = 'hidden';
+            } else if (saved) {
+                put(document.body, 'overflow', saved.bodyOverflow, saved.bodyOverflowPrio);
+                put(document.documentElement, 'overflow', saved.rootOverflow, saved.rootOverflowPrio);
+                put(document.body, 'padding-right', saved.bodyPad, saved.bodyPadPrio);
+                saved = null;
+            }
+        };
+    }
+
     init();
 
     function init() {
@@ -881,11 +912,12 @@
 
     function setupAvatarOverlay() {
         const avatar = document.querySelector('.avatar-image');
+        const avatarButton = document.querySelector('.avatar-button');
         const overlay = document.getElementById('avatarOverlay');
         const overlayImage = document.getElementById('overlayImage');
         const closeBtn = document.getElementById('overlayClose');
         const backdrop = document.querySelector('.overlay-backdrop');
-        if (!avatar || !overlay || !overlayImage || !closeBtn || !backdrop) return;
+        if (!avatar || !avatarButton || !overlay || !overlayImage || !closeBtn || !backdrop) return;
 
         // Entrance fade once loaded. Только если первый кадр ещё не показан: при progressive-загрузке
         // (critical CSS + LQIP) аватар уже виден, и повторный fade в конце загрузки = мигание + поздняя LCP-запись.
@@ -968,18 +1000,7 @@
             frame.style.height = r.h + 'px';
         }
 
-        function lockScroll(on) {
-            if (on) {
-                var sb = window.innerWidth - document.documentElement.clientWidth;
-                if (sb > 0) document.body.style.paddingRight = sb + 'px';
-                document.body.style.overflow = 'hidden';
-                document.documentElement.style.overflow = 'hidden';
-            } else {
-                document.body.style.overflow = '';
-                document.documentElement.style.overflow = '';
-                document.body.style.paddingRight = '';
-            }
-        }
+        var lockScroll = createScrollLock();
 
         function open() {
             lastFocus = document.activeElement;
@@ -989,7 +1010,14 @@
             // подложка сразу непрозрачная и без CSS-перехода: гаснет только вручную, в такт морфу
             backdrop.style.transition = 'none';
             backdrop.style.opacity = '1';
+            // Аудит: visibility переключается переходом; если focus() в этом же тике не сработал,
+            // повторяем после начала показа слоя — иначе фокус остаётся на body и Escape не работает.
             closeBtn.focus();
+            if (document.activeElement !== closeBtn) {
+                setTimeout(function () {
+                    if (overlay.classList.contains('active')) closeBtn.focus();
+                }, 40);
+            }
             stopAnims();
             clearTimeout(inertTimer);
 
@@ -1054,8 +1082,6 @@
             frame.style.clipPath = '';
             frame.style.boxShadow = 'none';
 
-            if (lastFocus && lastFocus.focus) lastFocus.focus();
-
             frame.style.opacity = '1';
             var anim = frame.animate([
                 { transform: 'translate3d(0,0,0) scale(1)' },
@@ -1083,6 +1109,8 @@
             requestAnimationFrame(function () {
                 lockScroll(false);
                 setBackgroundInert(false);
+                // Возвращаем фокус после снятия inert: до этого focus() по кнопке в mainContent игнорируется.
+                if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
             });
 
 
@@ -1098,13 +1126,7 @@
             }).catch(function () {});
         }
 
-        avatar.addEventListener('click', open);
-        avatar.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                open();
-            }
-        });
+        avatarButton.addEventListener('click', open);
 
         closeBtn.addEventListener('click', close);
         backdrop.addEventListener('click', close);
@@ -1154,18 +1176,7 @@
         let lastFocus = null;
         var focusTimer = 0;
 
-        function lockScroll(on) {
-            if (on) {
-                var sb = window.innerWidth - document.documentElement.clientWidth;
-                if (sb > 0) document.body.style.paddingRight = sb + 'px';
-                document.body.style.overflow = 'hidden';
-                document.documentElement.style.overflow = 'hidden';
-            } else {
-                document.body.style.overflow = '';
-                document.documentElement.style.overflow = '';
-                document.body.style.paddingRight = '';
-            }
-        }
+        var lockScroll = createScrollLock();
 
         function setBackgroundInert(inert) {
             const main = document.getElementById('mainContent');
