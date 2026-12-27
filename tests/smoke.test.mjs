@@ -55,6 +55,7 @@ test('smoke: аватар — настоящая кнопка, Enter/Escape и �
   await page.key('Enter');
   await waitFor(async () => page.ev('document.getElementById("avatarOverlay").classList.contains("active")'), { message: 'avatar opened by Enter' });
   await waitFor(async () => page.ev('document.body.style.getPropertyValue("overflow") === "hidden"'), { message: 'avatar scroll lock applied after image starts' });
+  await waitFor(async () => page.ev('document.getElementById("avatarOverlay").contains(document.activeElement)'), { message: 'focus inside overlay' });
   await page.key('Escape');
   await waitFor(async () => page.ev('!document.getElementById("avatarOverlay").classList.contains("active")'), { message: 'avatar closed by Escape' });
   await waitFor(async () => page.ev('document.body.style.getPropertyValue("overflow") === "clip"'), { message: 'avatar overflow restored' });
