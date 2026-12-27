@@ -17,8 +17,9 @@ import { fileURLToPath } from 'node:url';
  *   70-lite        — html.perf-lite, ?fx=none, ?bg=baked, ?scroll=native
  *   80-print       — печать/PDF (последний слой)
  *
- * Запуск: node scripts/build-css.mjs            → style.css
- *         node scripts/build-css.mjs <out.css>  → альтернативный путь (для стенда/проверок)
+ * Запуск: node scripts/build-css.mjs             → style.css
+ *         node scripts/build-css.mjs --check     → read-only сверка style.css (exit 1 при расхождении)
+ *         node scripts/build-css.mjs <out.css>   → альтернативный путь (для стенда/проверок)
  * Руками style.css не править.
  */
 
@@ -37,8 +38,20 @@ const MODULES = [
   '80-print.css',
 ];
 
-const outArg = process.argv[2];
-const outPath = outArg ? resolve(process.cwd(), outArg) : resolve(root, 'style.css');
+const args = process.argv.slice(2);
+let check = false;
+let outArg = null;
+function usage() { console.log('Использование: node scripts/build-css.mjs [--check | <out.css>]'); }
+function fail(message) { console.error('build-css: ' + message); usage(); process.exit(1); }
+for (const arg of args) {
+  if (arg === '--check') { if (check) fail('--check указан дважды'); check = true; }
+  else if (arg === '--help' || arg === '-h') { usage(); process.exit(0); }
+  else if (arg.startsWith('-')) fail('неизвестный аргумент: ' + arg);
+  else if (outArg === null) outArg = arg;
+  else fail('лишний аргумент: ' + arg);
+}
+if (check && outArg !== null) fail('--check не сочетается с путём выходного файла');
+const outPath = outArg !== null ? resolve(process.cwd(), outArg) : resolve(root, 'style.css');
 
 const parts = [];
 const included = [];
@@ -59,5 +72,27 @@ for (const mod of MODULES) {
 const banner = '/* style.css — СГЕНЕРИРОВАННЫЙ ФАЙЛ. Не править руками: правки — в src/styles/*.css, затем node scripts/build-css.mjs.\n' +
   '   Слои: ' + included.join(' → ') + ' */';
 const out = banner + '\n\n' + parts.join('\n\n') + '\n';
-writeFileSync(outPath, out, 'utf8');
-console.log('style.css written:', outPath, '|', out.length, 'bytes |', included.length, 'модулей');
+
+if (check) {
+  // Read-only: весь ожидаемый текст уже посчитан в памяти; на диск ничего не пишем.
+  const target = resolve(root, 'style.css');
+  const actual = existsSync(target) ? readFileSync(target, 'utf8') : null;
+  if (actual === out) {
+    console.log('style.css: OK (актуален, ' + out.length + ' bytes)');
+  } else {
+    console.error('style.css: MISMATCH — не совпадает со сборкой из src/styles.');
+    if (actual === null) console.error('  файл отсутствует: ' + target);
+    else {
+      const al = actual.split(/\r?\n/), el = out.split(/\n/);
+      let i = 0; while (i < al.length && i < el.length && al[i] === el[i]) i++;
+      console.error('  первое отличие: строка ' + (i + 1));
+      console.error('  ожидалось: ' + JSON.stringify((el[i] || '').slice(0, 180)));
+      console.error('  сейчас:   ' + JSON.stringify((al[i] || '').slice(0, 180)));
+    }
+    console.error('  Запустите: node scripts/build-css.mjs (или npm run build:css)');
+    process.exitCode = 1;
+  }
+} else {
+  writeFileSync(outPath, out, 'utf8');
+  console.log('style.css written:', outPath, '|', out.length, 'bytes |', included.length, 'модулей');
+}

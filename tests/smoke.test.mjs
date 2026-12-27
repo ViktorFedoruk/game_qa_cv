@@ -31,6 +31,7 @@ async function startHunt() {
 
 const candidateExpr = 'JSON.stringify(Array.from(document.querySelectorAll(".bug")).map(function(b){var r=b.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;var e=document.elementFromPoint(x,y);return {id:b.dataset.id,role:b.dataset.role||"normal",boss:b.classList.contains("bug-boss"),vul:b.classList.contains("is-vulnerable"),x:x,y:y,pe:getComputedStyle(b).pointerEvents,op:getComputedStyle(b).opacity,top:!!(e&&(e===b||b.contains(e))),caught:window.BUGS.state.runtime.caught.has(b.dataset.id)};}))';
 const snapshotExpr = 'JSON.stringify((function(){var r=window.BUGS.state.runtime;return {size:r.caught.size,completed:!!r.completed,layerActive:r.layerActive};})())';
+const imageEntries = 'JSON.stringify(performance.getEntriesByType("resource").filter(function(e){return e.name.indexOf("bugs-game-")>=0}).map(function(e){return e.name.split("/").pop()}))';
 
 test('smoke: лендинг, навигация и переключение языка работают', async () => {
   assert.equal(await page.ev('document.documentElement.lang'), 'ru');
@@ -150,4 +151,96 @@ test('smoke: полный проход 10/10, «Ещё раз» и повтор�
   await page.ev('document.body.style.removeProperty("overflow")');
   assert.deepEqual(page.exceptions, [], 'JS exceptions: ' + page.exceptions.join(' | '));
   assert.deepEqual(page.consoleErrors, [], 'console errors: ' + page.consoleErrors.join(' | '));
+});
+
+test('smoke: без взаимодействия игровые webp не грузятся; приближение карточки запускает preload один раз', async () => {
+  assert.equal(await page.ev('window.__BUGS_PRELOAD__.state'), 'idle');
+  assert.deepEqual(await page.evj(imageEntries), []);
+  await page.ev('window.__deckGoTo(5)');
+  await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "done"'), { timeout: 12000, message: 'preload after approaching game card' });
+  const first = await page.evj(imageEntries);
+  assert.equal(first.length, 3); assert.equal(new Set(first).size, 3);
+  for (const n of ['bugs-game-notebook-devdesk.webp', 'bugs-game-backdrop-devdesk-empty.webp', 'bugs-game-foreground-devdesk-empty.webp']) assert.ok(first.includes(n), n);
+  const started = await page.ev('window.__BUGS_PRELOAD__.startedAt');
+  await page.ev('window.__deckGoTo(0)'); await sleep(150); await page.ev('window.__deckGoTo(5)'); await sleep(500);
+  assert.equal((await page.evj(imageEntries)).length, 3, 'повторные IO не создают дубли запросов');
+  assert.equal(await page.ev('window.__BUGS_PRELOAD__.startedAt'), started);
+  assert.equal(await page.ev('window.__BUGS_PRELOAD__.loaded'), 3);
+});
+
+test('smoke: hover/focus игровой карточки запускают подготовку изображений без клика', async () => {
+  await page.ev('document.getElementById("siteCard").dispatchEvent(new PointerEvent("pointerenter",{bubbles:false}))');
+  await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "done"'), { timeout: 12000, message: 'hover preload' });
+  assert.equal((await page.evj(imageEntries)).length, 3);
+  await page.navigate(url); await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000 }); await sleep(150);
+  assert.equal(await page.ev('window.__BUGS_PRELOAD__.state'), 'idle');
+  await page.ev('document.getElementById("siteCard").dispatchEvent(new FocusEvent("focusin",{bubbles:true}))');
+  await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "done"'), { timeout: 12000, message: 'focus preload' });
+  assert.equal((await page.evj(imageEntries)).length, 3);
+});
+
+test('smoke: Save-Data не прелоадит webp, но обязательный запуск игры их загружает', async () => {
+  await page.ev('Object.defineProperty(navigator.connection,"saveData",{configurable:true,value:true})');
+  assert.equal(await page.ev('navigator.connection.saveData'), true);
+  await page.ev('window.__deckGoTo(5)');
+  await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "skipped"'), { timeout: 8000, message: 'Save-Data prefetch skipped' });
+  await sleep(250);
+  assert.deepEqual(await page.evj(imageEntries), []);
+  await page.ev('document.querySelector(".bug-trigger").click()');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive'), { timeout: 12000, message: 'game starts after Save-Data skipped preload' });
+  await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "done"'), { timeout: 8000, message: 'Save-Data required load done' });
+  assert.equal((await page.evj(imageEntries)).length, 3);
+  assert.equal(await page.ev('window.__BUGS_PRELOAD__.loaded'), 3);
+});
+
+test('smoke: медленная загрузка и ошибка сети не дедлочат запуск игры и не дублируют запросы', async () => {
+  await page.send('Network.enable');
+  try {
+    await page.send('Network.emulateNetworkConditions', { offline: false, latency: 500, downloadThroughput: -1, uploadThroughput: -1 });
+    await page.ev('window.__deckGoTo(5)');
+    await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "loading"'), { timeout: 5000, message: 'slow preload loading' });
+    await page.ev('document.querySelector(".bug-trigger").click()');
+    assert.equal(await page.ev('window.BUGS.state.runtime.layerActive'), false, 'игра ждёт завершения уже идущего preload');
+    await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive'), { timeout: 12000, message: 'game opens after slow preload' });
+    assert.equal((await page.evj(imageEntries)).length, 3);
+  } finally {
+    await page.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  }
+  await page.navigate(url); await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000 }); await sleep(150);
+  try {
+    await page.send('Network.setBlockedURLs', { urls: ['*bugs-game-notebook*'] });
+    await page.ev('document.getElementById("siteCard").dispatchEvent(new PointerEvent("pointerenter",{bubbles:false}))');
+    await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "error"'), { timeout: 8000, message: 'blocked image -> error state' });
+    assert.equal(await page.ev('window.__BUGS_PRELOAD__.failed'), 1);
+    await page.ev('document.querySelector(".bug-trigger").click()');
+    await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive'), { timeout: 8000, message: 'game still opens after image network error' });
+    assert.equal(await page.ev('window.__BUGS_PRELOAD__.failed'), 1);
+  } finally {
+    await page.send('Network.setBlockedURLs', { urls: [] });
+  }
+});
+
+test('smoke: увеличенный текст RU/EN читается целиком (блокнот, подсказки, интро) без переполнения', async () => {
+  for (const lang of ['ru', 'en']) {
+    await page.navigate(site.base + '/?lang=' + lang);
+    await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000 });
+    await sleep(150);
+    await page.ev('window.__deckGoTo(5)');
+    await waitFor(async () => page.ev('!!document.querySelector(".bug-trigger.show")'), { timeout: 20000 });
+    await page.ev('document.querySelector(".bug-trigger.show").click()');
+    await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive && !!document.querySelector(".bug-intro-start")'));
+    const intro = await page.evj('JSON.stringify({p:parseFloat(getComputedStyle(document.querySelector(".bug-intro-p")).fontSize),t:parseFloat(getComputedStyle(document.querySelector(".bug-intro-title")).fontSize)})');
+    assert.ok(intro.p >= 13.5, lang + ' intro paragraph ' + intro.p); assert.ok(intro.t >= 21.5, lang + ' intro title ' + intro.t);
+    await page.ev('document.querySelector(".bug-intro-start").click()');
+    await waitFor(async () => page.ev('!window.BUGS.state.runtime.intro')); await sleep(200);
+    const hunt = await page.evj('JSON.stringify({line:parseFloat(getComputedStyle(document.querySelector(".bug-note-line")).fontSize),obj:parseFloat(getComputedStyle(document.querySelector(".bug-objective")).fontSize),hud:document.querySelector(".bug-hud-bottom").scrollWidth,names:[].map.call(document.querySelectorAll(".bug-note-name"),function(n){return {t:n.textContent,cw:n.clientWidth,sw:n.scrollWidth}})})');
+    assert.ok(hunt.line >= 14, lang + ' notebook row ' + hunt.line); assert.ok(hunt.obj >= 12, lang + ' objective ' + hunt.obj);
+    assert.equal(hunt.names.length, 10); assert.equal(hunt.hud, await page.ev('document.querySelector(".bug-hud-bottom").clientWidth'));
+    for (const n of hunt.names) assert.ok(n.sw <= n.cw, lang + ' clipped bug name: ' + n.t);
+    await page.ev('document.querySelector(".bug-note-help-btn").click()');
+    await waitFor(async () => page.ev('document.body.classList.contains("bugs-help")'));
+    const help = await page.evj('JSON.stringify({text:parseFloat(getComputedStyle(document.querySelector(".bug-note-help-text")).fontSize),title:parseFloat(getComputedStyle(document.querySelector(".bug-note-help-title")).fontSize)})');
+    assert.ok(help.text >= 11.4, lang + ' help text ' + help.text); assert.ok(help.title >= 12.8, lang + ' help title ' + help.title);
+    await page.ev('document.querySelector(".bug-note-help-btn").click()');
+  }
 });

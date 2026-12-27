@@ -39,45 +39,98 @@
 
   var state = window.__BUGS_LAZY__ = { state: 'idle', startedAt: 0, loadedAt: 0, failed: [] };
 
-  // v51: прогрев трёх фонов игры. Это именно те webp, которые реально просит
-  // интро/игра (empty-стол, пустой передний план и блокнот); старые непустые
-  // devdesk-фоны больше не используются и не грузятся.
+  // v51→v60: единый asset manager для трёх фонов игры. Обычный визит их не качает:
+  // загрузку запускают IntersectionObserver (раньше — при приближении карточки),
+  // hover/focus по карточке или непосредственно открытие игры (ensureReady).
   var PRELOAD_IMAGES = [
     'assets/bugs-game-notebook-devdesk.webp',
     'assets/bugs-game-backdrop-devdesk-empty.webp',
     'assets/bugs-game-foreground-devdesk-empty.webp'
   ];
   var preloadState = window.__BUGS_PRELOAD__ = { state: 'idle', startedAt: 0, loaded: 0, failed: 0, total: PRELOAD_IMAGES.length };
+  var preloadEntries = PRELOAD_IMAGES.map(function (href) { return { href: href, status: 'idle', promise: null }; });
+  var preloadAll = null;
   var preloadKeep = [];
 
-  function preloadGameImages() {
-    if (preloadState.state !== 'idle') return;
-    // Экономия трафика важнее: при Save-Data картинки догрузятся обычным путём.
-    if (navigator.connection && navigator.connection.saveData) { preloadState.state = 'skipped'; return; }
-    preloadState.state = 'loading';
-    preloadState.startedAt = Math.round(performance.now());
-    for (var i = 0; i < PRELOAD_IMAGES.length; i++) {
-      (function (href) {
-        var img = new Image();
-        img.decoding = 'async';
-        img.onload = function () { preloadState.loaded++; preloadCheckDone(); };
-        img.onerror = function () { preloadState.failed++; preloadCheckDone(); };
-        img.src = href;
-        preloadKeep.push(img);
-      })(PRELOAD_IMAGES[i]);
-    }
+  function startPreload(entry) {
+    if (entry.promise) return entry.promise;
+    entry.status = 'loading';
+    entry.promise = new Promise(function (resolve) {
+      var img = new Image();
+      img.decoding = 'async';
+      img.onload = function () { entry.status = 'loaded'; preloadState.loaded++; preloadFinish(); resolve(true); };
+      img.onerror = function () { entry.status = 'error'; preloadState.failed++; preloadFinish(); resolve(false); };
+      img.src = entry.href;
+      preloadKeep.push(img); // держим ссылки живыми до полного завершения
+    });
+    return entry.promise;
   }
 
-  function preloadCheckDone() {
+  function preloadFinish() {
     if (preloadState.loaded + preloadState.failed >= preloadState.total) {
       preloadState.state = preloadState.failed ? 'error' : 'done';
     }
   }
 
+  // Обязательная загрузка: игнорирует Save-Data, потому что пользователь уже открыл игру.
+  // Возвращает один и тот же Promise: повторные вызовы не создают новых запросов.
+  function ensureGameImages() {
+    if (preloadAll) return preloadAll;
+    preloadState.state = 'loading';
+    if (!preloadState.startedAt) preloadState.startedAt = Math.round(performance.now());
+    preloadAll = Promise.all(preloadEntries.map(startPreload)).then(function (results) {
+      return { ok: results.every(Boolean), loaded: preloadState.loaded, failed: preloadState.failed };
+    });
+    return preloadAll;
+  }
+
+  // Необязательный прогрев. Save-Data его полностью отключает; ensureGameImages
+  // при настоящем запуске всё равно загрузит картинки. Ошибки не бросаем, чтобы preload не ронял страницу.
+  function preloadGameImages() {
+    if (navigator.connection && navigator.connection.saveData) {
+      if (preloadState.state === 'idle') preloadState.state = 'skipped';
+      return Promise.resolve({ ok: false, skipped: true });
+    }
+    return ensureGameImages();
+  }
+
+  window.BUGS_ASSETS = { images: PRELOAD_IMAGES.slice(), entries: preloadEntries, state: preloadState, preload: preloadGameImages, ensureReady: ensureGameImages };
+
   if (window.__BUGS_LOADED__) { state.state = 'loaded'; return; }
 
   var started = false;
   var mq = window.matchMedia ? window.matchMedia(DESKTOP_MQ) : null;
+
+  var imagePrefetchArmed = false;
+  function armImagePrefetch() {
+    if (imagePrefetchArmed || !mq || !mq.matches) return;
+    var card = document.getElementById('siteCard');
+    if (!card) return;
+    imagePrefetchArmed = true;
+    var warm = function () { preloadGameImages(); };
+    card.addEventListener('pointerenter', warm, { passive: true });
+    card.addEventListener('mouseenter', warm, { passive: true });
+    card.addEventListener('focusin', warm);
+
+    if ('IntersectionObserver' in window) {
+      var observer = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting) { observer.disconnect(); preloadGameImages(); break; }
+        }
+      }, { rootMargin: '200px 0px' });
+      observer.observe(card);
+    } else {
+      // Fallback без IntersectionObserver: проверяем близость на scroll/resize (и сразу).
+      var near = function () {
+        var r = card.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top < window.innerHeight + 200 && r.bottom > -200;
+      };
+      var onNear = function () { if (near()) preloadGameImages(); };
+      window.addEventListener('scroll', onNear, { passive: true });
+      window.addEventListener('resize', onNear);
+      onNear();
+    }
+  }
 
   function setState(s) { state.state = s; }
 
@@ -99,10 +152,6 @@
     started = true;
     state.startedAt = Math.round(performance.now());
     setState('loading');
-
-    // v51: window.load уже случился (или пользователь сам инициировал игру).
-    // Тянем картинки параллельно модулям, чтобы к открытию интро они были в кэше.
-    preloadGameImages();
 
     // Стили жука: динамический <link> не блокирует текущий рендер; триггер появится
     // только после init() в bugs.js, к этому моменту CSS уже применяется (или догрузится
@@ -175,11 +224,13 @@
       if (started) return;
       if (document.readyState === 'complete') schedule();
       else window.addEventListener('load', schedule, { once: true });
+      armImagePrefetch();
     }
   }
 
   if (mq && mq.matches) {
     arm();
+    armImagePrefetch();
   } else {
     // <1024px: ничего не грузим; если окно расширят до desktop — догрузим.
     if (mq && mq.addEventListener) mq.addEventListener('change', onMediaChange);

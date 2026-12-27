@@ -6,13 +6,15 @@
   "type": "module",
   "scripts": {
     "build:css": "node scripts/build-css.mjs",
+    "check:css": "node scripts/build-css.mjs --check",
     "build:critical": "node scripts/build-critical.mjs",
+    "check:critical": "node scripts/build-critical.mjs --check",
     "build:critical:check": "node scripts/build-critical.mjs --check",
     "build:all": "node scripts/build-css.mjs && node scripts/build-critical.mjs --apply",
     "serve": "node scripts/serve.mjs",
-    "test:static": "node --test tests/static.test.mjs",
+    "test:static": "node --test tests/static.test.mjs tests/build-scripts.test.mjs",
     "test:smoke": "node --test --test-concurrency=1 tests/smoke.test.mjs",
-    "test": "node --test --test-concurrency=1 tests/static.test.mjs tests/smoke.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/static.test.mjs tests/build-scripts.test.mjs tests/smoke.test.mjs"
   },
   "engines": {
     "node": ">=22"

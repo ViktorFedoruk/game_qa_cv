@@ -305,7 +305,30 @@ window.BUGS.entry = (function () {
 
   /* ---------- игровой цикл ---------- */
 
+  var openingGame = false;
+
   function startGame(opts) {
+    if (state.runtime.layerActive || openingGame) return;
+    openingGame = true;
+    hideTrigger();
+    clearAppear();
+    // v60: перед созданием слоя ждём единый asset manager. Обычно Promise уже
+    // resolved (preload по IO/hover/focus); при Save-Data или медленной сети
+    // именно здесь начинается обязательная загрузка, без дублей.
+    var api = window.BUGS_ASSETS;
+    var ready = api && api.ensureReady ? api.ensureReady() : Promise.resolve({ ok: true });
+    Promise.resolve(ready).then(function () {
+      openingGame = false;
+      if (state.runtime.layerActive) return;
+      startGameNow(opts);
+    }, function (err) {
+      openingGame = false;
+      if (window.console && console.warn) console.warn('BUGS: image preload failed', err);
+      if (!state.runtime.layerActive) startGameNow(opts);
+    });
+  }
+
+  function startGameNow(opts) {
     if (state.runtime.layerActive) return;
     hideTrigger();
     clearAppear();

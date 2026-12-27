@@ -374,8 +374,8 @@
 .bug-note-help { display: none; padding: 3px 0 1px; border-top: 1px dashed rgba(45, 70, 86, .35); }
 .bug-hud-bottom.is-help-open .bug-note-help { display: block; }
 .bug-hud-bottom.is-help-open .bug-note-logwrap { display: none; }
-.bug-note-help-title { margin-bottom: 3px; color: #213b4b; font-family: var(--font-d); font-size: .72rem; font-weight: 800; letter-spacing: .03em; }
-.bug-note-help-text { color: #304a57; font-family: var(--font-d); font-size: .63rem; font-weight: 600; line-height: 1.44; }
+.bug-note-help-title { margin-bottom: 3px; color: #213b4b; font-family: var(--font-d); font-size: .81rem; font-weight: 800; letter-spacing: .03em; }
+.bug-note-help-text { color: #304a57; font-family: var(--font-d); font-size: .72rem; font-weight: 600; line-height: 1.42; }
 .bug-hud-bottom.is-folded .bug-note-body { display: none; }
 .bug-note-actions { display: flex; flex-direction: column; gap: 4px; }
 .bug-hud-bottom .bug-exit {
@@ -424,8 +424,8 @@
     gap: 8px;
     padding: 10px 12px;
     border-radius: 5px 11px 4px 9px;
-    font-size: .76rem;
-    line-height: 1.34;
+    font-size: .85rem;
+    line-height: 1.32;
 }
 .bug-toast-text b { font-size: .94em; }
 
@@ -443,10 +443,10 @@
 }
 .bug-note-kicker {
     display: inline-block; transform: rotate(-1.8deg); transform-origin: left center;
-    font-size: .52rem !important; letter-spacing: .055em; color: #6b5c49;
+    font-size: .59rem !important; letter-spacing: .055em; color: #6b5c49;
 }
 .bug-note-title {
-    font-size: 1.01rem; font-weight: 700; letter-spacing: 0; line-height: 1.1;
+    font-size: 1.14rem; font-weight: 700; letter-spacing: 0; line-height: 1.1;
     text-transform: none; text-decoration: underline wavy rgba(51, 62, 65, .62) 1px;
     text-underline-offset: 4px; text-decoration-skip-ink: none; color: #273a46;
 }
@@ -456,19 +456,19 @@
 }
 .bug-note-sketch svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .bug-hud-bottom .bug-objective {
-    text-transform: none; letter-spacing: 0; color: #4b5b60; font-size: .67rem;
+    text-transform: none; letter-spacing: 0; color: #4b5b60; font-size: .8rem;
     font-weight: 600; line-height: 1.3; transform: rotate(-.3deg); border-bottom-style: dotted;
 }
 .bug-hud-bottom .bug-hud-row { gap: 12px; }
 .bug-hud-bottom .bug-timer, .bug-hud-bottom .bug-counter {
     position: relative; display: block; padding: 0 0 0 28px; min-height: 28px;
     border: 0; border-radius: 0; background: transparent; box-shadow: none;
-    color: #263744; font-size: .95rem; font-weight: 700; line-height: 1.08;
+    color: #263744; font-size: 1.06rem; font-weight: 700; line-height: 1.08;
     letter-spacing: 0; text-align: left; text-transform: none;
 }
 .bug-hud-bottom .bug-timer::before, .bug-hud-bottom .bug-counter::before {
     content: attr(data-label); display: block; margin-bottom: 1px;
-    color: #5d695f; font-size: .56rem; font-weight: 600; line-height: 1.15;
+    color: #5d695f; font-size: .65rem; font-weight: 600; line-height: 1.15;
     letter-spacing: .015em; text-transform: none;
 }
 .bug-hud-bottom .bug-timer::after, .bug-hud-bottom .bug-counter::after {
@@ -480,7 +480,7 @@
 .bug-hud-bottom .bug-counter::after { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2030%2034%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232c3a44%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M7%204c1%208%201%2016%200%2026M14%203c1%209%201%2018%200%2027M21%205c0%208%200%2015-1%2023M3%2025c8-3%2017-4%2025-5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
 .bug-note-loglabel {
     display: inline-block; transform: rotate(-1.1deg); transform-origin: left center;
-    font-size: .58rem !important; font-weight: 600; letter-spacing: .025em; text-transform: none;
+    font-size: .7rem !important; font-weight: 600; letter-spacing: .025em; text-transform: none;
     color: #58665f; text-decoration: underline dotted rgba(50, 64, 72, .45) .8px;
     text-underline-offset: 2px;
 }
@@ -504,7 +504,7 @@
     border-radius: 6px 10px 4px 8px / 9px 5px 8px 4px;
     background: rgba(255, 255, 255, .10);
     color: #682f29; box-shadow: 1.5px 2px 0 rgba(60, 47, 37, .26), inset 0 1px 0 rgba(255, 255, 255, .25);
-    font-size: .83rem; font-weight: 700; letter-spacing: 0; text-transform: none; transform: rotate(-.6deg);
+    font-size: .93rem; font-weight: 700; letter-spacing: 0; text-transform: none; transform: rotate(-.6deg);
 }
 .bug-hud-bottom .bug-exit::before { content: '×'; display: inline-block; margin-right: 6px; font-size: 1.1em; line-height: 1; transform: rotate(-9deg); }
 .bug-hud-bottom .bug-exit:hover {
@@ -550,10 +550,10 @@
 .bug-hud-bottom::before { display: none; }
 /* На узких окнах ничего не ужимаем дважды: всё уже масштабируется вместе с фоном. */
 @media (max-width: 1200px) {
-    .bug-note-title { font-size: 1.01rem; }
+    .bug-note-title { font-size: 1.14rem; }
     .bug-hud-bottom { min-height: 350px; }
     .bug-note-line { font-size: .69rem; min-height: 18px; }
-    .bug-hud-bottom .bug-timer, .bug-hud-bottom .bug-counter { font-size: .95rem; }
+    .bug-hud-bottom .bug-timer, .bug-hud-bottom .bug-counter { font-size: 1.06rem; }
     .bug-note-sketch { width: 36px; height: 26px; top: 27px; right: 82px; opacity: .8; }
     .bug-hud-bottom { width: 245px; padding: 17px 11px 10px 15px; gap: 5px; }
 }
@@ -607,7 +607,7 @@
     color: #254f40;
     box-shadow: 1.5px 2px 0 rgba(45, 63, 52, .24), inset 0 1px 0 rgba(255, 255, 255, .25);
     font-family: "Segoe Print", "Comic Sans MS", cursive;
-    font-size: .83rem;
+    font-size: .93rem;
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: 0;
@@ -636,11 +636,13 @@ body.bugs-complete .bug-aim, body.bugs-complete .bug-swatter { display: none !im
 body.bugs-complete .bug-layer, body.bugs-complete .bug-hud-bottom, body.bugs-complete .bug-hud-bottom * { cursor: default !important; }
 
 /* v36: просьба «шрифт записей мелкий» — крупнее имена, номера, подписи целей/списка. */
-.bug-note-line { font-size: .8rem; min-height: 18px; }
-.bug-note-idx { font-size: .6rem; width: 18px; }
-.bug-note-loglabel { font-size: .64rem !important; }
-.bug-hud-bottom .bug-objective { font-size: .7rem; }
-.bug-hud-bottom .bug-timer::before, .bug-hud-bottom .bug-counter::before { font-size: .62rem; }
+/* v60: читаемость блокнота — список/инструкция/таймер ещё на 12–15% крупнее;
+   прежние размеры объектов, поле и композиция не затронуты. */
+.bug-note-line { font-size: .92rem; min-height: 19px; }
+.bug-note-idx { font-size: .68rem; width: 18px; }
+.bug-note-loglabel { font-size: .74rem !important; }
+.bug-hud-bottom .bug-objective { font-size: .8rem; }
+.bug-hud-bottom .bug-timer::before, .bug-hud-bottom .bug-counter::before { font-size: .69rem; }
 .bug-note-check { width: 12px; height: 12px; }
 
 /* ==========================================================================
@@ -935,7 +937,7 @@ body.bugs-help .bug-layer .bug, body.bugs-help .bug-layer .bug * { animation-pla
     border-top: 1px dashed rgba(45, 70, 86, .35);
     font-weight: 800;
 }
-body .bug-hud-bottom.is-complete .bug-finale-times { margin: 1px 0; font-size: .62rem; line-height: 1.24; }
+body .bug-hud-bottom.is-complete .bug-finale-times { margin: 1px 0; font-size: .7rem; line-height: 1.24; }
 
 /* v46: освобождаем место под таблицу времени. Статичная разбивка по серьёзности
    в финале скрыта (она не зависит от игры), строки чеклиста чуть плотнее. */
@@ -1000,7 +1002,7 @@ body.bugs-intro .bug-intro {
 }
 .bug-intro-title {
     margin: 0 0 1px;
-    font-size: 1.28rem;
+    font-size: 1.42rem;
     line-height: 1.05;
     font-weight: 800;
     letter-spacing: .02em;
@@ -1008,9 +1010,9 @@ body.bugs-intro .bug-intro {
     text-wrap: balance;
     transform: rotate(-.8deg);
 }
-.bug-intro-p { margin: 0; font-size: .78rem; line-height: 1.3; font-weight: 600; }
+.bug-intro-p { margin: 0; font-size: .88rem; line-height: 1.3; font-weight: 600; }
 .bug-intro-lead { text-align: left; }
-.bug-intro-goal { color: #173f30; font-size: .86rem; font-weight: 800; }
+.bug-intro-goal { color: #173f30; font-size: .97rem; font-weight: 800; }
 .bug-intro-fakes { color: #8a3a30; font-weight: 700; }
 .bug-intro-start {
     align-self: stretch;
@@ -1023,7 +1025,7 @@ body.bugs-intro .bug-intro {
     color: #1d4a39;
     box-shadow: 1.5px 2px 0 rgba(45, 63, 52, .24), inset 0 1px 0 rgba(255, 255, 255, .25);
     font-family: inherit;
-    font-size: .82rem;
+    font-size: .92rem;
     font-weight: 800;
     letter-spacing: .035em;
     line-height: 1.1;
@@ -1050,7 +1052,7 @@ body.bugs-intro .bug-intro {
     background: transparent;
     color: #36535a;
     font-family: inherit;
-    font-size: .68rem;
+    font-size: .77rem;
     font-weight: 600;
     line-height: 1.15;
     text-decoration: underline;

@@ -8,11 +8,18 @@
 //  4) дописывает src/styles/critical-extra.css (курируемые доводки: спейсеры барабана, LQIP, загрузка);
 //  5) пишет src/styles/critical.css; --apply вставляет в index.html между маркерами; --check сверяет.
 //
-// Запуск (нужен локальный сервер http://127.0.0.1:8765/):
-//   node scripts/build-critical.mjs [--apply|--check] [--verbose] [--url http://127.0.0.1:8765/?lang=ru]
+// Chrome ищется общим scripts/lib/chrome-path.mjs: CHROME_PATH → CHROME_BIN → CHROME → OS → PATH.
+// Без --url скрипт сам запускает scripts/serve.mjs на свободном порту и останавливает его в finally.
+// --check read-only: ожидаемый CSS строится в памяти, файлы не перезаписываются.
+// Условия генерации детерминированы: ждём DOM/fonts, для mobile ждём .mtr-inner после wrap(),
+// эмулируем no-preference reduced-motion и не-weak hardware (hardwareConcurrency/deviceMemory=8),
+// а fx-hero/fx-entered/fx-ready выставляем явно (класс ставится анимацией по таймеру).
 //
-// После правок CSS в src/styles/*.css: node scripts/build-css.mjs && node scripts/build-critical.mjs --apply
-// (проверка синхронности index.html: node scripts/build-critical.mjs --check; npm run build:critical:check)
+// Запуск:
+//   node scripts/build-critical.mjs [--apply | --check] [--verbose] [--url URL] [--html FILE]
+//
+// После правок CSS: node scripts/build-css.mjs && node scripts/build-critical.mjs --apply
+// Проверка: npm run check:css; npm run check:critical (старый алиас build:critical:check сохранён).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,22 +27,40 @@ import path from 'node:path';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { findChrome } from './lib/chrome-path.mjs';
+import { startSiteServer, freePort, sleep } from './lib/local-server.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
-const hasFlag = (f) => args.includes(f);
-const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 && args[i + 1] ? args[i + 1] : def; };
-const URL_ = opt('url', 'http://127.0.0.1:8765/?lang=ru');
-const INDEX = path.resolve(ROOT, opt('html', 'index.html'));
+let DO_APPLY = false, DO_CHECK = false, VERBOSE = false, urlArg = null, htmlArg = null;
+function usage() {
+  console.log('Использование: node scripts/build-critical.mjs [--apply | --check] [--verbose] [--url URL] [--html FILE]');
+  console.log('Без --url скрипт сам поднимает локальный сервер на свободном порту и останавливает его в finally.');
+}
+function fail(message) { console.error('build-critical: ' + message); usage(); process.exit(1); }
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a === '--apply') DO_APPLY = true;
+  else if (a === '--check') DO_CHECK = true;
+  else if (a === '--verbose') VERBOSE = true;
+  else if (a === '--help' || a === '-h') { usage(); process.exit(0); }
+  else if (a === '--url' || a === '--html') {
+    const v = args[++i];
+    if (!v || v.startsWith('--')) fail(a + ' требует значение');
+    if (a === '--url') urlArg = v; else htmlArg = v;
+  } else if (a.startsWith('--url=')) urlArg = a.slice(6);
+  else if (a.startsWith('--html=')) htmlArg = a.slice(7);
+  else fail('неизвестный аргумент: ' + a);
+}
+if (DO_APPLY && DO_CHECK) fail('--apply и --check нельзя использовать вместе');
+if (urlArg === '') fail('--url не может быть пустым');
+const URL_ARG = urlArg;
+const INDEX = path.resolve(ROOT, htmlArg || 'index.html');
 const CRITICAL = path.resolve(ROOT, 'src/styles/critical.css');
 const EXTRA = path.resolve(ROOT, 'src/styles/critical-extra.css');
 const STYLE = path.resolve(ROOT, 'style.css');
 const STATS = path.resolve(ROOT, 'perf/out/fixes/critical-build.stats.json');
-const DO_APPLY = hasFlag('--apply');
-const DO_CHECK = hasFlag('--check');
-const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function parseCss(src) {
   let i = 0; const n = src.length;
@@ -209,30 +234,57 @@ const MATCH_FN = String.raw`(function(sels){
   return res;
 })`;
 
-async function matchInBrowser(selectors) {
-  const port = 61600 + Math.floor(Math.random() * 40);
+async function matchInBrowser(selectors, url) {
+  const port = await freePort();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-critbuild-'));
-  const ch = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', '--window-size=1440,900', '--force-device-scale-factor=1', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  let ch = null, spawnError = null;
+  try { ch = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', '--window-size=1440,900', '--force-device-scale-factor=1', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' }); ch.on('error', (e) => { spawnError = e; }); }
+  catch (e) { spawnError = e; }
+  if (spawnError) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} throw new Error('Chrome/Chromium не запустился: ' + spawnError.message + '. Проверьте CHROME_PATH / CHROME_BIN / CHROME.'); }
   let ws, nextId = 1; const pending = new Map();
   const send = (m, a) => { const id = nextId++; ws.send(JSON.stringify({ id, method: m, params: a || {} })); return new Promise((res, rej) => pending.set(id, { res, rej })); };
   const ev = async (e) => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text); return r.result && r.result.value; };
+  const waitForEval = async (expression, ms, label) => {
+    const until = Date.now() + ms; let last = null;
+    while (Date.now() < until) { try { const v = await ev(expression); if (v) return v; } catch (e) { last = e; } await sleep(100); }
+    throw new Error('timeout waiting for ' + label + (last ? ': ' + last.message : ''));
+  };
   try {
     let t;
-    for (let i = 0; i < 150; i++) { try { const l = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json(); t = l.find((x) => x.type === 'page'); if (t) break; } catch (e) {} await sleep(200); }
+    for (let i = 0; i < 150; i++) { try { const l = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json(); t = l.find((x) => x.type === 'page'); if (t) break; } catch (e) {} if (spawnError) break; await sleep(200); }
+    if (!t) throw new Error('Chrome/Chromium не запустился' + (spawnError ? ': ' + spawnError.message : ': DevTools endpoint не отвечает') + '. Проверьте CHROME_PATH / CHROME_BIN / CHROME.');
     ws = new WebSocket(t.webSocketDebuggerUrl);
     await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const d = pending.get(m.id); pending.delete(m.id); m.error ? d.rej(new Error(JSON.stringify(m.error))) : d.res(m.result); } };
     await send('Page.enable'); await send('Runtime.enable');
+    // Генерация не должна зависеть от системных настроек анимаций и числа ядер:
+    // mobileTransitions.wrap() на слабом устройстве иначе не создал бы .mtr-inner.
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: "(function(){try{Object.defineProperty(navigator,'deviceMemory',{configurable:true,get:function(){return 8;}});}catch(e){}try{Object.defineProperty(navigator,'hardwareConcurrency',{configurable:true,get:function(){return 8;}});}catch(e){}})();" });
     const matched = new Set();
+    let browserInfo = '';
     for (const vp of [{ w: 1440, h: 900, dpr: 2, mobile: false }, { w: 390, h: 844, dpr: 2, mobile: true }]) {
       await send('Emulation.setDeviceMetricsOverride', { width: vp.w, height: vp.h, deviceScaleFactor: vp.dpr, mobile: vp.mobile });
-      await send('Page.navigate', { url: URL_ }); await sleep(4200);
+      const nav = await send('Page.navigate', { url });
+      if (nav.errorText) throw new Error('Page.navigate failed: ' + nav.errorText);
+      await waitForEval('document.readyState === "complete"', 15000, 'document complete at ' + vp.w);
       try { await ev('document.fonts.ready.then(function(){return 1})'); } catch (e) {}
+      await sleep(450); // отложенный wrap() второго прохода уже позади
+      if (vp.mobile) {
+        const n = await waitForEval('document.querySelectorAll(".mtr-inner").length', 8000, 'mobile .mtr-inner wrapper');
+        console.log('  .mtr-inner at ' + vp.w + ': ' + n);
+      }
+      // Класс fx-entered ставится анимацией героя по таймеру; в headless он появлялся не
+      // к фиксированному моменту. Для сопоставления явно фиксируем те же классы, что
+      // были при прежней генерации (иначе набор правил зависел от гонки шрифтов/rAF).
+      if (!vp.mobile) await ev('document.documentElement.classList.add("fx-hero","fx-entered","fx-ready")');
+      if (!browserInfo) browserInfo = await ev('navigator.userAgent + " | hardwareConcurrency=" + navigator.hardwareConcurrency + " | deviceMemory=" + navigator.deviceMemory + " | prefers-reduced-motion=" + matchMedia("(prefers-reduced-motion: reduce)").matches');
       const res = await ev(MATCH_FN + '(' + JSON.stringify(selectors) + ')');
       selectors.forEach((s, i) => { if (res[i]) matched.add(s.trim()); });
       console.log('  matched at ' + vp.w + ': ' + res.filter(Boolean).length + ' / ' + selectors.length);
     }
-    return matched;
+    console.log('  browser: ' + browserInfo);
+    return { matched, browser: browserInfo };
   } finally {
     try { ws && ws.close(); } catch (e) {}
     try { ch.kill(); } catch (e) {}
@@ -276,34 +328,70 @@ async function main() {
   collectSelectors(tree, selSet, false);
   const selectors = [...selSet];
   console.log('selectors in style.css: ' + selectors.length);
-  const matched = await matchInBrowser(selectors);
-  __ruleSizes.length = 0;
-  const base = buildCriticalCss(tree, matched, false);
-  if (hasFlag('--verbose')) { const top = __ruleSizes.slice().sort((a, b) => b.len - a.len).slice(0, 18); console.log('top rules by decl size:'); top.forEach((t) => console.log('  ' + String(t.len).padStart(5) + '  ' + t.sel)); }
-  const extra = fs.existsSync(EXTRA) ? fs.readFileSync(EXTRA, 'utf8') : '';
-  const combined = minifyCss(base) + (extra ? '\n' + extra.trim() + '\n' : '');
-  fs.mkdirSync(path.dirname(CRITICAL), { recursive: true });
-  fs.writeFileSync(CRITICAL, combined, 'utf8');
-  const stats = { url: URL_, selectors: selectors.length, matchedSelectors: matched.size, bytes: Buffer.byteLength(combined), gzipBytes: zlib.gzipSync(Buffer.from(combined)).length, baseBytes: Buffer.byteLength(minifyCss(base)), extraBytes: Buffer.byteLength(extra || ''), at: new Date().toISOString() };
-  fs.mkdirSync(path.dirname(STATS), { recursive: true });
-  fs.writeFileSync(STATS, JSON.stringify(stats, null, 1), 'utf8');
-  console.log('critical.css: ' + stats.bytes + ' B raw / ' + stats.gzipBytes + ' B gzip (base ' + stats.baseBytes + ' + extra ' + stats.extraBytes + ')');
+  const htmlBefore = fs.readFileSync(INDEX, 'utf8');
   const earlyJson = JSON.stringify(buildEarlyI18n());
-  let html = fs.readFileSync(INDEX, 'utf8');
-  if (DO_CHECK) {
-    const haveCrit = extractBetween(html, '/* CRITICAL_CSS:START */', '/* CRITICAL_CSS:END */');
-    const haveEarly = extractBetween(html, '// EARLY_I18N:START', '// EARLY_I18N:END');
-    const okCrit = haveCrit !== null && haveCrit === combined.trim();
-    const okEarly = haveEarly !== null && haveEarly === earlyJson;
-    console.log('check critical: ' + (okCrit ? 'OK' : 'MISMATCH') + ' | early-i18n: ' + (okEarly ? 'OK' : 'MISMATCH'));
-    if (!okCrit || !okEarly) process.exitCode = 1;
-    return;
-  }
-  if (DO_APPLY) {
-    html = injectBetween(html, '/* CRITICAL_CSS:START */', '/* CRITICAL_CSS:END */', combined.trim());
-    html = injectBetween(html, '// EARLY_I18N:START', '// EARLY_I18N:END', earlyJson);
-    fs.writeFileSync(INDEX, html, 'utf8');
-    console.log('index.html updated (critical + early i18n)');
+  let server = null;
+  let activeUrl = URL_ARG;
+  try {
+    if (!activeUrl) {
+      server = await startSiteServer({ root: ROOT });
+      activeUrl = server.url + '/?lang=ru';
+      console.log('build-critical: auto local server ' + activeUrl);
+    }
+    const result = await matchInBrowser(selectors, activeUrl);
+    const matched = result.matched;
+    __ruleSizes.length = 0;
+    const base = buildCriticalCss(tree, matched, false);
+    if (VERBOSE) { const top = __ruleSizes.slice().sort((a, b) => b.len - a.len).slice(0, 18); console.log('top rules by decl size:'); top.forEach((t) => console.log('  ' + String(t.len).padStart(5) + '  ' + t.sel)); }
+    const extra = fs.existsSync(EXTRA) ? fs.readFileSync(EXTRA, 'utf8') : '';
+    const combined = minifyCss(base) + (extra ? '\n' + extra.trim() + '\n' : '');
+    const stats = {
+      url: activeUrl, browser: result.browser, selectors: selectors.length, matchedSelectors: matched.size,
+      bytes: Buffer.byteLength(combined), gzipBytes: zlib.gzipSync(Buffer.from(combined)).length,
+      baseBytes: Buffer.byteLength(minifyCss(base)), extraBytes: Buffer.byteLength(extra || ''), at: new Date().toISOString()
+    };
+
+    if (DO_CHECK) {
+      // Важно: ни одна ветка --check не вызывает writeFileSync/mkdirSync. Весь ожидаемый
+      // результат уже посчитан в памяти выше; сравниваем его с файлами как есть.
+      const mismatches = [];
+      const critNow = fs.existsSync(CRITICAL) ? fs.readFileSync(CRITICAL, 'utf8') : null;
+      if (critNow !== combined) mismatches.push('src/styles/critical.css');
+      const haveCrit = extractBetween(htmlBefore, '/* CRITICAL_CSS:START */', '/* CRITICAL_CSS:END */');
+      const haveEarly = extractBetween(htmlBefore, '// EARLY_I18N:START', '// EARLY_I18N:END');
+      const okCrit = haveCrit !== null && haveCrit === combined.trim();
+      const okEarly = haveEarly !== null && haveEarly === earlyJson;
+      if (!okCrit) mismatches.push('index.html:critical-css');
+      if (!okEarly) mismatches.push('index.html:early-i18n');
+      console.log('check critical.css: ' + (critNow === combined ? 'OK' : 'MISMATCH') + ' | index critical: ' + (okCrit ? 'OK' : 'MISMATCH') + ' | early-i18n: ' + (okEarly ? 'OK' : 'MISMATCH'));
+      if (fs.existsSync(STATS)) {
+        try {
+          const old = JSON.parse(fs.readFileSync(STATS, 'utf8'));
+          const fields = ['selectors', 'matchedSelectors', 'bytes', 'gzipBytes', 'baseBytes', 'extraBytes'];
+          const staleFields = fields.filter((k) => old[k] !== stats[k]);
+          console.log('check diagnostics/stats: ' + (staleFields.length ? 'MISMATCH (' + staleFields.join(', ') + ')' : 'OK (timestamp/url не сравниваются)'));
+          if (staleFields.length) mismatches.push('perf/out/fixes/critical-build.stats.json:' + staleFields.join(','));
+        } catch (e) { console.log('check diagnostics/stats: MISMATCH (unreadable: ' + e.message + ')'); mismatches.push('perf/out/fixes/critical-build.stats.json:unreadable'); }
+      } else console.log('check diagnostics/stats: skipped (локальный файл отсутствует)');
+      if (mismatches.length) { console.error('MISMATCH: ' + mismatches.join(', ')); console.error('Запустите: node scripts/build-critical.mjs --apply'); process.exitCode = 1; }
+      else console.log('build-critical --check: OK — файлы актуальны, ничего не записано');
+      return;
+    }
+
+    // Обычная сборка: пишем только после того, как весь расчёт успешно выполнен.
+    fs.mkdirSync(path.dirname(CRITICAL), { recursive: true });
+    fs.writeFileSync(CRITICAL, combined, 'utf8');
+    fs.mkdirSync(path.dirname(STATS), { recursive: true });
+    fs.writeFileSync(STATS, JSON.stringify(stats, null, 1), 'utf8');
+    console.log('critical.css: ' + stats.bytes + ' B raw / ' + stats.gzipBytes + ' B gzip (base ' + stats.baseBytes + ' + extra ' + stats.extraBytes + ')');
+    if (DO_APPLY) {
+      let html = injectBetween(htmlBefore, '/* CRITICAL_CSS:START */', '/* CRITICAL_CSS:END */', combined.trim());
+      html = injectBetween(html, '// EARLY_I18N:START', '// EARLY_I18N:END', earlyJson);
+      fs.writeFileSync(INDEX, html, 'utf8');
+      console.log('index.html updated (critical + early i18n)');
+    }
+  } finally {
+    if (server) server.stop();
   }
 }
 main().catch((e) => { console.error('FATAL', e && e.stack || e); process.exit(1); });
