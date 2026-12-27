@@ -25,3 +25,6 @@ CV — automated checks
 
 Build-скрипты: build-critical без --url сам запускает scripts/serve.mjs на свободном порту;
 --url оставлен для ручного сценария. --check ничего не пишет (ни CSS, ни index, ни stats).
+
+EOL: build-css/build-critical нормализуют CRLF/CR к LF при чтении и сравнении;
+есть тест-копия со всеми CRLF — --check PASS, обычная сборка пишет LF.

@@ -23,6 +23,10 @@ import { fileURLToPath } from 'node:url';
  * Руками style.css не править.
  */
 
+// Windows-checkout с core.autocrlf=true отдаёт CRLF. Переводы строк — не контент:
+// все источники и фактический файл для сравнения приводим к LF.
+const toLF = (s) => s.replace(/\r\n?/g, '\n');
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const stylesDir = process.env.CSS_SRC_DIR ? resolve(process.env.CSS_SRC_DIR) : resolve(root, 'src/styles');
 const MODULES = [
@@ -63,7 +67,7 @@ for (const mod of MODULES) {
     if (optional) { console.log('· ' + file + ': слота пока нет — пропущено'); continue; }
     throw new Error('Не найден модуль стилей: ' + p);
   }
-  const css = readFileSync(p, 'utf8').replace(/^\uFEFF/, '').trimEnd();
+  const css = toLF(readFileSync(p, 'utf8').replace(/^\uFEFF/, '')).trimEnd();
   if (!css.trim()) { if (optional) console.log('· ' + file + ': пустой слот — пропущено'); continue; }
   parts.push(css);
   included.push(file);
@@ -76,7 +80,7 @@ const out = banner + '\n\n' + parts.join('\n\n') + '\n';
 if (check) {
   // Read-only: весь ожидаемый текст уже посчитан в памяти; на диск ничего не пишем.
   const target = resolve(root, 'style.css');
-  const actual = existsSync(target) ? readFileSync(target, 'utf8') : null;
+  const actual = existsSync(target) ? toLF(readFileSync(target, 'utf8')) : null;
   if (actual === out) {
     console.log('style.css: OK (актуален, ' + out.length + ' bytes)');
   } else {

@@ -28,6 +28,16 @@ function manifest(dir) {
   return out;
 }
 const run = (dir, args) => spawnSync(process.execPath, args, { cwd: dir, encoding: 'utf8' });
+function toCRLFAt(p) {
+  const text = readFileSync(p, 'utf8').replace(/\r\n?/g, '\n').replace(/\n/g, '\r\n');
+  writeFileSync(p, text, 'utf8');
+}
+function allStylesCRLF(dir) {
+  for (const f of readdirSync(path.join(dir, 'src/styles'))) if (f.endsWith('.css')) toCRLFAt(path.join(dir, 'src/styles', f));
+  toCRLFAt(path.join(dir, 'style.css'));
+  toCRLFAt(path.join(dir, 'index.html'));
+  toCRLFAt(path.join(dir, 'assets/translations.js'));
+}
 
 test('build-css --check: актуальный CSS — PASS, содержимое и mtime всех файлов не меняются', () => {
   const dir = copyProject(); try {
@@ -49,6 +59,23 @@ test('build-css --check: устаревший CSS — FAIL, файл не пер
     const b = run(dir, ['scripts/build-css.mjs']);
     assert.equal(b.status, 0, b.stdout + b.stderr);
     assert.equal(readFileSync(path.join(dir, 'style.css'), 'utf8'), readFileSync(path.join(ROOT, 'style.css'), 'utf8'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('build-css: CRLF из Windows-checkout не ложный MISMATCH; сборка нормализует style.css в LF', () => {
+  const dir = copyProject(); try {
+    allStylesCRLF(dir);
+    assert.ok(readFileSync(path.join(dir, 'style.css'), 'utf8').includes('\r\n'));
+    assert.ok(readFileSync(path.join(dir, 'src/styles/60-overrides.css'), 'utf8').includes('\r\n'));
+    const before = manifest(dir);
+    const r = run(dir, ['scripts/build-css.mjs', '--check']);
+    assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /style\.css: OK/);
+    assert.deepEqual(manifest(dir), before);
+    const b = run(dir, ['scripts/build-css.mjs']);
+    assert.equal(b.status, 0, b.stdout + b.stderr);
+    const built = readFileSync(path.join(dir, 'style.css'), 'utf8');
+    assert.equal(built.includes('\r'), false, 'build-css пишет только LF');
+    assert.equal(built, readFileSync(path.join(ROOT, 'style.css'), 'utf8'));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -82,6 +109,22 @@ test('build-critical --check: устаревший Critical — FAIL, файлы
     const r = run(dir, ['scripts/build-critical.mjs', '--check']);
     assert.equal(r.status, 1); assert.match(r.stderr, /MISMATCH: src\/styles\/critical\.css/);
     assert.deepEqual(manifest(dir), before);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('build-critical: CRLF в style/index/critical/extra не ложный MISMATCH; --apply нормализует вывод в LF', () => {
+  const dir = copyProject(); try {
+    allStylesCRLF(dir);
+    const before = manifest(dir);
+    const r = run(dir, ['scripts/build-critical.mjs', '--check']);
+    assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /build-critical --check: OK/);
+    assert.deepEqual(manifest(dir), before);
+    const a = run(dir, ['scripts/build-critical.mjs', '--apply']);
+    assert.equal(a.status, 0, a.stdout + a.stderr);
+    assert.equal(readFileSync(path.join(dir, 'src/styles/critical.css'), 'utf8').includes('\r'), false);
+    assert.equal(readFileSync(path.join(dir, 'index.html'), 'utf8').includes('\r'), false);
+    const c = run(dir, ['scripts/build-critical.mjs', '--check']);
+    assert.equal(c.status, 0, c.stdout + c.stderr);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

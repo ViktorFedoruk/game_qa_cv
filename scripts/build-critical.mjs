@@ -62,6 +62,10 @@ const EXTRA = path.resolve(ROOT, 'src/styles/critical-extra.css');
 const STYLE = path.resolve(ROOT, 'style.css');
 const STATS = path.resolve(ROOT, 'perf/out/fixes/critical-build.stats.json');
 
+// Windows-checkout с core.autocrlf=true отдаёт CRLF. Сборка и сравнение должны
+// видеть одинаковый текст независимо от EOL: читаем исходники уже как LF.
+const toLF = (s) => s.replace(/\r\n?/g, '\n');
+
 function parseCss(src) {
   let i = 0; const n = src.length;
   function skipWsComments() {
@@ -301,7 +305,7 @@ const EARLY_KEYS = [
 ];
 function pick(obj, keyPath) { return keyPath.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), obj); }
 function buildEarlyI18n() {
-  const src = fs.readFileSync(path.resolve(ROOT, 'assets/translations.js'), 'utf8');
+  const src = toLF(fs.readFileSync(path.resolve(ROOT, 'assets/translations.js'), 'utf8'));
   const sandbox = { window: {} };
   vm.runInNewContext(src, sandbox, { timeout: 2000 });
   const I18N = sandbox.window.__I18N__;
@@ -322,13 +326,13 @@ function extractBetween(html, startMarker, endMarker) {
 }
 
 async function main() {
-  const styleSrc = fs.readFileSync(STYLE, 'utf8');
+  const styleSrc = toLF(fs.readFileSync(STYLE, 'utf8'));
   const tree = parseCss(styleSrc);
   const selSet = new Set();
   collectSelectors(tree, selSet, false);
   const selectors = [...selSet];
   console.log('selectors in style.css: ' + selectors.length);
-  const htmlBefore = fs.readFileSync(INDEX, 'utf8');
+  const htmlBefore = toLF(fs.readFileSync(INDEX, 'utf8'));
   const earlyJson = JSON.stringify(buildEarlyI18n());
   let server = null;
   let activeUrl = URL_ARG;
@@ -343,7 +347,7 @@ async function main() {
     __ruleSizes.length = 0;
     const base = buildCriticalCss(tree, matched, false);
     if (VERBOSE) { const top = __ruleSizes.slice().sort((a, b) => b.len - a.len).slice(0, 18); console.log('top rules by decl size:'); top.forEach((t) => console.log('  ' + String(t.len).padStart(5) + '  ' + t.sel)); }
-    const extra = fs.existsSync(EXTRA) ? fs.readFileSync(EXTRA, 'utf8') : '';
+    const extra = fs.existsSync(EXTRA) ? toLF(fs.readFileSync(EXTRA, 'utf8')) : '';
     const combined = minifyCss(base) + (extra ? '\n' + extra.trim() + '\n' : '');
     const stats = {
       url: activeUrl, browser: result.browser, selectors: selectors.length, matchedSelectors: matched.size,
@@ -355,7 +359,7 @@ async function main() {
       // Важно: ни одна ветка --check не вызывает writeFileSync/mkdirSync. Весь ожидаемый
       // результат уже посчитан в памяти выше; сравниваем его с файлами как есть.
       const mismatches = [];
-      const critNow = fs.existsSync(CRITICAL) ? fs.readFileSync(CRITICAL, 'utf8') : null;
+      const critNow = fs.existsSync(CRITICAL) ? toLF(fs.readFileSync(CRITICAL, 'utf8')) : null;
       if (critNow !== combined) mismatches.push('src/styles/critical.css');
       const haveCrit = extractBetween(htmlBefore, '/* CRITICAL_CSS:START */', '/* CRITICAL_CSS:END */');
       const haveEarly = extractBetween(htmlBefore, '// EARLY_I18N:START', '// EARLY_I18N:END');
