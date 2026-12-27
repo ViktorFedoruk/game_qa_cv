@@ -244,3 +244,74 @@ test('smoke: увеличенный текст RU/EN читается целик
     await page.ev('document.querySelector(".bug-note-help-btn").click()');
   }
 });
+
+test('smoke: ассеты дольше 4 с — таймаут возвращает жука; старый Promise не открывает игру; клик после загрузки открывает', async () => {
+  await page.ev('window.__deckGoTo(5)');
+  await waitFor(async () => page.ev('!!document.querySelector(".bug-trigger.show")'), { timeout: 20000, message: 'trigger before timeout test' });
+  await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "done"'), { timeout: 8000, message: 'prefetched assets before gated timeout test' });
+  await page.ev('(function(){var oc=window.BUGS.overlay.create;window.__ocCount=0;window.BUGS.overlay.create=function(){window.__ocCount++;return oc.apply(this,arguments)};var real=window.BUGS_ASSETS.ensureReady();window.__gateResolved=false;window.__gate=new Promise(function(resolve){window.__gateResolve=function(){window.__gateResolved=true;resolve()}});window.__gated=window.__gate.then(function(){return real});window.__ensureCalls=0;window.BUGS_ASSETS.ensureReady=function(){window.__ensureCalls++;return window.__gated};window.__t0=performance.now();var t=document.querySelector(".bug-trigger.show");t.click();t.click();})()');
+  await waitFor(async () => page.ev('window.__ensureCalls === 1 && !window.BUGS.state.runtime.layerActive'), { timeout: 1000, message: 'gated ensureReady called once' });
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.layerActive && !!document.querySelector(".bug-trigger.show")'), { timeout: 10000, message: 'trigger reappears after 4s timeout' });
+  const elapsed = await page.ev('Math.round(performance.now()-window.__t0)');
+  assert.ok(elapsed >= 4000, 'таймаут не раньше 4 с: ' + elapsed);
+  assert.equal(await page.ev('window.BUGS.state.runtime.layerActive'), false);
+  assert.equal(await page.ev('window.__gateResolved'), false, 'старый Promise ещё не завершён');
+  assert.equal(await page.ev('window.__ocCount'), 0);
+  await page.ev('window.__gateResolve()'); // старый (уже expired) Promise завершается после таймаута
+  await waitFor(async () => page.ev('window.__gateResolved === true'));
+  await sleep(200);
+  assert.equal(await page.ev('window.BUGS.state.runtime.layerActive'), false, 'старый Promise после таймаута не открывает игру');
+  assert.equal(await page.ev('window.__ocCount'), 0);
+  assert.equal(await page.ev('!!document.querySelector(".bug-trigger.show")'), true);
+  await page.ev('document.querySelector(".bug-trigger.show").click()');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive'), { timeout: 3000, message: 'retry after assets already loaded' });
+  await sleep(100);
+  assert.equal(await page.ev('window.__ocCount'), 1);
+  assert.equal(await page.ev('window.__ensureCalls'), 2);
+  assert.equal(await page.ev('document.querySelectorAll(".bug-layer").length'), 1);
+  assert.equal((await page.evj(imageEntries)).length, 3);
+});
+
+test('smoke: повторный клик до завершения старого Promise — одна игра, те же три запроса, без дублей', async () => {
+  await page.ev('window.__deckGoTo(5)');
+  await waitFor(async () => page.ev('!!document.querySelector(".bug-trigger.show")'), { timeout: 20000, message: 'trigger before retry test' });
+  await waitFor(async () => page.ev('window.__BUGS_PRELOAD__.state === "done"'), { timeout: 8000, message: 'prefetched assets before gated retry test' });
+  await page.ev('(function(){var oc=window.BUGS.overlay.create;window.__ocCount=0;window.BUGS.overlay.create=function(){window.__ocCount++;return oc.apply(this,arguments)};var real=window.BUGS_ASSETS.ensureReady();window.__gateResolved=false;window.__gate=new Promise(function(resolve){window.__gateResolve=function(){window.__gateResolved=true;resolve()}});window.__gated=window.__gate.then(function(){return real});window.__ensureCalls=0;window.BUGS_ASSETS.ensureReady=function(){window.__ensureCalls++;return window.__gated};window.__t0=performance.now();document.querySelector(".bug-trigger.show").click();})()');
+  await waitFor(async () => page.ev('window.__ensureCalls === 1 && !window.BUGS.state.runtime.layerActive'), { timeout: 1000, message: 'gated ensureReady called once before retry' });
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.layerActive && !!document.querySelector(".bug-trigger.show")'), { timeout: 10000, message: 'trigger after timeout before old promise' });
+  assert.equal(await page.ev('window.__gateResolved'), false, 'старый Promise ещё не завершён');
+  assert.equal(await page.ev('window.__ensureCalls'), 1);
+  await page.ev('(function(){var t=document.querySelector(".bug-trigger.show");t.click();t.click();})()');
+  await sleep(100);
+  assert.equal(await page.ev('window.BUGS.state.runtime.layerActive'), false, 'новая попытка ждёт тот же Promise');
+  assert.equal(await page.ev('window.__ensureCalls'), 2);
+  await page.ev('document.querySelector(".bug-trigger").click()'); // ещё клик во время ожидания — должен игнорироваться
+  await sleep(100);
+  assert.equal(await page.ev('window.__ensureCalls'), 2, 'повторный клик во время ожидания не начинает третью попытку');
+  await page.ev('window.__gateResolve()');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive'), { timeout: 3000, message: 'second attempt opens after the pending promise' });
+  await sleep(200);
+  assert.equal(await page.ev('window.__ocCount'), 1, 'overlay.create вызван один раз');
+  assert.equal(await page.ev('document.querySelectorAll(".bug-layer").length'), 1);
+  const imgs = await page.evj(imageEntries);
+  assert.equal(imgs.length, 3); assert.equal(new Set(imgs).size, 3);
+  assert.equal(await page.ev('window.__BUGS_PRELOAD__.loaded'), 3);
+});
+
+test('smoke: быстрый ensureReady открывает штатно и отменяет таймер; reject даёт warning и открывает игру', async () => {
+  await page.ev('(function(){var oc=window.BUGS.overlay.create;window.__ocCount=0;window.BUGS.overlay.create=function(){window.__ocCount++;return oc.apply(this,arguments)};window.__t0=performance.now();document.querySelector(".bug-trigger").click();})()');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive'), { timeout: 4000, message: 'fast asset start under 4s' });
+  assert.ok(await page.ev('performance.now()-window.__t0 < 4000'));
+  assert.equal(await page.ev('window.__ocCount'), 1);
+  await sleep(4200);
+  assert.equal(await page.ev('window.BUGS.state.runtime.layerActive'), true, 'после успеха таймаут не должен срабатывать');
+
+  await page.navigate(url); await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000 }); await sleep(150);
+  await page.ev('window.__warns=[];var w=console.warn;console.warn=function(){window.__warns.push(Array.prototype.slice.call(arguments).map(String).join(" "));return w.apply(console,arguments)};(function(){var oc=window.BUGS.overlay.create;window.__ocCount=0;window.BUGS.overlay.create=function(){window.__ocCount++;return oc.apply(this,arguments)};})();window.BUGS_ASSETS.ensureReady=function(){return Promise.reject(new Error("test asset failure"))};document.querySelector(".bug-trigger").click()');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive'), { timeout: 2000, message: 'game opens after rejected ensureReady' });
+  await sleep(100);
+  const warns = await page.evj('JSON.stringify(window.__warns)');
+  assert.ok(warns.some((w) => w.indexOf('BUGS: image preload failed') >= 0), 'нет warning: ' + JSON.stringify(warns));
+  assert.equal(await page.ev('window.__ocCount'), 1);
+  assert.equal(await page.ev('window.BUGS.state.runtime.layerActive'), true);
+});

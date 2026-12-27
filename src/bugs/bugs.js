@@ -8,6 +8,7 @@ window.BUGS.entry = (function () {
 
   var DESKTOP_MQ = '(min-width: 1024px)';
   var APPEAR_MS = 2000;   // задержка появления триггера после входа в карточку сайта
+  var ASSET_WAIT_MS = 4000; // сколько ждём BUGS_ASSETS.ensureReady(), затем возвращаем жука
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // тихий режим (perf-lite): включается/снимается классом на <html> (auto-lite, ?lite=1)
@@ -306,22 +307,46 @@ window.BUGS.entry = (function () {
   /* ---------- игровой цикл ---------- */
 
   var openingGame = false;
+  var openingSeq = 0;
 
   function startGame(opts) {
     if (state.runtime.layerActive || openingGame) return;
     openingGame = true;
     hideTrigger();
     clearAppear();
+
+    // v61: каждая попытка имеет свой id и флаг expired. Поздний then старого Promise
+    // не должен открыть игру после таймаута или украсть запуск у новой попытки.
+    var attempt = { id: ++openingSeq, expired: false, timer: 0 };
+    function current() { return !attempt.expired && attempt.id === openingSeq; }
+
     // v60: перед созданием слоя ждём единый asset manager. Обычно Promise уже
     // resolved (preload по IO/hover/focus); при Save-Data или медленной сети
     // именно здесь начинается обязательная загрузка, без дублей.
     var api = window.BUGS_ASSETS;
-    var ready = api && api.ensureReady ? api.ensureReady() : Promise.resolve({ ok: true });
+    var ready;
+    try {
+      ready = api && api.ensureReady ? api.ensureReady() : Promise.resolve({ ok: true });
+    } catch (err) {
+      ready = Promise.reject(err);
+    }
+
+    attempt.timer = setTimeout(function () {
+      if (!current() || state.runtime.layerActive) return;
+      attempt.expired = true;
+      openingGame = false;
+      armAppear(); // через APPEAR_MS вернём жука; повторный клик начнёт новую попытку
+    }, ASSET_WAIT_MS);
+
     Promise.resolve(ready).then(function () {
+      if (!current()) return;
+      clearTimeout(attempt.timer);
       openingGame = false;
       if (state.runtime.layerActive) return;
       startGameNow(opts);
     }, function (err) {
+      if (!current()) return;
+      clearTimeout(attempt.timer);
       openingGame = false;
       if (window.console && console.warn) console.warn('BUGS: image preload failed', err);
       if (!state.runtime.layerActive) startGameNow(opts);
