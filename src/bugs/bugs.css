@@ -943,8 +943,7 @@ html.perf-lite .bug-layer .bug.is-sleeping::before { opacity: .85; }
     .bug-screenflash { display: none !important; }
 }
 
-/* v37 (25.12.2026): по просьбе +20% к жукам (BASE 30 → 36) и пропорционально
-   к мухобойке: viewBox 44×84 прежний, а бокс/центр вращения/длина рукояти ×1.2. */
-.bug-swatter { width: 52.8px; height: 100.8px; transform-origin: 26.4px 98.4px; }
+/* v67: мухобойка увеличена: viewBox 92×168, центр вращения — низ рукояти (46,156). */
+.bug-swatter { width: 92px; height: 168px; transform-origin: 46px 156px; }
 .bug::after { inset: -9.6px; } /* хитбокс: inset 8px × 1.2 */
 .bug-impact { width: 26.4px; height: 26.4px; margin: -13.2px 0 0 -13.2px; border-width: 2.4px; box-shadow: 0 0 16.8px rgba(251, 191, 36, .55); }

@@ -97,11 +97,22 @@ export async function launchBrowser({ width = 1440, height = 900 } = {}) {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
   };
+  const rightDownAt = async (x, y) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'right', clickCount: 1 });
+  };
+  const rightUpAt = async (x, y) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'right', clickCount: 1 });
+  };
+  const rightClickAt = async (x, y) => {
+    await rightDownAt(x, y);
+    await rightUpAt(x, y);
+  };
   const close = async () => {
     try { ws.close(); } catch {}
     try { child.kill(); } catch {}
     await sleep(200);
     await rm(profile, { recursive: true, force: true }).catch(() => {});
   };
-  return { send, ev, evj, navigate, key, clickAt, close, exceptions, consoleErrors, width, height };
+  return { send, ev, evj, navigate, key, clickAt, rightDownAt, rightUpAt, rightClickAt, close, exceptions, consoleErrors, width, height };
 }

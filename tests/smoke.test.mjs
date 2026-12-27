@@ -30,7 +30,7 @@ async function startHunt() {
 }
 
 const candidateExpr = 'JSON.stringify(Array.from(document.querySelectorAll(".bug")).map(function(b){var r=b.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;var e=document.elementFromPoint(x,y);return {id:b.dataset.id,role:b.dataset.role||"normal",boss:b.classList.contains("bug-boss"),vul:b.classList.contains("is-vulnerable"),x:x,y:y,pe:getComputedStyle(b).pointerEvents,op:getComputedStyle(b).opacity,top:!!(e&&(e===b||b.contains(e))),caught:window.BUGS.state.runtime.caught.has(b.dataset.id)};}))';
-const snapshotExpr = 'JSON.stringify((function(){var r=window.BUGS.state.runtime;return {size:r.caught.size,completed:!!r.completed,layerActive:r.layerActive};})())';
+const snapshotExpr = 'JSON.stringify((function(){var r=window.BUGS.state.runtime;var b=document.querySelector(".bug-boss");return {size:r.caught.size,completed:!!r.completed,layerActive:r.layerActive,bossW:b?b.getBoundingClientRect().width:0};})())';
 const imageEntries = 'JSON.stringify(performance.getEntriesByType("resource").filter(function(e){return e.name.indexOf("bugs-game-")>=0}).map(function(e){return e.name.split("/").pop()}))';
 
 test('smoke: лендинг, навигация и переключение языка работают', async () => {
@@ -116,35 +116,241 @@ test('smoke: кнопки игры — реальные <button>, клавиат
   await page.ev('document.body.style.removeProperty("overflow")');
 });
 
+test('smoke: интро и подсказка объясняют электрическую мухобойку (RU/EN)', async () => {
+  for (const lang of ['ru', 'en']) {
+    await page.navigate(site.base + '/?lang=' + lang);
+    await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000 });
+    await sleep(150);
+    await page.ev('window.__deckGoTo(5)');
+    await waitFor(async () => page.ev('!!document.querySelector(".bug-trigger.show")'), { timeout: 20000, message: 'bug trigger ' + lang });
+    await page.ev('document.querySelector(".bug-trigger.show").click()');
+    await waitFor(async () => page.ev('!!document.querySelector(".bug-intro-start")'), { message: 'intro ' + lang });
+    const intro = await page.evj('JSON.stringify((function(){var box=function(s){var e=document.querySelector(s);if(!e)return null;var r=e.getBoundingClientRect();return {t:r.top,b:r.bottom,l:r.left,r:r.right,h:r.height};};var en=document.querySelector(".bug-intro-energy");return {control:document.querySelector(".bug-intro-control").innerText,energy:en?en.innerText:null,energyH:en?en.getBoundingClientRect().height:0,intro:box(".bug-intro"),hud:box(".bug-hud-bottom"),vw:innerWidth,vh:innerHeight};})())');
+    assert.ok(intro.energy, lang + ': в интро нет описания энергии');
+    if (lang === 'ru') {
+      assert.match(intro.control, /ЛКМ — удар мухобойкой/); assert.match(intro.control, /один из пяти зарядов/);
+      assert.match(intro.energy, /удержанием ПКМ/); assert.match(intro.energy, /пока кнопка зажата/); assert.match(intro.energy, /Отпустите/);
+      assert.doesNotMatch(intro.energy, /0,55|2,75|\d\s*с\s+на заряд/, 'в интро осталось время зарядки');
+    } else {
+      assert.match(intro.control, /LMB — swat/); assert.match(intro.control, /one of five charges/);
+      assert.match(intro.energy, /holding RMB/); assert.match(intro.energy, /while the button is held/); assert.match(intro.energy, /Release/);
+      assert.doesNotMatch(intro.energy, /0\.55|2\.75|\d\s*s per charge/, 'intro still mentions charge timing');
+    }
+    assert.ok(intro.energyH >= 14, lang + ': описание энергии не отрисовано');
+    assert.ok(intro.intro.b <= intro.hud.b + 1 && intro.intro.t >= intro.hud.t - 1, lang + ': интро вылезло за блокнот');
+    assert.ok(intro.hud.b <= intro.vh && intro.hud.r <= intro.vw, lang + ': интро вылезло за экран');
+    await page.ev('document.querySelector(".bug-intro-start").click()');
+    await waitFor(async () => page.ev('!window.BUGS.state.runtime.intro'), { message: 'hunt started ' + lang });
+    await page.ev('document.querySelector(".bug-note-help-btn").click()');
+    await waitFor(async () => page.ev('window.BUGS.state.runtime.paused'), { message: 'help opened ' + lang });
+    const help = await page.ev('document.querySelector(".bug-note-help-text").innerText');
+    if (lang === 'ru') {
+      assert.match(help, /1 из 5 зарядов/); assert.match(help, /Удерживайте ПКМ/); assert.match(help, /пока кнопка зажата/); assert.match(help, /Отпустили/);
+      assert.doesNotMatch(help, /0,55|2,75/, 'в справке осталось время зарядки');
+    } else {
+      assert.match(help, /1 of 5 charges/); assert.match(help, /Hold right click/); assert.match(help, /while the button is held/); assert.match(help, /Release/);
+      assert.doesNotMatch(help, /0\.55|2\.75/, 'help still mentions charge timing');
+    }
+  }
+});
+
+test('smoke: электрическая мухобойка — 5 зарядов, электроудар, удержание ПКМ и сохранение заряда', async () => {
+  await startHunt();
+  await waitFor(async () => page.ev('!!document.querySelector(".bug-swatter .bug-led")'), { message: 'handle LEDs' });
+  const energyExpr = 'JSON.stringify((function(){var r=window.BUGS.state.runtime;var sw=document.querySelector(".bug-swatter");var leds=sw?[].slice.call(sw.querySelectorAll(".bug-led")):[];var rings=leds.map(function(l){var g=l.querySelector(".bug-led-ring");return g?{da:g.style.strokeDasharray||"",op:getComputedStyle(g).opacity}:null;});return {energy:r.energy,max:r.energyMax,charging:!!r.charging,floating:!!document.querySelector(".bug-charge"),leds:leds.length,on:leds.filter(function(l){return l.classList.contains("is-on");}).length,filling:leds.filter(function(l){return l.classList.contains("is-charging");}).length,cls:sw?sw.className:"",swatter:!!(sw&&sw.classList.contains("is-charging")),anim:sw?getComputedStyle(sw.querySelector("svg")).animationName:"",label:sw?sw.getAttribute("aria-label"):"",swFilter:sw?getComputedStyle(sw).filter:"",ledFill:leds[0]?getComputedStyle(leds[0].querySelector(".bug-led-core")).fill:"",ledGlow:leds[0]?getComputedStyle(leds[0].querySelector(".bug-led-glow")).opacity:"",rings:rings,size:sw?{w:sw.getBoundingClientRect().width,h:sw.getBoundingClientRect().height}:null,ledsInside:sw?leds.every(function(l){var q=l.getBoundingClientRect(),b=sw.getBoundingClientRect();return q.left>=b.left-1&&q.right<=b.right+1&&q.top>=b.top-1&&q.bottom<=b.bottom+1;}):false,ledRects:leds.map(function(l){var q=l.getBoundingClientRect();return {w:q.width,h:q.height};})};})())';
+  let e = await page.evj(energyExpr);
+  assert.equal(e.energy, 5); assert.equal(e.max, 5); assert.equal(e.charging, false);
+  assert.equal(e.floating, false, "плавающий индикатор .bug-charge должен быть удалён");
+  assert.equal(e.leds, 5, "на рукояти должно быть 5 LED"); assert.equal(e.on, 5); assert.equal(e.filling, 0);
+  assert.equal(e.swatter, false); assert.equal(e.ledsInside, true, "LED вышли за пределы мухобойки");
+  assert.ok(e.size.w >= 90 && e.size.h >= 166, "мухобойка не увеличена: " + JSON.stringify(e.size));
+  assert.ok(e.ledRects.every((q) => q.w >= 3 && q.h >= 3), "LED слишком мелкие: " + JSON.stringify(e.ledRects));
+  assert.match(e.label, /5/);
+
+  // Геометрия новой мухобойки: полупрозрачная решётка, тонкая длинная шейка, LED в рукояти.
+  const art = await page.evj('JSON.stringify((function(){var s=document.querySelector(".bug-swatter svg");var mesh=s.querySelector("#swatMesh");var stops=mesh?[].slice.call(mesh.querySelectorAll("stop")).map(function(x){return parseFloat(x.getAttribute("stop-opacity"));}):[];var nb=s.querySelector("#swatNeckHandle > path").getBBox();var hb=s.querySelector("#swatHead").getBBox();var grid=s.querySelector("#swatHead g g");var leds=[].slice.call(s.querySelectorAll(".bug-led")).map(function(l){var q=l.getBoundingClientRect ? l.querySelector(".bug-led-core").getBBox() : null;return {x:q.x+q.width/2,y:q.y+q.height/2};});return {stops:stops,viewBox:s.getAttribute("viewBox"),head:{w:hb.width,h:hb.height,b:hb.y+hb.height},neck:{w:nb.width,h:nb.height},gridOpacity:parseFloat(getComputedStyle(grid).opacity),leds:leds,ledSize:s.querySelector(".bug-led-core").getBBox().width};})())');
+  assert.equal(art.viewBox, "0 0 92 168");
+  assert.ok(art.stops.length >= 2 && art.stops.every((v) => v > 0 && v < 0.6), "сетка не полупрозрачная: " + art.stops);
+  assert.ok(art.gridOpacity > 0 && art.gridOpacity < 0.7, "линии решётки не полупрозрачные: " + art.gridOpacity);
+  assert.ok(art.neck.h / art.neck.w > 2.0, "шейка не тонкая и длинная: " + JSON.stringify(art.neck));
+  assert.ok(art.leds.length === 5 && art.leds.every((q) => q.y > art.head.b), "LED не на рукояти: " + JSON.stringify(art.leds));
+  assert.ok(art.ledSize >= 3, "ядро LED слишком мелкое: " + art.ledSize);
+
+  // Удар: к золотой волне добавляются тонкие молнии (не замкнутые кольца); после анимации DOM чист.
+  await page.clickAt(720, 430);
+  await waitFor(async () => page.ev('document.querySelectorAll(".bug-shock").length > 0'), { timeout: 1200, interval: 25, message: 'electric shock wave after swing' });
+  const shock = await page.evj('JSON.stringify((function(){var a=[].slice.call(document.querySelectorAll(".bug-shock"));return {n:a.length,paths:a.map(function(e){return e.querySelectorAll("path").length;}),ds:a.map(function(e){return [].slice.call(e.querySelectorAll("path")).map(function(p){return p.getAttribute("d");});}),anim:a.map(function(e){return getComputedStyle(e).animationName;}),pathAnim:a[0]?getComputedStyle(a[0].querySelector("path")).animationName:null,strokeW:a[0]?parseFloat(getComputedStyle(a[0].querySelector("path")).strokeWidth):null,z:a[0]?getComputedStyle(a[0]).zIndex:null,pe:a[0]?getComputedStyle(a[0]).pointerEvents:null,stroke:a[0]?getComputedStyle(a[0].querySelector("path")).stroke:null};})())');
+  assert.ok(shock.n >= 1 && shock.n <= 2, "электрических волн: " + shock.n);
+  assert.ok(shock.paths.every((n) => n >= 4), "в волне слишком мало тонких молний: " + JSON.stringify(shock.paths));
+  assert.ok(shock.ds.every((ds) => ds.every((d) => /^M/.test(d) && d.length > 25 && !/Z/i.test(d))), "разряд не должен быть замкнутым кольцом");
+  assert.match(String(shock.pathAnim), /bug-bolt-draw/, "анимация рисования молнии не запущена: " + shock.pathAnim);
+  assert.ok(shock.strokeW > 0 && shock.strokeW < 2, "молния должна быть тонкой: " + shock.strokeW);
+  assert.ok(shock.anim.some((n) => /bug-shock/.test(n)), "анимация разряда не запущена: " + shock.anim.join(","));
+  assert.equal(shock.z, "3004"); assert.equal(shock.pe, "none"); assert.notEqual(shock.stroke, "none");
+  await waitFor(async () => page.ev('document.querySelectorAll(".bug-shock").length === 0'), { timeout: 2000, interval: 50, message: 'shock waves removed' });
+  assert.equal(await page.ev('window.BUGS.state.runtime.energy'), 4, 'первый удар должен списать ровно 1 заряд');
+
+  // Добираем оставшиеся 4 удара: батарея пуста, шестой клик — сухой.
+  for (let i = 0; i < 4; i++) { await page.clickAt(720, 430); await sleep(60); }
+  e = await page.evj(energyExpr);
+  assert.equal(e.energy, 0); assert.equal(e.on, 0); assert.equal(e.charging, false); assert.match(e.cls, /is-empty/);
+  await sleep(220); // ждём завершения fade-in подсказки
+  // v69: на первую разрядку рядом с мухобойкой появляется красная подсказка.
+  const hintExpr = 'JSON.stringify((function(){var h=document.querySelector(".bug-empty-hint");if(!h)return null;var r=h.getBoundingClientRect(),s=document.querySelector(".bug-swatter").getBoundingClientRect();var gx=Math.max(0,Math.max(s.left-r.right,r.left-s.right));var gy=Math.max(0,Math.max(s.top-r.bottom,r.top-s.bottom));return {text:h.innerText,vis:h.classList.contains("is-visible"),hidden:h.getAttribute("aria-hidden"),color:getComputedStyle(h).color,opacity:getComputedStyle(h).opacity,gap:Math.hypot(gx,gy),l:r.left,t:r.top,r:r.right,b:r.bottom,vw:innerWidth,vh:innerHeight};})())';
+  let hint = await page.evj(hintExpr);
+  assert.ok(hint, 'нет элемента подсказки .bug-empty-hint');
+  assert.equal(hint.vis, true, 'подсказка не появилась на первую разрядку'); assert.equal(hint.hidden, 'false');
+  assert.match(hint.text, /Удерживайте ПКМ/); assert.match(hint.text, /зарядить/);
+  assert.equal(hint.color, 'rgb(248, 113, 113)', 'подсказка не красная: ' + hint.color);
+  assert.ok(parseFloat(hint.opacity) > 0.95, 'подсказка не видна: opacity=' + hint.opacity);
+  assert.ok(hint.gap <= 16, 'подсказка не рядом с мухобойкой: gap=' + hint.gap);
+  assert.ok(hint.l >= 0 && hint.t >= 0 && hint.r <= hint.vw && hint.b <= hint.vh, 'подсказка вне экрана: ' + JSON.stringify(hint));
+  await page.clickAt(720, 430);
+  await sleep(40);
+  e = await page.evj(energyExpr);
+  assert.equal(e.energy, 0); assert.match(e.cls, /is-denied/);
+  // v68: клик без заряда — индикация как при зарядке, но красная: свечение, красные LED, пульс.
+  assert.match(e.anim, /bug-swatter-deny/, 'нет красной анимации отказа: ' + e.anim);
+  assert.match(e.swFilter, /rgba?\(248, 113, 113|rgba?\(239, 68, 68/, 'нет красного свечения мухобойки: ' + e.swFilter);
+  assert.equal(e.ledFill, 'rgb(239, 68, 68)', 'LED при отказе не красные: ' + e.ledFill);
+  assert.ok(parseFloat(e.ledGlow) > 0.3, 'красное свечение LED не включено: ' + e.ledGlow);
+  // Пассивного накопления нет: без удержания ПКМ заряд остаётся нулевым.
+  // (550 мс > 420 мс индикации отказа — к этому моменту класс is-denied уже снят.)
+  hint = await page.evj(hintExpr);
+  assert.equal(hint.vis, true, 'подсказка должна оставаться видимой и после первого сухого клика');
+  await sleep(550);
+  e = await page.evj(energyExpr);
+  assert.equal(e.energy, 0); assert.equal(e.charging, false);
+
+  // Удерживаем ПКМ: зарядка идёт; ЛКМ в это время не бьёт.
+  await page.rightDownAt(720, 430);
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.charging'), { timeout: 1200, interval: 30, message: 'charging started by holding RMB' });
+  hint = await page.evj(hintExpr);
+  assert.equal(hint.vis, false, 'подсказка не скрылась, когда игрок начал заряжать');
+  assert.equal(hint.hidden, 'true');
+  await sleep(170); // даём прогрессу следующего LED набрать заметную дугу
+  e = await page.evj(energyExpr);
+  assert.match(e.cls, /is-charging/); assert.equal(e.swatter, true); assert.notEqual(e.anim, 'none'); assert.equal(e.filling, 1);
+  const partial = parseFloat(e.rings[e.energy].da);
+  assert.ok(partial > 0, 'дуга прогресса следующего LED не рисуется: ' + JSON.stringify(e.rings));
+  assert.ok(e.rings[e.energy].op !== '0', 'кольцо прогресса скрыто');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.energy >= 1'), { timeout: 2200, interval: 30, message: 'first charge segment' });
+  e = await page.evj(energyExpr);
+  assert.equal(e.energy, 1); assert.equal(e.on, 1); assert.equal(e.charging, true);
+  await page.clickAt(720, 430);
+  await sleep(30);
+  e = await page.evj(energyExpr);
+  assert.equal(e.energy, 1); assert.equal(e.charging, true); assert.equal(e.on, 1);
+
+  // Отпускаем ПКМ: набранный заряд сохраняется, зарядка и анимация останавливаются.
+  await page.rightUpAt(720, 430);
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.charging'), { timeout: 600, interval: 30, message: 'charge stopped on release' });
+  e = await page.evj(energyExpr);
+  assert.ok(e.energy >= 1 && e.energy < 5, 'после отпускания заряд=' + e.energy);
+  const kept = e.energy;
+  assert.equal(e.on, kept); assert.equal(e.charging, false); assert.equal(e.filling, 0);
+  assert.equal(e.swatter, false); assert.doesNotMatch(e.cls, /is-charging/); assert.equal(e.filling, 0);
+  assert.ok(e.rings.every((r) => r.da === '' || parseFloat(r.da) === 0), 'прогресс LED не сброшен после отпускания: ' + JSON.stringify(e.rings));
+  await sleep(750);
+  e = await page.evj(energyExpr);
+  assert.equal(e.energy, kept, 'заряд изменился без удержания ПКМ'); assert.equal(e.charging, false); assert.equal(e.filling, 0);
+
+  // Повторное удержание продолжает с сохранённых зарядов до полной батареи.
+  const tResume = Date.now();
+  await page.rightDownAt(720, 430);
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.charging'), { timeout: 1000, interval: 30, message: 'resume charging' });
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.charging && window.BUGS.state.runtime.energy === 5'), { timeout: 4500, interval: 40, message: 'battery full after resume' });
+  const resumeMs = Date.now() - tResume;
+  const expectResume = (5 - kept) * 550;
+  assert.ok(resumeMs >= expectResume - 180 && resumeMs < expectResume + 1800, 'добор ' + kept + '→5 занял ' + resumeMs + ' мс (ожидалось ~' + expectResume + ')');
+  await page.rightUpAt(720, 430);
+  e = await page.evj(energyExpr);
+  assert.equal(e.on, 5); assert.equal(e.filling, 0); assert.equal(e.swatter, false);
+
+  // Полная зарядка с нуля при непрерывном удержании — ~2,75 с.
+  for (let i = 0; i < 5; i++) { await page.clickAt(720, 430); await sleep(60); }
+  assert.equal(await page.ev('window.BUGS.state.runtime.energy'), 0);
+  const tFull = Date.now();
+  await page.rightDownAt(720, 430);
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.charging'), { timeout: 1000, interval: 30, message: 'full charge started' });
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.charging && window.BUGS.state.runtime.energy === 5'), { timeout: 4500, interval: 50, message: 'empty battery fully charged' });
+  const fullMs = Date.now() - tFull;
+  assert.ok(fullMs >= 2600 && fullMs < 4200, 'полная зарядка с нуля заняла ' + fullMs + ' мс (ожидалось ~2750)');
+  await page.rightUpAt(720, 430);
+
+  // Пауза-подсказка замораживает зарядку, а после закрытия она продолжается, пока ПКМ зажата.
+  for (let i = 0; i < 5; i++) { await page.clickAt(720, 430); await sleep(60); }
+  assert.equal(await page.ev('window.BUGS.state.runtime.energy'), 0);
+  hint = await page.evj(hintExpr);
+  assert.equal(hint.vis, false, 'подсказка не должна повторяться на второй разрядке');
+  await page.rightDownAt(720, 430);
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.charging && window.BUGS.state.runtime.energy >= 1'), { timeout: 2500, interval: 30, message: 'charge before pause' });
+  await page.ev('document.querySelector(".bug-note-help-btn").click()');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.paused && document.querySelector(".bug-hud-bottom").classList.contains("is-help-open")'), { message: 'help opened during charge' });
+  const frozen = await page.ev('window.BUGS.state.runtime.energy');
+  await sleep(900);
+  assert.equal(await page.ev('window.BUGS.state.runtime.energy'), frozen, 'зарядка шла на паузе');
+  assert.equal(await page.ev('window.BUGS.state.runtime.charging'), true, 'пауза сбросила зарядку');
+  await page.ev('document.querySelector(".bug-note-help-btn").click()');
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.paused'), { message: 'help closed' });
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.charging && window.BUGS.state.runtime.energy === 5'), { timeout: 4000, interval: 50, message: 'charge resumed after pause' });
+  await page.rightUpAt(720, 430);
+  e = await page.evj(energyExpr);
+  assert.equal(e.on, 5); assert.equal(e.swatter, false);
+});
+
 test('smoke: полный проход 10/10, «Ещё раз» и повторный выход без утечки стилей', async () => {
   await page.ev('document.body.style.setProperty("overflow","clip","important")');
   await startHunt();
+  // v68: все жуки увеличены на 35% относительно прежних 36px. Проверяем ширины
+  // стартовых жуков: 0.8/0.9/1.0 × BASE 48.6 = 38.9/43.7/48.6 px.
+  const mobSizes = await page.evj('JSON.stringify(Array.from(document.querySelectorAll(".bug:not(.bug-boss)")).map(function(b){return b.getBoundingClientRect().width;}))');
+  assert.ok(mobSizes.length >= 5, 'на старте мало жуков для проверки размеров: ' + mobSizes.length);
+  assert.ok(mobSizes.every((w) => w >= 38.5 && w <= 49), 'размеры стартовых жуков вне ожидаемых 38.9–48.6px: ' + JSON.stringify(mobSizes));
+  assert.ok(mobSizes.some((w) => w >= 47), 'крупные жуки не увеличены до 48.6px: ' + JSON.stringify(mobSizes));
   let s = await page.evj(snapshotExpr);
+  let bossMax = s.bossW || 0;
   let clicks = 0;
   for (let it = 0; it < 1200 && s.size < 10 && !s.completed; it++) {
     // Обновляем снимок на КАЖДОЙ итерации: после последнего удара босс исчезает,
     // кандидатов 0, а финальный resolve приходит по таймеру.
     s = await page.evj(snapshotExpr);
+    if (s.bossW > bossMax) bossMax = s.bossW;
     if (s.size >= 10 || s.completed) break;
     let cs = await page.evj(candidateExpr);
     cs = cs.filter((c) => c.top && c.pe !== 'none' && c.op !== '0' && !(c.boss && !c.vul));
     if (!cs.length) { await sleep(80); continue; }
     cs.sort((a, b) => (a.role === 'half' ? -1 : 0) - (b.role === 'half' ? -1 : 0) || (a.role === 'extra' ? 1 : 0) - (b.role === 'extra' ? 1 : 0));
     const c = cs[0];
+    // v66: батарея на 5 ударов. При нуле заряда удерживаем ПКМ до полной
+    // зарядки, отпускаем и заново выбираем цель (жуки успели сдвинуться).
+    const en = await page.evj('JSON.stringify({energy:window.BUGS.state.runtime.energy,charging:!!window.BUGS.state.runtime.charging})');
+    if (en.energy <= 0) {
+      await page.rightDownAt(c.x, c.y);
+      await waitFor(async () => page.ev('window.BUGS.state.runtime.charging'), { timeout: 1500, message: 'recharge started' });
+      await waitFor(async () => page.ev('!window.BUGS.state.runtime.charging && window.BUGS.state.runtime.energy === 5'), { timeout: 6000, message: 'battery recharged' });
+      await page.rightUpAt(c.x, c.y);
+      await sleep(50);
+      continue;
+    }
     await page.clickAt(c.x, c.y); clicks++;
     await sleep(150);
     s = await page.evj(snapshotExpr);
+    if (s.bossW > bossMax) bossMax = s.bossW;
     if (s.size >= 10 || s.completed) break;
     await sleep(30);
   }
   assert.equal(s.size, 10, 'поймано не 10');
   assert.equal(s.completed, true, 'не завершилось');
+  // Босс тоже вырос на 35%: 1-й раунд 68px, 3-й 116.6px, взрыв ~141px (было 50.4/86.4/104.4).
+  assert.ok(bossMax >= 66 && bossMax <= 150, 'ширина босса вне ожидаемого диапазона 66–150px: ' + bossMax);
   assert.ok(clicks >= 10 && clicks < 100, 'clicks=' + clicks);
   assert.equal(await page.ev('document.querySelector(".bug-timer").textContent.length > 0'), true);
   await page.ev('document.querySelector(".bug-again").click()');
   await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive && !window.BUGS.state.runtime.completed && window.BUGS.state.runtime.caught.size === 0 && window.BUGS.overlay.getBugs().length > 0'), { timeout: 8000, message: 'Play again restarted hunt' });
   assert.equal(await page.ev('document.body.style.overflow'), 'hidden', 'после рестарта фон снова заблокирован');
   assert.equal(await page.ev('window.BUGS.state.runtime.intro'), false, 'рестарт без интро');
+  assert.equal(await page.ev('window.BUGS.state.runtime.energy'), 5, 'рестарт начинается с полной батареей');
   await page.key('Escape');
   await waitFor(async () => page.ev('!window.BUGS.state.runtime.layerActive'), { message: 'exit after replay' });
   await waitFor(async () => page.ev('document.body.style.getPropertyValue("overflow") === "clip"'), { message: 'overflow restored after replay' });

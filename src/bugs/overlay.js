@@ -7,8 +7,10 @@ window.BUGS.overlay = (function () {
 
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function isLite() { return document.documentElement.classList.contains('perf-lite'); }
-  var BUG_SCALE = 1.2;  // v37: все жуки и мухобойка +20% к прежнему размеру
-  var BASE = 30 * BUG_SCALE;  // 36px — базовый размер жука
+  // v68: все жуки и боссы увеличены ещё на 35% относительно v37 (1.2 → 1.62).
+  // От BUG_SCALE растут размер, хитбоксы, aim assist и дистанция между жуками.
+  var BUG_SCALE = 1.62;
+  var BASE = 30 * BUG_SCALE;  // 48.6px — базовый размер жука
   var MIN_DIST = 40;    // мин. дистанция между жуками при спавне (резерв)
   var SPLIT_SHAKE = 340; // мс: дрожь жука перед раздвоением
 
@@ -55,9 +57,131 @@ window.BUGS.overlay = (function () {
   var swatting = false;
   var swatT = 0;
   var swatHitDone = false;
-  var SWAT_PIVOT_X = 22 * BUG_SCALE; // рукоять мухобойки: viewBox 44×84, масштаб 1.2 → 52.8×100.8
-  var SWAT_PIVOT_Y = 82 * BUG_SCALE;
-  var SWAT_REACH = 61 * BUG_SCALE;   // расстояние рукоять → центр сетки
+  // v65: электрическая мухобойка. Заряды тратятся на каждый мах (даже мимо),
+  // ПКМ запускает зарядку до полной батареи. Пассивной регенерации нет.
+  var CHARGE_MAX = 5;
+  var CHARGE_SEG_MS = 550; // один заряд; пустая батарея — 2,75 с
+  // v67: финальная мухобойка (концепт A): увеличенный щиток с полупрозрачной
+  // решёткой, тонкая удлинённая шейка и аккумуляторная рукоять с 5 LED.
+  var SWATTER_SVG = [
+    "<svg class=\"bug-swatter-art\" width=\"92\" height=\"168\" viewBox=\"0 0 92 168\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\">",
+    "  <defs>",
+    "    <linearGradient id=\"swatBody\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\">",
+    "      <stop offset=\"0\" stop-color=\"#09111a\"/><stop offset=\".14\" stop-color=\"#22364a\"/><stop offset=\".38\" stop-color=\"#3b5169\"/>",
+    "      <stop offset=\".55\" stop-color=\"#1c2c3e\"/><stop offset=\".86\" stop-color=\"#263a50\"/><stop offset=\"1\" stop-color=\"#08101a\"/>",
+    "    </linearGradient>",
+    "    <linearGradient id=\"swatSteel\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">",
+    "      <stop offset=\"0\" stop-color=\"#c9d9e8\"/><stop offset=\".25\" stop-color=\"#637b93\"/><stop offset=\".5\" stop-color=\"#1d2d3f\"/>",
+    "      <stop offset=\".75\" stop-color=\"#8298af\"/><stop offset=\"1\" stop-color=\"#152230\"/>",
+    "    </linearGradient>",
+    "    <linearGradient id=\"swatCopper\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">",
+    "      <stop offset=\"0\" stop-color=\"#f1c28d\"/><stop offset=\".33\" stop-color=\"#b8753f\"/><stop offset=\".68\" stop-color=\"#6d3e20\"/><stop offset=\"1\" stop-color=\"#d79a63\"/>",
+    "    </linearGradient>",
+    "    <linearGradient id=\"swatRim\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">",
+    "      <stop offset=\"0\" stop-color=\"#8299b1\"/><stop offset=\".22\" stop-color=\"#31465d\"/><stop offset=\".5\" stop-color=\"#101d2b\"/>",
+    "      <stop offset=\".76\" stop-color=\"#3a516a\"/><stop offset=\"1\" stop-color=\"#0a121c\"/>",
+    "    </linearGradient>",
+    "    <radialGradient id=\"swatMesh\" cx=\"40%\" cy=\"35%\" r=\"75%\">",
+    "      <stop offset=\"0\" stop-color=\"#23455e\" stop-opacity=\".42\"/><stop offset=\".6\" stop-color=\"#0e2234\" stop-opacity=\".35\"/><stop offset=\"1\" stop-color=\"#07121c\" stop-opacity=\".3\"/>",
+    "    </radialGradient>",
+    "    <radialGradient id=\"swatLedOn\" cx=\"35%\" cy=\"30%\" r=\"75%\">",
+    "      <stop offset=\"0\" stop-color=\"#fffbe6\"/><stop offset=\".45\" stop-color=\"#fde68a\"/><stop offset=\"1\" stop-color=\"#f59e0b\"/>",
+    "    </radialGradient>",
+    "    <filter id=\"swatLedGlow\" x=\"-250%\" y=\"-250%\" width=\"600%\" height=\"600%\">",
+    "      <feGaussianBlur stdDeviation=\"1.7\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge>",
+    "    </filter>",
+    "    <filter id=\"swatArcGlow\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\">",
+    "      <feGaussianBlur stdDeviation=\"1.5\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge>",
+    "    </filter>",
+    "    <clipPath id=\"swatMeshClip\"><circle cx=\"46\" cy=\"41\" r=\"26.2\"/></clipPath>",
+    "  </defs>",
+    "  <g id=\"swatNeckHandle\" stroke-linejoin=\"round\">",
+    "    <path d=\"M41.2 66 L39.4 94 Q39 100 41.2 103 L50.8 103 Q53 100 52.6 94 L50.8 66 Z\" fill=\"url(#swatBody)\" stroke=\"#050c14\" stroke-width=\"1\"/>",
+    "    <path d=\"M44.1 69 L42.9 91\" stroke=\"#9fb6cc\" stroke-width=\".9\" stroke-linecap=\"round\" opacity=\".32\"/>",
+    "    <rect x=\"39.6\" y=\"83.5\" width=\"12.8\" height=\"4.2\" rx=\"2.1\" fill=\"url(#swatCopper)\" stroke=\"#1b100a\" stroke-width=\".5\"/>",
+    "    <rect x=\"39.2\" y=\"92.6\" width=\"13.6\" height=\"2.8\" rx=\"1.4\" fill=\"url(#swatSteel)\" opacity=\".75\"/>",
+    "    <rect x=\"35\" y=\"102\" width=\"22\" height=\"63\" rx=\"10.8\" fill=\"url(#swatBody)\" stroke=\"#050c14\" stroke-width=\"1.1\"/>",
+    "    <rect x=\"35.3\" y=\"102\" width=\"21.4\" height=\"5\" rx=\"2.4\" fill=\"url(#swatSteel)\" stroke=\"#0a121b\" stroke-width=\".5\"/>",
+    "    <rect x=\"35.5\" y=\"107.8\" width=\"21\" height=\"1.6\" rx=\".8\" fill=\"url(#swatCopper)\" opacity=\".9\"/>",
+    "    <rect x=\"40.2\" y=\"110.5\" width=\"11.6\" height=\"36\" rx=\"5.8\" fill=\"#050d16\" stroke=\"#31475c\" stroke-width=\".8\"/>",
+    "    <g stroke=\"#050b12\" stroke-width=\"1.1\" opacity=\".65\" stroke-linecap=\"round\">",
+    "      <path d=\"M39.6 151 H52.4 M39.6 154 H52.4 M40.6 157 H51.4 M42 160 H50\"/>",
+    "    </g>",
+    "    <path d=\"M37.8 161.5 Q46 165.2 54.2 161.5\" fill=\"none\" stroke=\"url(#swatSteel)\" stroke-width=\"2\" stroke-linecap=\"round\"/>",
+    "  </g>",
+    "  <g id=\"swatLeds\" class=\"bug-leds\">",
+    "    <g class=\"bug-led\" data-led=\"0\">",
+    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"116\" r=\"2.85\"/>",
+    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"116\" r=\"3.6\"/>",
+    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"116\" r=\"1.85\"/>",
+    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"116\" r=\"2.35\" transform=\"rotate(-90 46 116)\"/>",
+    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"115.35\" r=\"0.55\"/>",
+    "    </g>",
+    "    <g class=\"bug-led\" data-led=\"1\">",
+    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"122.5\" r=\"2.85\"/>",
+    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"122.5\" r=\"3.6\"/>",
+    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"122.5\" r=\"1.85\"/>",
+    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"122.5\" r=\"2.35\" transform=\"rotate(-90 46 122.5)\"/>",
+    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"121.85\" r=\"0.55\"/>",
+    "    </g>",
+    "    <g class=\"bug-led\" data-led=\"2\">",
+    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"129\" r=\"2.85\"/>",
+    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"129\" r=\"3.6\"/>",
+    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"129\" r=\"1.85\"/>",
+    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"129\" r=\"2.35\" transform=\"rotate(-90 46 129)\"/>",
+    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"128.35\" r=\"0.55\"/>",
+    "    </g>",
+    "    <g class=\"bug-led\" data-led=\"3\">",
+    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"135.5\" r=\"2.85\"/>",
+    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"135.5\" r=\"3.6\"/>",
+    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"135.5\" r=\"1.85\"/>",
+    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"135.5\" r=\"2.35\" transform=\"rotate(-90 46 135.5)\"/>",
+    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"134.85\" r=\"0.55\"/>",
+    "    </g>",
+    "    <g class=\"bug-led\" data-led=\"4\">",
+    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"142\" r=\"2.85\"/>",
+    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"142\" r=\"3.6\"/>",
+    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"142\" r=\"1.85\"/>",
+    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"142\" r=\"2.35\" transform=\"rotate(-90 46 142)\"/>",
+    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"141.35\" r=\"0.55\"/>",
+    "    </g>",
+    "  </g>",
+    "  <g id=\"swatHead\">",
+    "    <circle cx=\"46\" cy=\"41\" r=\"31.5\" fill=\"url(#swatRim)\" stroke=\"#050b12\" stroke-width=\"1.2\"/>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"30.2\" fill=\"none\" stroke=\"url(#swatSteel)\" stroke-width=\"1\" opacity=\".85\"/>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"27\" fill=\"url(#swatMesh)\" stroke=\"#060d16\" stroke-width=\"1\"/>",
+    "    <g clip-path=\"url(#swatMeshClip)\">",
+    "      <g stroke=\"#93adc7\" stroke-width=\".85\" opacity=\".5\">",
+    "        <path d=\"M20 27 H72 M20 34 H72 M20 41 H72 M20 48 H72 M20 55 H72\"/>",
+    "        <path d=\"M32 15 V67 M39 15 V67 M46 15 V67 M53 15 V67 M60 15 V67\"/>",
+    "      </g>",
+    "      <g fill=\"none\" stroke=\"#7dd3fc\" stroke-width=\"1.05\" stroke-linecap=\"round\" stroke-linejoin=\"round\" filter=\"url(#swatArcGlow)\" opacity=\".85\">",
+    "        <path d=\"M28 34 L34 37 L31 42 L39 44 L36 49 L43 52\"/>",
+    "        <path d=\"M57 25 L53 30 L59 34 L55 39 L61 42 L58 48 L65 50\"/>",
+    "      </g>",
+    "    </g>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"27.1\" fill=\"none\" stroke=\"#67e8f9\" stroke-width=\"1\" opacity=\".5\" filter=\"url(#swatArcGlow)\"/>",
+    "    <g fill=\"#c8d8e8\" opacity=\".85\">",
+    "      <circle cx=\"46\" cy=\"10\" r=\"1.6\"/><circle cx=\"77\" cy=\"41\" r=\"1.6\"/><circle cx=\"46\" cy=\"72\" r=\"1.6\"/><circle cx=\"15\" cy=\"41\" r=\"1.6\"/>",
+    "    </g>",
+    "  </g>",
+    "</svg>",
+  ].join('\n');
+  var ledEls = [];
+  var chargeRingEl = null; // LED, у которого сейчас рисуется прогресс текущего заряда
+  var chargeT = 0;
+  var denyTimer = 0;
+  // v69: одноразовая подсказка «Удерживайте ПКМ, чтобы зарядить». Показывается
+  // при первой разрядке батареи (и остаётся на первую попытку сухого удара),
+  // следует за мухобойкой и больше в этом забеге не появляется.
+  var emptyHintEl = null;
+  var emptyHintTimer = 0;
+  var emptyHintArmed = true;
+  var emptyHintTf = '';
+  // viewBox 92×168: центр вращения в нижней части рукояти, центр сетки (46,41).
+  var SWAT_PIVOT_X = 46;
+  var SWAT_PIVOT_Y = 156;
+  var SWAT_REACH = 115; // 156 − 41: на пике маха центр сетки совпадает с курсором
   var SWAT_ORBIT = 90;     // градусов: поворот всей мухобойки вокруг курсора (ССW)
 
   // v43: один и тот же блокнот из webp во всех состояниях. Контур его бумаги
@@ -573,7 +697,11 @@ window.BUGS.overlay = (function () {
 
     var introControlEl = document.createElement('p');
     introControlEl.className = 'bug-intro-p bug-intro-control';
-    introControlEl.textContent = i18n().t('bugs.intro.control', 'LMB - flyswatter strike.');
+    introControlEl.textContent = i18n().t('bugs.intro.control', 'LMB — swat. Every swing, even a miss, spends one of five charges.');
+
+    var introEnergyEl = document.createElement('p');
+    introEnergyEl.className = 'bug-intro-p bug-intro-energy';
+    introEnergyEl.textContent = i18n().t('bugs.intro.energy', 'Recharge by holding RMB: charges build up while the button is held. Release to keep the charge gained. You cannot strike while charging.');
 
     var introGoalEl = document.createElement('p');
     introGoalEl.className = 'bug-intro-p bug-intro-goal';
@@ -601,6 +729,7 @@ window.BUGS.overlay = (function () {
     introEl.appendChild(introTitleEl);
     introEl.appendChild(introLeadEl);
     introEl.appendChild(introControlEl);
+    introEl.appendChild(introEnergyEl);
     introEl.appendChild(introGoalEl);
     introEl.appendChild(introFakesEl);
     introEl.appendChild(introBtnEl);
@@ -673,32 +802,27 @@ window.BUGS.overlay = (function () {
 
     swatterEl = document.createElement('div');
     swatterEl.className = 'bug-swatter';
-    // Мухобойка: круглая сетка на деревянной рукояти — читается однозначно,
-    // в отличие от прежнего прямоугольника с точками (выглядел как молоток).
-    swatterEl.innerHTML =
-      '<svg width="52.8" height="100.8" viewBox="0 0 44 84">' +
-        // рукоять (дерево, чуть сужается к сетке)
-        '<path d="M22 82 L22 40" stroke="#b8946a" stroke-width="4.5" stroke-linecap="round"/>' +
-        '<path d="M22 82 L22 76" stroke="#9c7b55" stroke-width="4.5" stroke-linecap="round" opacity=".55"/>' +
-        // короткая металлическая перемычка
-        '<path d="M22 40 L22 34" stroke="#c9d4e2" stroke-width="5" stroke-linecap="round"/>' +
-        // держатель сетки (круглый — главный признак мухобойки)
-        '<ellipse cx="22" cy="20" rx="20.5" ry="19.5" fill="#243444" stroke="#b6c6d9" stroke-width="2.8"/>' +
-        // сетка
-        '<g stroke="#8ba2bb" stroke-width="1.15" opacity=".9">' +
-          '<path d="M5 11 L39 11 M3 20 L41 20 M5 29 L39 29"/>' +
-          '<path d="M12 4 L12 37 M22 1 L22 39 M32 4 L32 37"/>' +
-        '</g>' +
-        // блик на сетке
-        '<ellipse cx="22" cy="20" rx="20.5" ry="19.5" fill="url(#swatGlow)" opacity=".4"/>' +
-        '<defs><radialGradient id="swatGlow" cx="35%" cy="25%">' +
-          '<stop offset="0%" stop-color="#ffffff" stop-opacity=".75"/>' +
-          '<stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>' +
-        '</radialGradient></defs>' +
-      '</svg>';
+    swatterEl.setAttribute('role', 'img');
+    // v67: электрическая мухобойка с полупрозрачной решёткой и LED на рукояти.
+    // Отдельного плавающего индикатора больше нет: заряды показывают 5 LED.
+    swatterEl.innerHTML = SWATTER_SVG;
     document.body.appendChild(swatterEl);
+    ledEls = Array.prototype.slice.call(swatterEl.querySelectorAll('.bug-led'));
+    emptyHintEl = document.createElement('div');
+    emptyHintEl.className = 'bug-empty-hint';
+    emptyHintEl.setAttribute('role', 'status');
+    emptyHintEl.setAttribute('aria-live', 'polite');
+    emptyHintEl.setAttribute('aria-hidden', 'true');
+    emptyHintEl.textContent = i18n().t('bugs.energy.emptyHint', 'Hold RMB to recharge');
+    document.body.appendChild(emptyHintEl);
+    emptyHintArmed = true;
+    emptyHintTf = '';
+    syncChargeUI();
 
     document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('mouseleave', onWindowBlur); // курсор ушёл за окно при зажатой ПКМ
+    window.addEventListener('blur', onWindowBlur);
     document.addEventListener('contextmenu', onContextMenu);
 
     var start = state().startTime || performance.now();
@@ -713,6 +837,7 @@ window.BUGS.overlay = (function () {
   /* ---------- спавн ---------- */
 
   function spawn() {
+    resetChargeState();
     bugs = [];
     halvesCaught = {};
     bossSpawned = false;
@@ -805,7 +930,9 @@ window.BUGS.overlay = (function () {
 
   function obstacleBlocked(p, radius) {
     // не спавним под блокнотом-HUD (и с запасом на тело/тень)
-    var rad = radius || 16;
+    // радиус по умолчанию следует за масштабом жуков: увеличенные жуки
+    // не должны спавниться вплотную к блокноту и предметам
+    var rad = radius || Math.round(BASE / 2);
     var hpad = 18 + Math.max(0, rad - 16);
     var z = window.BUGS.hudZone;
     if (z && p.x > z.left - hpad && p.x < z.right + hpad && p.y > z.top - hpad && p.y < z.bottom + hpad) return true;
@@ -995,8 +1122,158 @@ window.BUGS.overlay = (function () {
 
   var aimSig = '', swatSig = '';
 
+  function updateChargeFill() {
+    var rt = state();
+    var ring = (ledEls.length && rt.charging && rt.energy < CHARGE_MAX) ? ledEls[rt.energy].querySelector('.bug-led-ring') : null;
+    if (chargeRingEl && chargeRingEl !== ring) chargeRingEl.style.strokeDasharray = '0 ' + (2 * Math.PI * parseFloat(chargeRingEl.getAttribute('r') || '0')).toFixed(2);
+    chargeRingEl = ring;
+    if (!ring) return;
+    // Следующий LED набирается дугой по окружности: dasharray = доля × длина окружности.
+    var C = 2 * Math.PI * parseFloat(ring.getAttribute('r') || '0');
+    var frac = Math.max(0, Math.min(1, chargeT / CHARGE_SEG_MS));
+    ring.style.strokeDasharray = (frac * C).toFixed(2) + ' ' + C.toFixed(2);
+  }
+
+  // v69: подсказка про зарядку. Ставится сбоку от мухобойки (справа, у края —
+  // слева) и следует за ней, пока видима. Не перехватывает клики.
+  function positionEmptyHint() {
+    if (!emptyHintEl || !swatterEl || !emptyHintEl.classList.contains('is-visible')) return;
+    var sr = swatterEl.getBoundingClientRect();
+    var w = emptyHintEl.offsetWidth || 210, h = emptyHintEl.offsetHeight || 34;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var x = sr.right + 10;
+    if (x + w > vw - 8) x = sr.left - w - 10;
+    if (x < 8) x = Math.max(8, Math.min(vw - w - 8, sr.left + sr.width / 2 - w / 2));
+    var y = sr.top + sr.height * 0.42 - h / 2;
+    if (y < 8) y = 8;
+    if (y + h > vh - 8) y = vh - h - 8;
+    var tf = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
+    if (tf !== emptyHintTf) { emptyHintTf = tf; emptyHintEl.style.transform = tf; }
+  }
+
+  function showEmptyHint() {
+    if (!emptyHintEl) return;
+    emptyHintArmed = false;
+    if (emptyHintTimer) { clearTimeout(emptyHintTimer); emptyHintTimer = 0; }
+    emptyHintEl.classList.remove('is-visible');
+    emptyHintEl.setAttribute('aria-hidden', 'false');
+    void emptyHintEl.offsetWidth; // перезапуск анимации появления
+    emptyHintEl.classList.add('is-visible');
+    positionEmptyHint();
+    emptyHintTimer = setTimeout(function () {
+      emptyHintTimer = 0;
+      if (emptyHintEl) {
+        emptyHintEl.classList.remove('is-visible');
+        emptyHintEl.setAttribute('aria-hidden', 'true');
+      }
+    }, 3800);
+  }
+
+  function hideEmptyHint() {
+    if (emptyHintTimer) { clearTimeout(emptyHintTimer); emptyHintTimer = 0; }
+    if (!emptyHintEl) return;
+    emptyHintEl.classList.remove('is-visible');
+    emptyHintEl.setAttribute('aria-hidden', 'true');
+  }
+
+  function syncChargeUI() {
+    var rt = state();
+    var energy = Math.max(0, Math.min(CHARGE_MAX, rt.energy == null ? CHARGE_MAX : rt.energy));
+    var charging = !!rt.charging;
+    if (swatterEl) {
+      swatterEl.classList.toggle('is-charging', charging);
+      swatterEl.classList.toggle('is-empty', !charging && energy <= 0);
+      var label = i18n().t(charging ? 'bugs.energy.charging' : 'bugs.energy.label', '');
+      if (label) swatterEl.setAttribute('aria-label', label.replace('{n}', String(energy)).replace('{max}', String(CHARGE_MAX)));
+      for (var i = 0; i < ledEls.length; i++) {
+        ledEls[i].classList.toggle('is-on', i < energy);
+        ledEls[i].classList.toggle('is-charging', charging && i === energy);
+      }
+    }
+    // Первая разрядка батареи: показываем подсказку один раз за забег.
+    if (!charging && energy <= 0 && emptyHintArmed && !rt.completed && !rt.paused && !rt.intro) showEmptyHint();
+    updateChargeFill();
+  }
+
+  // Зарядка идёт только в игровом тике: на паузе/в подсказке step не вызывается,
+  // значит таймер зарядки замирает вместе с охотой и не «догоняет» после неё.
+  function tickCharge(dt) {
+    var rt = state();
+    if (!rt.charging) return;
+    if (rt.energy >= CHARGE_MAX) {
+      rt.charging = false;
+      chargeT = 0;
+      syncChargeUI();
+      return;
+    }
+    chargeT += (dt || 0.016) * 1000; // dt в секундах, CHARGE_SEG_MS — в миллисекундах
+    if (chargeT >= CHARGE_SEG_MS) {
+      while (chargeT >= CHARGE_SEG_MS && rt.energy < CHARGE_MAX) {
+        chargeT -= CHARGE_SEG_MS;
+        rt.energy++;
+      }
+      if (rt.energy >= CHARGE_MAX) {
+        rt.energy = CHARGE_MAX;
+        rt.charging = false;
+        chargeT = 0;
+      }
+      syncChargeUI();
+      return;
+    }
+    updateChargeFill();
+  }
+
+  function startCharge() {
+    var rt = state();
+    if (rt.completed || rt.paused || rt.intro) return;
+    if (rt.charging || rt.energy >= CHARGE_MAX) return;
+    rt.charging = true;
+    chargeT = 0;
+    if (denyTimer) { clearTimeout(denyTimer); denyTimer = 0; }
+    if (swatterEl) swatterEl.classList.remove('is-denied');
+    hideEmptyHint(); // игрок начал заряжать — подсказка больше не нужна
+    syncChargeUI();
+  }
+
+  // v66: зарядка идёт только пока удерживают ПКМ. Отпускание останавливает
+  // зарядку, но уже набранные целые заряды остаются в батарее.
+  function stopCharge() {
+    var rt = state();
+    if (!rt.charging) return;
+    rt.charging = false;
+    chargeT = 0; // недобранная доля заряда сгорает; целые заряды сохранены
+    syncChargeUI();
+  }
+
+  function denySwat() {
+    if (!swatterEl) return;
+    if (emptyHintArmed) showEmptyHint(); // подсказка и по первой попытке удара без заряда
+    swatterEl.classList.remove('is-denied');
+    void swatterEl.offsetWidth;
+    swatterEl.classList.add('is-denied');
+    if (denyTimer) clearTimeout(denyTimer);
+    denyTimer = setTimeout(function () {
+      denyTimer = 0;
+      if (swatterEl) swatterEl.classList.remove('is-denied');
+    }, 420);
+  }
+
+  function resetChargeState() {
+    var rt = state();
+    rt.energy = CHARGE_MAX;
+    rt.energyMax = CHARGE_MAX;
+    rt.charging = false;
+    chargeT = 0;
+    if (denyTimer) { clearTimeout(denyTimer); denyTimer = 0; }
+    if (swatterEl) swatterEl.classList.remove('is-denied');
+    emptyHintArmed = true; // новый забег — снова одна подсказка на первую разрядку
+    hideEmptyHint();
+    syncChargeUI();
+  }
+
   function updateAim(cursor, dt) {
     if (!aimEl || !swatterEl) return;
+    tickCharge(dt);
 
     // прицел строго под курсором (пишем, только если курсор реально сдвинулся)
     var aimT = 'translate(' + cursor.x + 'px,' + cursor.y + 'px) translate(-50%, -50%)';
@@ -1029,12 +1306,17 @@ window.BUGS.overlay = (function () {
     var gripY = cursor.y + Math.cos(orbRad) * SWAT_REACH;
     var swatTf = 'translate(' + (gripX - SWAT_PIVOT_X) + 'px,' + (gripY - SWAT_PIVOT_Y) + 'px) rotate(' + (angle - SWAT_ORBIT) + 'deg)';
     if (swatTf !== swatSig) { swatSig = swatTf; swatterEl.style.transform = swatTf; }
+    positionEmptyHint(); // подсказка едет рядом с мухобойкой
   }
 
   function swat() {
+    var rt = state();
+    if (rt.charging || rt.energy <= 0) return; // нет заряда или идёт зарядка — маха нет
+    rt.energy--;
     swatting = true;
     swatT = 0;
     swatHitDone = false;
+    syncChargeUI();
   }
 
   function hitAt(x, y) {
@@ -1070,18 +1352,97 @@ window.BUGS.overlay = (function () {
     ring.style.top = y + 'px';
     document.body.appendChild(ring);
     setTimeout(function () { ring.remove(); }, 360);
+
+    // v67: тонкие молнии-разряды расходятся от точки удара (без замкнутого
+    // кольца-«зубьев»). В reduced-motion не создаём; в lite оставляем одну волну.
+    if (!REDUCED) {
+      var waves = isLite() ? 1 : 2;
+      for (var w = 0; w < waves; w++) {
+        var isB = w === 1;
+        var shock = document.createElement('div');
+        shock.className = 'bug-shock ' + (w === 0 ? 'bug-shock--a' : 'bug-shock--b');
+        shock.style.left = x + 'px';
+        shock.style.top = y + 'px';
+        var bolts = electricBolts((++shockSeq) * 2654435761, isB ? 4 : 6, 5.5, isB ? 23 : 29, isB ? 2.3 : 3);
+        var paths = '';
+        for (var b = 0; b < bolts.length; b++) paths += '<path pathLength="1" d="' + bolts[b] + '"/>';
+        shock.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' + paths + '</svg>';
+        document.body.appendChild(shock);
+        (function (node, delay) {
+          setTimeout(function () { node.remove(); }, delay);
+        })(shock, w === 0 ? 480 : 560);
+      }
+    }
+  }
+
+  // v67: генератор тонких молний для SVG 64×64. Каждая — незамкнутая ломаная
+  // от центра удара наружу; часть лучей даёт короткие ответвления. LCG с seed
+  // делает каждый удар немного другим, но воспроизводимым.
+  var shockSeq = 0;
+  function electricBolts(seed, count, r0, r1, jitter) {
+    var s = (seed >>> 0) || 1;
+    function rnd() {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    }
+    var out = [];
+    for (var bi = 0; bi < count; bi++) {
+      var a = (bi / count) * Math.PI * 2 + (rnd() * 0.9 - 0.45);
+      var endR = r1 * (0.72 + rnd() * 0.28);
+      var startR = r0 + rnd() * 2.5;
+      var steps = 5 + Math.floor(rnd() * 2);
+      var pts = [];
+      var ux = Math.cos(a), uy = Math.sin(a);
+      for (var i = 0; i <= steps; i++) {
+        var t = i / steps;
+        var rr = startR + (endR - startR) * t;
+        // боковое смещение: пик в середине, на концах ломаной — ноль
+        var amp = jitter * (0.25 + 0.75 * Math.sin(t * Math.PI));
+        var side = (i === 0 || i === steps) ? 0 : (rnd() * 2 - 1) * amp;
+        pts.push([32 + ux * rr - uy * side, 32 + uy * rr + ux * side]);
+      }
+      out.push('M' + pts.map(function (p) { return p[0].toFixed(2) + ' ' + p[1].toFixed(2); }).join('L'));
+      if (rnd() < 0.7 && steps >= 5) {
+        var from = pts[2 + Math.floor(rnd() * (steps - 3))];
+        var dir = a + (rnd() < 0.5 ? -1 : 1) * (0.55 + rnd() * 0.35);
+        var blen = 5 + rnd() * 5;
+        var segs = 2 + Math.floor(rnd() * 2);
+        var branch = [];
+        for (var k = 1; k <= segs; k++) {
+          var kt = k / segs;
+          var len = blen * kt;
+          var off = (rnd() * 2 - 1) * jitter * 0.55 * Math.sin(kt * Math.PI);
+          branch.push((from[0] + Math.cos(dir) * len - Math.sin(dir) * off).toFixed(2) + ' ' + (from[1] + Math.sin(dir) * len + Math.cos(dir) * off).toFixed(2));
+        }
+        out.push('M' + from[0].toFixed(2) + ' ' + from[1].toFixed(2) + 'L' + branch.join('L'));
+      }
+    }
+    return out;
   }
 
   function onMouseDown(e) {
-    if (e.button !== 0) return; // только ЛКМ
-    if (state().completed || state().paused || state().intro) return; // итог/подсказка/интро: только их кнопки
+    var rt = state();
+    if (rt.completed || rt.paused || rt.intro) return; // итог/подсказка/интро: только их кнопки
     // v43: клики по самому HUD (?, −, «Выйти», «Ещё раз») не должны бить мухобойкой
     if (e.target && e.target.closest && e.target.closest('.bug-hud-bottom')) return;
+    if (e.button === 2) { startCharge(); return; } // ПКМ: запуск зарядки, пока кнопка удерживается
+    if (e.button !== 0) return;
+    if (rt.charging) return; // пока заряжается, бить нельзя
+    if (rt.energy <= 0) { denySwat(); return; } // пустая батарея: сухой клик
     swat(); // удар по ЛКМ
   }
 
   function onContextMenu(e) {
     e.preventDefault(); // не показывать контекстное меню
+  }
+
+  function onMouseUp(e) {
+    if (e.button !== 2) return; // отпустили ПКМ — зарядка прекращается, заряды остаются
+    stopCharge();
+  }
+
+  function onWindowBlur() {
+    stopCharge(); // если фокус ушёл при зажатой ПКМ, не продолжаем зарядку в фоне
   }
 
   function onExitClick() {
@@ -1770,6 +2131,10 @@ window.BUGS.overlay = (function () {
     hudEl.classList.add('is-complete');
     hudEl.classList.remove('is-folded', 'is-help-open');
     swatting = false;
+    state().charging = false;
+    chargeT = 0;
+    if (swatterEl) swatterEl.classList.remove('is-charging');
+    hideEmptyHint();
     syncGoal();
     // Сначала пересчитываем гомографию под выросший лист и центр группы,
     // только потом включаем transform: так стартует переход из старой точки.
@@ -1820,7 +2185,21 @@ window.BUGS.overlay = (function () {
     onRestart = null;
     if (aimEl) { aimEl.remove(); aimEl = null; }
     if (swatterEl) { swatterEl.remove(); swatterEl = null; }
+    hideEmptyHint();
+    if (emptyHintEl) { emptyHintEl.remove(); emptyHintEl = null; }
+    emptyHintArmed = true;
+    emptyHintTf = '';
+    if (denyTimer) { clearTimeout(denyTimer); denyTimer = 0; }
+    ledEls = [];
+    chargeRingEl = null;
+    chargeT = 0;
+    state().energy = CHARGE_MAX;
+    state().energyMax = CHARGE_MAX;
+    state().charging = false;
     document.removeEventListener('mousedown', onMouseDown);
+    document.removeEventListener('mouseup', onMouseUp);
+    document.removeEventListener('mouseleave', onWindowBlur);
+    window.removeEventListener('blur', onWindowBlur);
     document.removeEventListener('contextmenu', onContextMenu);
     swatting = false;
     restorePageScroll();

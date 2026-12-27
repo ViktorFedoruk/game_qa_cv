@@ -16,7 +16,10 @@ window.BUGS.state = (function () {
     paused: false,      // v43: подсказка (?): таймер и цикл стоят
     intro: false,       // v49: экран интро до старта охоты (жуков ещё нет)
     wrongHits: 0,       // v46: ошибочные попадания по клонам (для итогов)
-    penaltyMs: 0        // v46: штраф +1000 мс за каждый уничтоженный клон
+    penaltyMs: 0,       // v46: штраф +1000 мс за каждый уничтоженный клон
+    energy: 5,          // v65: заряды электрической мухобойки (1 удар = 1 заряд)
+    energyMax: 5,
+    charging: false     // идёт зарядка по ПКМ
   };
 
   // Сброс рантайма (ESC / новое прохождение).
@@ -31,6 +34,9 @@ window.BUGS.state = (function () {
     runtime.intro = false;
     runtime.wrongHits = 0;
     runtime.penaltyMs = 0;
+    runtime.energy = 5;
+    runtime.energyMax = 5;
+    runtime.charging = false;
   }
 
   return {
