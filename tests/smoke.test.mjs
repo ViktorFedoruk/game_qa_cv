@@ -592,6 +592,63 @@ test('smoke: переход разделов — виртуальный скро
 });
 
 
+test('smoke: fx-low показывает постер вместо inline-iframe, живое демо — в оверлее в vd-lite', async () => {
+  await page.navigate(url + '&fx=low');
+  await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000, message: 'bugs loader (fx=low)' });
+  await waitFor(async () => page.ev('document.documentElement.classList.contains("fx-low")'), { message: 'fx-low class' });
+  await waitFor(async () => page.ev('(function(){var p=document.getElementById("vpnPoster");return p && p.complete && p.naturalWidth > 0;})()'), { message: 'poster loaded' });
+  const initial = await page.evj(`JSON.stringify((function(){
+    var f = document.getElementById('vpnInlinePhone'), p = document.getElementById('vpnPoster');
+    return {
+      src: f.getAttribute('src'), display: getComputedStyle(f).display,
+      href: f.contentWindow ? f.contentWindow.location.href : '',
+      posterDisplay: getComputedStyle(p).display, posterSrc: p.getAttribute('src')
+    };
+  })())`);
+  assert.equal(initial.src, 'about:blank', 'inline-iframe разгружен в fx-low');
+  assert.equal(initial.href, 'about:blank');
+  assert.equal(initial.display, 'none');
+  assert.equal(initial.posterDisplay, 'block');
+  assert.equal(await page.ev('getComputedStyle(document.getElementById("vpnPoster")).objectFit'), 'contain');
+  assert.match(initial.posterSrc, /vpn-poster-ru\.webp$/);
+
+  // Фокус внутри карточки даёт небольшое увеличение постера (как у живого превью).
+  const zoomed = await page.ev('(function(){ var f=document.getElementById("vpnExpand"); f.focus({preventScroll:true}); return new Promise(function(res){ setTimeout(function(){ res(getComputedStyle(document.getElementById("vpnPoster")).transform); }, 750); }); })()');
+  assert.notEqual(zoomed, 'none', 'при фокусе на карточке постер масштабируется');
+  await page.ev('document.activeElement && document.activeElement.blur()');
+
+  // Смена языка обновляет постер, но не перезагружает скрытый inline-iframe.
+  await page.ev('document.querySelector(".lang-option[data-lang=en]").click()');
+  await waitFor(async () => page.ev('document.documentElement.lang === "en"'), { message: 'EN language (fx=low)' });
+  await waitFor(async () => page.ev('/vpn-poster-en\\.webp$/.test(document.getElementById("vpnPoster").getAttribute("src"))'), { message: 'EN poster src' });
+  assert.equal(await page.ev('document.getElementById("vpnInlinePhone").getAttribute("src")'), 'about:blank');
+
+  // Живое демо доступно в оверлее; в fx-low оно наследует vd-lite (пакет/SMIL остановлен).
+  await page.ev('document.getElementById("vpnExpand").click()');
+  await waitFor(async () => page.ev('document.getElementById("vpnOverlay").classList.contains("active")'), { message: 'vpn overlay open' });
+  await waitFor(async () => page.ev('(function(){var fr=document.getElementById("vpnDemoFrame");var d=fr.contentDocument;return !!(d && d.readyState === "complete" && d.documentElement && d.querySelector(".vd-scene"));})()'), { timeout: 15000, message: 'overlay demo loaded' });
+  await sleep(600); // даём время таймеру warmUp(450 мс) — в vd-lite он не должен создать .vd-wave
+  const ov = await page.evj(`JSON.stringify((function(){
+    var d = document.getElementById('vpnDemoFrame').contentDocument;
+    var flow = d.querySelector('.vd-flow');
+    return {
+      lite: d.documentElement.classList.contains('vd-lite'),
+      flowDisplay: flow ? getComputedStyle(flow).display : '',
+      waves: d.querySelectorAll('.vd-wave').length,
+      src: document.getElementById('vpnDemoFrame').getAttribute('src')
+    };
+  })())`);
+  assert.match(ov.src, /vpn-demo\.html\?lang=en/);
+  assert.equal(ov.lite, true, 'оверлей в fx-low получил vd-lite');
+  assert.equal(ov.flowDisplay, 'none', '.vd-flow скрыт в vd-lite');
+  assert.equal(ov.waves, 0, 'warmWave в vd-lite не создаёт слои волны');
+
+  await page.key('Escape');
+  await waitFor(async () => page.ev('!document.getElementById("vpnOverlay").classList.contains("active")'), { message: 'vpn overlay closed' });
+  assert.deepEqual(page.exceptions, []);
+  assert.deepEqual(page.consoleErrors, []);
+});
+
 test('smoke: колесо вниз/вверх и стрелка листают разделы через виртуальный скролл', async () => {
   await waitFor(async () => page.ev('typeof window.__deckGoTo === "function"'), { message: 'deck API' });
   const top = (i) => page.ev('document.querySelectorAll(".landing-section")[' + i + '].offsetTop');

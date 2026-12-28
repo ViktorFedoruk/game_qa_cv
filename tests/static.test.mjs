@@ -90,20 +90,56 @@ test('слабый GPU-профиль без WebGL: авто по renderer, ?fx=
   assert.match(drum, /var lowFx = fxLow\(\);/);
   assert.match(drum, /var incomingBlur = !lowFx && !far && from !== i;/);
   assert.match(drum, /if \(!lowFx && from !== i\) \{\s*\/\/ 2\) Уходящая секция/);
-  assert.match(drum, /if \(!lowFx\) \{\s*var scaleKF = \[\];/);
+  assert.match(drum, /if \(!lowFx && from !== i\) \{[\s\S]*?var scaleKF = \[\];/);
   assert.doesNotMatch(drum, /lowFx \? 'transform, opacity'/);
   assert.match(drum, /if \(!tw\.lowFx && ts - tw\.lastBlur >= blurGap\)/);
   assert.match(drum, /lowFx: lowFx, incomingBlur: incomingBlur/);
-  assert.match(drum, /setFxSuspended\(true\);/);
-  assert.match(drum, /setFxSuspended\(false\);/);
+  // в main нет WebGL-слоя — мёртвый хелпер setFxSuspended из эксперимента не нужен
+  assert.doesNotMatch(drum, /__CV_WEBGL_FX|setFxSuspended/);
   const css = read('src/styles/70-lite.css');
   assert.match(css, /html\.fx-low \.nav-menu\{[^}]*mask-image:none !important/);
   assert.match(css, /html\.fx-low \.nav-track\{ will-change:auto !important; \}/);
   assert.match(css, /html\.fx-low\.nav-syncing \.nav-track\{ will-change:transform !important; \}/);
   assert.match(css, /html\.fx-low\.deck-tween \.aurora\{ animation-play-state:paused; \}/);
   assert.match(css, /html\.fx-low \.nav-link,[\s\S]*?transition:none !important; animation:none !important;/);
+  assert.match(css, /html\.fx-low \.vpn-banner \.vpn-inline-frame\{ display:none; \}/);
+  assert.match(css, /html\.fx-low #work \.vpn-banner\{ background:#0f1923; \}/);
+  assert.match(css, /html\.fx-low #work \.vpn-banner \.vpn-poster\{[^}]*display:block[^}]*object-fit:contain/);
+  assert.match(css, /html\.fx-low #work \.case-card:focus-within:not\(\.is-focus-return\) \.vpn-poster\{ transform:scale\(1\.04\); \}/);
   assert.doesNotMatch(css, /\.fx-light/);
   assert.doesNotMatch(read('src/styles/20-layout.css'), /\.fx-light/);
+});
+
+test('fx-low: постер вместо inline-iframe с переключением языка; vd-lite и warmWave учитывают fx-low', () => {
+  const script = read('script.js');
+  assert.match(script, /function vpnPosterPreview\(\) \{[\s\S]*?max-width: 600px[\s\S]*?contains\('fx-low'\)/);
+  assert.match(script, /if \(el\.id === 'vpnInlinePhone' && vpnPosterPreview\(\)\) return;/);
+  assert.match(script, /if \(vpnPosterPreview\(\)\) \{[\s\S]*?posterImg\.loading = 'eager';[\s\S]*?setAttribute\('src', 'about:blank'\)/);
+  const demo = read('vpn-demo.html');
+  assert.match(demo, /pcls\.contains\('perf-lite'\) \|\| pcls\.contains\('fx-low'\)/);
+  assert.match(demo, /document\.documentElement\.classList\.contains\('vd-lite'\)\) return;/);
+  // Этап 2 (предвычисленные остановки масок): значения строк должны совпадать с исходным циклом 1:1.
+  const oldMatch = demo.match(/var WAVE_OLD_STOPS = '([^']+)'/);
+  const bandMatch = demo.match(/var WAVE_BAND_STOPS = '([^']+)'/);
+  assert.ok(oldMatch && bandMatch, 'не найдены WAVE_OLD_STOPS / WAVE_BAND_STOPS');
+  assert.doesNotMatch(demo, /WAVE_STEPS/);
+  const stopsFor = (kind, n) => {
+    const out = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n; let al = 0;
+      if (kind === 'old') {
+        const t = Math.max(0, Math.min(1, (u - 0.70) / 0.30));
+        al = t * t * (3 - 2 * t);
+      } else if (u > 0.66 && u < 1) {
+        const x = (u - 0.66) / 0.34, bell = Math.sin(Math.PI * x);
+        al = bell * bell * 0.68;
+      }
+      out.push('rgba(0,0,0,' + al.toFixed(4) + ') ' + (u * 100).toFixed(2) + '%');
+    }
+    return out.join(',');
+  };
+  assert.equal(oldMatch[1], stopsFor('old', 48));
+  assert.equal(bandMatch[1], stopsFor('band', 12));
 });
 
 test('переход разделов: виртуальный скролл, viewport-блюр и WAAPI', () => {

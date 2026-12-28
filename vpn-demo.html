@@ -481,7 +481,6 @@ html.vd-embed .vd-content::-webkit-scrollbar{display:none}
      a blurred lens band (.66–1.0, bell ×.68) and a 1.25% zoom. DOM copy — not
      a raster — so fonts and layout never reload or flash. */
   var waveAnim = null, reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var WAVE_STEPS = 48;
 
   function bezierY(t){
     var lo = 0, hi = 1, u = t;
@@ -495,20 +494,14 @@ html.vd-embed .vd-content::-webkit-scrollbar{display:none}
     return 3 * m * m * v * 0.3 + 3 * m * v * v * 0.73 + v * v * v;
   }
 
+  // Списки остановок градиентов постоянны: считаем их один раз при загрузке, а не
+  // 50+ строками на каждый кадр волны. Формат и значения те же, что давал цикл.
+  var WAVE_OLD_STOPS = 'rgba(0,0,0,0.0000) 0.00%,rgba(0,0,0,0.0000) 2.08%,rgba(0,0,0,0.0000) 4.17%,rgba(0,0,0,0.0000) 6.25%,rgba(0,0,0,0.0000) 8.33%,rgba(0,0,0,0.0000) 10.42%,rgba(0,0,0,0.0000) 12.50%,rgba(0,0,0,0.0000) 14.58%,rgba(0,0,0,0.0000) 16.67%,rgba(0,0,0,0.0000) 18.75%,rgba(0,0,0,0.0000) 20.83%,rgba(0,0,0,0.0000) 22.92%,rgba(0,0,0,0.0000) 25.00%,rgba(0,0,0,0.0000) 27.08%,rgba(0,0,0,0.0000) 29.17%,rgba(0,0,0,0.0000) 31.25%,rgba(0,0,0,0.0000) 33.33%,rgba(0,0,0,0.0000) 35.42%,rgba(0,0,0,0.0000) 37.50%,rgba(0,0,0,0.0000) 39.58%,rgba(0,0,0,0.0000) 41.67%,rgba(0,0,0,0.0000) 43.75%,rgba(0,0,0,0.0000) 45.83%,rgba(0,0,0,0.0000) 47.92%,rgba(0,0,0,0.0000) 50.00%,rgba(0,0,0,0.0000) 52.08%,rgba(0,0,0,0.0000) 54.17%,rgba(0,0,0,0.0000) 56.25%,rgba(0,0,0,0.0000) 58.33%,rgba(0,0,0,0.0000) 60.42%,rgba(0,0,0,0.0000) 62.50%,rgba(0,0,0,0.0000) 64.58%,rgba(0,0,0,0.0000) 66.67%,rgba(0,0,0,0.0000) 68.75%,rgba(0,0,0,0.0023) 70.83%,rgba(0,0,0,0.0265) 72.92%,rgba(0,0,0,0.0741) 75.00%,rgba(0,0,0,0.1409) 77.08%,rgba(0,0,0,0.2230) 79.17%,rgba(0,0,0,0.3164) 81.25%,rgba(0,0,0,0.4170) 83.33%,rgba(0,0,0,0.5208) 85.42%,rgba(0,0,0,0.6238) 87.50%,rgba(0,0,0,0.7220) 89.58%,rgba(0,0,0,0.8114) 91.67%,rgba(0,0,0,0.8879) 93.75%,rgba(0,0,0,0.9475) 95.83%,rgba(0,0,0,0.9862) 97.92%,rgba(0,0,0,1.0000) 100.00%';
+  var WAVE_BAND_STOPS = 'rgba(0,0,0,0.0000) 0.00%,rgba(0,0,0,0.0000) 8.33%,rgba(0,0,0,0.0000) 16.67%,rgba(0,0,0,0.0000) 25.00%,rgba(0,0,0,0.0000) 33.33%,rgba(0,0,0,0.0000) 41.67%,rgba(0,0,0,0.0000) 50.00%,rgba(0,0,0,0.0000) 58.33%,rgba(0,0,0,0.0026) 66.67%,rgba(0,0,0,0.3714) 75.00%,rgba(0,0,0,0.6794) 83.33%,rgba(0,0,0,0.3295) 91.67%,rgba(0,0,0,0.0000) 100.00%';
+
   function waveMask(kind, R, cx, cy){
-    var stops = [], n = kind === 'band' ? 12 : WAVE_STEPS;
-    for (var i = 0; i <= n; i++) {
-      var u = i / n, al = 0;
-      if (kind === 'old') {
-        var t = Math.max(0, Math.min(1, (u - 0.70) / 0.30));
-        al = t * t * (3 - 2 * t);
-      } else if (u > 0.66 && u < 1) {
-        var x = (u - 0.66) / 0.34, bell = Math.sin(Math.PI * x);
-        al = bell * bell * 0.68;
-      }
-      stops.push('rgba(0,0,0,' + al.toFixed(4) + ') ' + (u * 100).toFixed(2) + '%');
-    }
-    return 'radial-gradient(circle ' + R.toFixed(2) + 'px at ' + cx.toFixed(2) + 'px ' + cy.toFixed(2) + 'px,' + stops.join(',') + ')';
+    return 'radial-gradient(circle ' + R.toFixed(2) + 'px at ' + cx.toFixed(2) + 'px ' + cy.toFixed(2) + 'px,' +
+      (kind === 'band' ? WAVE_BAND_STOPS : WAVE_OLD_STOPS) + ')';
   }
 
   function makeWaveLayer(oldTheme){
@@ -567,7 +560,8 @@ html.vd-embed .vd-content::-webkit-scrollbar{display:none}
      otherwise block ~200 ms on first paint (that is what looked like fonts
      resetting and flicker). The warm layer is a 1 px hole of the same screen. */
   function warmWave(theme){
-    if (reducedMotion || waveAnim || document.querySelector('.vd-wave')) return;
+    if (reducedMotion || waveAnim || document.querySelector('.vd-wave') ||
+        document.documentElement.classList.contains('vd-lite')) return;
     var wv = makeWaveLayer(theme || state.theme);
     wv.layer.style.setProperty('--vd-wave-mask-old', waveMask('old', 1, wv.cx, wv.cy));
     wv.layer.style.setProperty('--vd-wave-mask-band', waveMask('band', 1, wv.cx, wv.cy));
@@ -779,11 +773,17 @@ html.vd-embed .vd-content::-webkit-scrollbar{display:none}
     document.documentElement.style.setProperty('--vd-phone-zoom', Math.max(.25, Math.min(1, scale)).toFixed(4));
   }
 
-  /* Лайт-режим хоста (html.perf-lite): пакет в кольце — бесконечный SMIL-полёт с blur-фильтром,
-     который каждый кадр перерисовывает SVG. В тихом режиме гасим его: display:none + пауза SMIL. */
+  /* Лайт-режим хоста (html.perf-lite или html.fx-low): пакет в кольце — бесконечный SMIL-полёт
+     с blur-фильтром, который каждый кадр перерисовывает SVG. В лайт-режиме гасим его:
+     display:none + пауза SMIL; warmWave в этом режиме тоже пропускается. */
   function syncLiteMode(){
     var lite = false;
-    try { lite = window.parent !== window && window.parent.document.documentElement.classList.contains('perf-lite'); } catch (e) {}
+    try {
+      if (window.parent !== window) {
+        var pcls = window.parent.document.documentElement.classList;
+        lite = pcls.contains('perf-lite') || pcls.contains('fx-low');
+      }
+    } catch (e) {}
     document.documentElement.classList.toggle('vd-lite', lite);
     var scene = document.querySelector('.vd-scene');
     if (scene) {

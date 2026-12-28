@@ -449,17 +449,6 @@
   var blurRaf = 0;
   var TWEEN_BLUR_INTERVAL = 31;   // мс: радиус blur обновляется ~30 раз/с, движение — 60
 
-  // Фоновый WebGL-слой во время перехода секций скрыт под ними: останавливаем его,
-  // чтобы он не делил GPU с blur и композитом перехода. Возобновляем в finishTween.
-  function setFxSuspended(on) {
-    var fx = window.__CV_WEBGL_FX;
-    if (!fx || !fx.active) return;
-    try {
-      if (on && typeof fx.suspendScenes === 'function') fx.suspendScenes();
-      else if (!on && typeof fx.resumeScenes === 'function') fx.resumeScenes();
-    } catch (e) {}
-  }
-
   function cancelTweenAnims() {
     for (var k = 0; k < activeAnims.length; k++) {
       try { activeAnims[k].cancel(); } catch (e) {}
@@ -470,7 +459,6 @@
   function finishTween(tw) {
     if (activeTween !== tw) return;
     activeTween = null;
-    setFxSuspended(false);
     if (blurRaf) { cancelAnimationFrame(blurRaf); blurRaf = 0; }
     cancelTweenAnims();
     var fromEl = tw.fromEl, toEl = tw.toEl, scene = tw.scene;
@@ -611,7 +599,6 @@
     var rect = scene.getBoundingClientRect();
     var mainDocTop = rect.top + start;
     animating = true;
-    setFxSuspended(true);
     root.classList.add('snap-off');
     root.classList.add('deck-tween');
     // на время пролёта выключаем 300-мс color/scale-transition пунктов: смена активного
@@ -668,15 +655,13 @@
       var opKF = back ? [{ opacity: 1 }, { offset: 1 / 1.12, opacity: 0 }, { offset: 1, opacity: 0 }]
                        : [{ opacity: 1 }, { opacity: 0.18 }];
       activeAnims.push(fromEl.animate(opKF, { duration: dur, easing: 'linear', fill: 'both' }));
-      if (!lowFx) {
-        var scaleKF = [];
-        var NS = 32;
-        for (k = 0; k <= NS; k++) {
-          var kk = k / NS;
-          scaleKF.push({ offset: kk * kk, transform: 'scale(' + (1 + (back ? 1 : -1) * 0.125 * kk).toFixed(5) + ')' });
-        }
-        activeAnims.push(fromEl.animate(scaleKF, { duration: dur, easing: 'linear', fill: 'both' }));
+      var scaleKF = [];
+      var NS = 32;
+      for (k = 0; k <= NS; k++) {
+        var kk = k / NS;
+        scaleKF.push({ offset: kk * kk, transform: 'scale(' + (1 + (back ? 1 : -1) * 0.125 * kk).toFixed(5) + ')' });
       }
+      activeAnims.push(fromEl.animate(scaleKF, { duration: dur, easing: 'linear', fill: 'both' }));
     }
     if (incomingBlur) {
       // 3) Входящая соседняя секция: opacity 0.55→1 и blur 7→0 к p=0.7.

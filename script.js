@@ -83,6 +83,12 @@
         setupLanguageSwitcher();
     }
 
+    // Встроенный превью-iframe MyVPN заменяется статичным постером на мобиле (≤600px)
+    // и в слабом GPU-профиле fx-low; интерактивное демо открывается в оверлее.
+    function vpnPosterPreview() {
+        return window.matchMedia('(max-width: 600px)').matches || root.classList.contains('fx-low');
+    }
+
     function getNested(obj, path) {
         return path.split('.').reduce((p, c) => (p && p[c] !== undefined) ? p[c] : undefined, obj);
     }
@@ -262,8 +268,8 @@
         });
         // Инлайн-превью MyVPN — живой макет в iframe: при смене языка перезагружаем его с нужной локалью.
         document.querySelectorAll('iframe[data-src-ru]').forEach(el => {
-            // На мобиле вместо iframe-превью показан статичный постер — iframe не грузим.
-            if (el.id === 'vpnInlinePhone' && window.matchMedia('(max-width: 600px)').matches) return;
+            // В постерном режиме (мобиле или fx-low) вместо iframe-превью показан статичный постер — iframe не грузим.
+            if (el.id === 'vpnInlinePhone' && vpnPosterPreview()) return;
             const next = lang === 'ru' ? el.dataset.srcRu : el.dataset.srcEn;
             if (next && el.getAttribute('src') !== next) el.setAttribute('src', next);
         });
@@ -1167,11 +1173,18 @@
         const frame = document.getElementById('vpnDemoFrame');
         const inlineFrame = document.getElementById('vpnInlinePhone');
         if (!preview || !openBtn || !overlay || !closeBtn || !frame) return;
-        // Мобильное превью — статичный постер (≤600px): iframe не загружаем до возврата на десктоп.
+        // Постерное превью (мобиле ≤600px и fx-low): inline-iframe не загружаем,
+        // в карточке показан локализованный #vpnPoster; живое демо — в оверлее по клику.
         var posterMq = window.matchMedia('(max-width: 600px)');
+        var posterImg = document.getElementById('vpnPoster');
         function syncInlinePreview() {
             if (!inlineFrame) return;
-            if (posterMq.matches) {
+            if (vpnPosterPreview()) {
+                if (posterImg && posterImg.loading !== 'eager') {
+                    posterImg.loading = 'eager';
+                    // Сразу декодируем постер: при пролёте/прибытии на #work не будет всплеска decode.
+                    if (posterImg.decode) posterImg.decode().catch(function () {});
+                }
                 if (inlineFrame.getAttribute('src') !== 'about:blank') inlineFrame.setAttribute('src', 'about:blank');
             } else if (inlineFrame.getAttribute('src') === 'about:blank') {
                 inlineFrame.setAttribute('src', document.documentElement.lang === 'en' ? inlineFrame.dataset.srcEn : inlineFrame.dataset.srcRu);

@@ -3618,6 +3618,20 @@ html.fx-low.nav-syncing .nav-track{ will-change:transform !important; }
    (см. script.js). Без этого слайд на Intel HD 630 всё ещё терял 3 кадра из 60:
    фон и переход делили один GPU. После возврата класса анимация продолжается с того же места. */
 html.fx-low.deck-tween .aurora{ animation-play-state:paused; }
+/* В fx-low вместо живого inline-iframe в #work показан статичный постер (как на мобиле):
+   убирает 60 перерисовок SVG/с и первую загрузку iframe при прибытии на #work.
+   Живое демо по-прежнему открывается в оверлее по клику на баннер/кнопку. */
+html.fx-low .vpn-banner .vpn-inline-frame{ display:none; }
+/* Постер 4:3 в широком баннере 16:9: contain + фон баннера в цвет фона постера (#0f1923) —
+   телефон уменьшен, кольцо целиком помещается, боковых полос не видно. */
+html.fx-low #work .vpn-banner{ background:#0f1923; }
+html.fx-low #work .vpn-banner .vpn-poster{
+  display:block; position:absolute; inset:0; z-index:0; width:100%; height:100%;
+  object-fit:contain; transition:transform .6s cubic-bezier(.22,1,.36,1);
+}
+/* Небольшое увеличение при наведении/фокусе на карточке — как у живого iframe-превью */
+html.fx-low #work .case-card:hover .vpn-poster,
+html.fx-low #work .case-card:focus-within:not(.is-focus-return) .vpn-poster{ transform:scale(1.04); }
 html.fx-low .main-nav,
 html.fx-low .nav-menu,
 html.fx-low .nav-link,
