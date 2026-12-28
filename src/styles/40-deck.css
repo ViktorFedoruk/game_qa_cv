@@ -365,9 +365,12 @@ border-radius:0;}
   margin: 0;
 }
 
+/* Подложка на 93% непрозрачна: полноэкранный backdrop-filter на Retina 2× размывал живой фон
+   (авроры, пыль) каждый кадр и грузил CrGpuMain до ~600–900 мс/с с 6–21 dropped за окно на Intel HD 630.
+   Без blur морф и покой оверлея идут в 60 fps (0 dropped), визуально подложка та же. */
 .avatar-overlay .overlay-backdrop{ position: absolute; inset: 0;
   background: rgba(4,6,10,.93);
-  opacity: 0; transition: opacity .35s ease; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); will-change: opacity; }
+  opacity: 0; transition: opacity .35s ease; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 .avatar-overlay.active .overlay-close{ opacity: 1; }
 .avatar-overlay .overlay-close:hover{ color: #e8f0f8; background: none; }
@@ -394,7 +397,7 @@ border-radius:0;}
 /* плавность морфа: меньше перерисовки, мягче кривая */
 .avatar-overlay .overlay-image{
   contain: layout paint; backface-visibility: hidden; transform: translateZ(0);
-  will-change: width, height, left, top, border-radius, opacity;
+  will-change: opacity;
   image-rendering: auto;
 }
 .avatar-overlay.active .overlay-image{ animation: none; }
@@ -1301,6 +1304,10 @@ html.snap-off{ scroll-snap-type: none; }
 .vpn-banner.is-light .vpn-expand{ background:rgba(255,255,255,.82); color:#0b0f14; border-color:rgba(8,9,13,.16); }
 .vpn-banner.is-light .vpn-expand:hover{ background:#fff; }
 .vpn-overlay .vpn-overlay-stage{ position:fixed; inset:0; z-index:1; background:#06090e; overflow:hidden; }
+/* Сцена непрозрачна и перекрывает весь вьюпорт: backdrop под ней полностью скрыт и некликабелен,
+   но его backdrop-filter на каждом кадре размывал анимируемый фон страницы (на Intel HD 630 в покое
+   открытого оверлея это давало ~1190 мс GPU/с и ~24 dropped за 1.2 с). */
+.vpn-overlay .overlay-backdrop{ display:none; }
 .vpn-overlay .vpn-demo-frame{ display:block; width:100%; height:100%; border:0; background:#06090e; }
 .vpn-overlay .overlay-close{ z-index:3; }
 @media screen and (max-width: 1080px){

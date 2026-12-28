@@ -134,7 +134,11 @@
     cancelAnimationFrame(flightRaf);
     function step() {
       var span = endY - startY;
-      var t = span === 0 ? 1 : (window.pageYOffset - startY) / span;
+      // В виртуальном переходе window.pageYOffset заморожен до конца твина — читаем
+      // __deckVirtualY, иначе в раскрытом меню подсветка и top стоят весь переход,
+      // а в кадре finishTween скачком перепрыгивают на целевой пункт.
+      var pos = (typeof window.__deckVirtualY === 'number') ? window.__deckVirtualY : window.pageYOffset;
+      var t = span === 0 ? 1 : (pos - startY) / span;
       t = Math.max(0, Math.min(1, t));
       var idxF = from + (to - from) * t;
       nav.style.top = (closedTop() - idxF * SLOT).toFixed(2) + 'px';

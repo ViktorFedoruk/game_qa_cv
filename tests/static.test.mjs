@@ -142,6 +142,61 @@ test('fx-low: постер вместо inline-iframe с переключени�
   assert.equal(bandMatch[1], stopsFor('band', 12));
 });
 
+test('пасхалка в fx-low: лёгкий CSS-рендер с циклом 60 Гц, фон на паузе и кэш measure без layout thrashing', () => {
+  const bugs = read('src/bugs/bugs.js');
+  assert.match(bugs, /function isLite\(\) \{ return document\.documentElement\.classList\.contains\('perf-lite'\) \|\| document\.documentElement\.classList\.contains\('fx-low'\); \}/);
+  assert.match(bugs, /function scheduleLoopNext\(\) \{\s*if \(document\.documentElement\.classList\.contains\('perf-lite'\)\)/);
+  const ov = read('src/bugs/overlay.js');
+  assert.match(ov, /function isLite\(\) \{ return document\.documentElement\.classList\.contains\('perf-lite'\) \|\| document\.documentElement\.classList\.contains\('fx-low'\); \}/);
+  const css = read('src/bugs/bugs.css');
+  assert.match(css, /html\.fx-low \.bug-layer \.bug-body,[\s\S]*?animation: none !important;/);
+  assert.match(css, /html\.fx-low \.bug-layer \.bug\.is-moving \.bug-inner \{/);
+  assert.match(css, /html\.fx-low \.bug-particle/);
+  const layout = read('src/styles/20-layout.css');
+  assert.match(layout, /html\.fx-low \.bugs-active \.cursor-glow\{ display:none !important; \}/);
+  const script = read('script.js');
+  assert.match(script, /function gameLite\(\) \{\s*var root = document\.documentElement;\s*return \(root\.classList\.contains\('perf-lite'\) \|\| root\.classList\.contains\('fx-low'\)\)/);
+  assert.match(script, /root\.classList\.contains\('fx-low'\) && document\.body\.classList\.contains\('bugs-active'\)/);
+  const liteCss = read('src/styles/70-lite.css');
+  assert.match(liteCss, /html\.fx-low body\.bugs-active \.aurora\{ animation-play-state:paused; \}/);
+  // measure() не должен читать clientWidth вне грязного кэша (иначе layout thrashing в цикле жуков)
+  const obs = read('src/bugs/obstacles.js');
+  assert.match(obs, /function measure\(\) \{\s*syncLayerEl\(\);\s*if \(!view\.dirty && view\.w > 0\) return;/);
+  assert.match(obs, /window\.addEventListener\('resize', invalidateMeasure/);
+  assert.match(obs, /new ResizeObserver\(invalidateMeasure\)/);
+});
+
+test('пасхалка в fx-low: композитные эффекты блокнота, удара и клонирования без перерисовок и reflow', () => {
+  const ov = read('src/bugs/overlay.js');
+  assert.match(ov, /function isFxLow\(\) \{ var c = document\.documentElement\.classList; return c\.contains\('fx-low'\) && !c\.contains\('perf-lite'\); \}/);
+  // дуга LED: троттлинг ~18 Гц, но мгновенное обновление при смене состояния (syncChargeUI)
+  assert.match(ov, /function updateChargeFill\(force\) \{[\s\S]*?now - chargeRingLastAt < 55/);
+  assert.match(ov, /function syncChargeUI\(\) \{[\s\S]*?updateChargeFill\(true\);/);
+  // удар в fx-low: лёгкая однокомпонентная вспышка-молния без stroke-dashoffset и фильтров на путях
+  assert.match(ov, /ring\.style\.setProperty\('--ix', Math\.round\(x\) \+ 'px'\)/);
+  assert.match(ov, /lshock\.className = 'bug-shock bug-shock--lite';/);
+  // частицы из пула в fx-low вставляются без принудительного reflow на каждую частицу
+  assert.match(ov, /if \(isFxLow\(\)\) \{\s*p\.style\.animation = '';\s*document\.body\.appendChild\(p\);\s*\}/);
+  // подсветка пойманной строки без offsetWidth и перезапуска класса
+  assert.match(ov, /if \(isFxLow\(\)\) \{\s*nr\.el\.classList\.add\('is-fresh'\);\s*\}/);
+  // тень и свет жука: квантование + троттлинг записи CSS-переменных в fx-low
+  assert.match(ov, /bug\._shadowAt < 120|now - bug\._shadowAt < 120/);
+  // кэш HP-баров босса (без повторной записи одинаковых строк)
+  assert.match(ov, /bug\._barsW !== bw/);
+
+  const css = read('src/bugs/bugs-visual-refresh.css');
+  assert.match(css, /html\.fx-low \.bug-finale-veil,[\s\S]*?backdrop-filter: blur\(4px\) saturate\(\.85\) !important;[\s\S]*?transition: opacity \.34s ease, visibility 0s linear \.34s !important;/);
+  assert.match(css, /html\.fx-low body\.bugs-help \.bug-finale-veil \{[\s\S]*?background: rgba\(4, 9, 18, \.52\)/);
+  assert.match(css, /html\.fx-low \.bug-note-line\.is-fresh \{ animation: none !important; \}/);
+  assert.match(css, /html\.fx-low \.bug-note-line\.is-fresh::after \{[\s\S]*?animation: bug-note-flash-lite 420ms ease-out both;/);
+  assert.match(css, /html\.fx-low \.bug-shock\.bug-shock--lite path \{[\s\S]*?stroke-dashoffset: 0 !important;[\s\S]*?filter: none !important;[\s\S]*?animation: none !important;/);
+  assert.match(css, /html\.fx-low \.bug-impact \{[\s\S]*?animation: bug-impact-fxlow 320ms ease-out forwards !important;/);
+  assert.match(css, /html\.fx-low \.bug-swatter\.is-charging svg,[\s\S]*?animation: none !important;/);
+  assert.match(css, /html\.fx-low \.bug-layer \.bug-inner \{ transition: none !important; \}/);
+  assert.match(css, /html\.fx-low \.bug-layer \.bug\.is-boss-clone \{[\s\S]*?filter: drop-shadow\(0 0 5px rgba\(239, 68, 68, \.5\)\) !important;/);
+  assert.match(css, /html\.fx-low \.bug-screenflash \{ animation: none !important; \}/);
+});
+
 test('переход разделов: виртуальный скролл, viewport-блюр и WAAPI', () => {
   const drum = read('src/desktop/drum.js');
   assert.match(drum, /var deckTrack = document\.getElementById\('deckTrack'\)/);
@@ -166,4 +221,36 @@ test('переход разделов: виртуальный скролл, view
   assert.match(css, /html\.deck-tween \.main-content\{[^}]*position:fixed/);
   assert.match(css, /html\.deck-tween \.main-content\{[^}]*contain:paint/);
   assert.match(css, /html\.deck-skip-work #vpnInlinePhone\{ visibility:hidden; \}/);
+});
+
+test('VPN-оверлей: скрытый под непрозрачной сценой backdrop-filter отключён', () => {
+  const css = read('src/styles/40-deck.css');
+  const built = read('style.css');
+  assert.match(css, /\.vpn-overlay \.overlay-backdrop\{ display:none; \}/);
+  assert.match(built, /\.vpn-overlay \.overlay-backdrop\{ display:none; \}/);
+  const avBd = built.match(/\.avatar-overlay \.overlay-backdrop\s*\{([^}]*)\}/);
+  assert.ok(avBd && !/blur\(/.test(avBd[1]));
+});
+
+test('Аватар-оверлей: фокус при открытии ограничен и не перетягивает фокус внутри диалога', () => {
+  const script = read('script.js');
+  assert.match(script, /if \(overlay\.contains\(document\.activeElement\)\) return;/);
+  assert.match(script, /if \(\+\+focusTries > 25\) return;/);
+  assert.match(script, /clearTimeout\(focusTimer\);/);
+});
+
+test('Аватар-оверлей: у полупрозрачной подложки снят backdrop-filter и лишний will-change', () => {
+  for (const css of [read('src/styles/40-deck.css'), read('style.css')]) {
+    const bd = css.match(/\.avatar-overlay \.overlay-backdrop\s*\{([^}]*)\}/);
+    assert.ok(bd, 'правило .avatar-overlay .overlay-backdrop не найдено');
+    assert.match(bd[1], /background:\s*rgba\(4,6,10,\.93\)/);
+    assert.match(bd[1], /backdrop-filter:\s*none/);
+    assert.doesNotMatch(bd[1], /blur\(/);
+    assert.doesNotMatch(bd[1], /display\s*:\s*none/);
+    assert.doesNotMatch(bd[1], /will-change/);
+    const im = css.match(/\.avatar-overlay \.overlay-image\s*\{([^}]*will-change[^}]*)\}/);
+    assert.ok(im, 'правило .avatar-overlay .overlay-image с will-change не найдено');
+    assert.match(im[1], /will-change:\s*opacity\s*;/);
+    assert.doesNotMatch(im[1], /width/);
+  }
 });

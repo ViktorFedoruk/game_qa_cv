@@ -692,7 +692,12 @@
         let pxApplied = 999;
         let pyApplied = 999;
         let rafId = 0;
-        function isLite() { return root.classList.contains('perf-lite'); }
+        function isLite() {
+            // В fx-low во время игры фон не виден под непрозрачным столом пасхалки:
+            // параллакс пропускаем, чтобы не обновлять стили фоновых слоёв на каждый кадр мыши.
+            return root.classList.contains('perf-lite') ||
+                (root.classList.contains('fx-low') && document.body.classList.contains('bugs-active'));
+        }
 
         function paintParallax() {
             const nx = (px / window.innerWidth) * 2 - 1;
@@ -1001,6 +1006,7 @@
         var EASE = 'cubic-bezier(.22,1,.36,1)';
         var anims = [];
         var inertTimer = 0;
+        var focusTimer = 0;
 
         function stopAnims() {
             anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
@@ -1024,14 +1030,20 @@
             // подложка сразу непрозрачная и без CSS-перехода: гаснет только вручную, в такт морфу
             backdrop.style.transition = 'none';
             backdrop.style.opacity = '1';
-            // Аудит: visibility переключается переходом; если focus() в этом же тике не сработал,
-            // повторяем после начала показа слоя — иначе фокус остаётся на body и Escape не работает.
-            closeBtn.focus();
-            if (document.activeElement !== closeBtn) {
-                setTimeout(function () {
-                    if (overlay.classList.contains('active')) closeBtn.focus();
-                }, 40);
-            }
+            // visibility переключается переходом: повторяем до успешного focus(), пока оверлей
+            // открыт, иначе фокус остаётся на body после inert фона и Escape не доходит до оверлея.
+            clearTimeout(focusTimer);
+            var focusTries = 0;
+            var bringFocus = function () {
+                focusTimer = 0;
+                if (!overlay.classList.contains('active')) return;
+                // Фокус уже внутри диалога — не перетягиваем его обратно на крестик принудительно.
+                if (overlay.contains(document.activeElement)) return;
+                if (++focusTries > 25) return; // максимум ~1 с ожидания видимости слоя
+                closeBtn.focus({ preventScroll: true });
+                if (!overlay.contains(document.activeElement)) focusTimer = setTimeout(bringFocus, 40);
+            };
+            bringFocus();
             stopAnims();
             clearTimeout(inertTimer);
 
@@ -1091,6 +1103,7 @@
 
             stopAnims();
             clearTimeout(inertTimer);
+            clearTimeout(focusTimer);
             placeFrame(r);
             frame.style.transform = '';
             frame.style.clipPath = '';
@@ -1992,7 +2005,8 @@
     // в lite во время пасхалки «фонарик» не нужен: у игры свой прицел/мухобойка,
     // а лишний слой и rAF на каждое движение мыши на CPU-композитинге только мешают
     function gameLite() {
-        return document.documentElement.classList.contains('perf-lite') &&
+        var root = document.documentElement;
+        return (root.classList.contains('perf-lite') || root.classList.contains('fx-low')) &&
             document.body.classList.contains('bugs-active');
     }
 

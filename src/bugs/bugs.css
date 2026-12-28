@@ -890,7 +890,13 @@ html.perf-lite .bug-layer .bug-leg,
 html.perf-lite .bug-layer .bug-eye,
 html.perf-lite .bug-layer .bug-eye .pupil,
 html.perf-lite .bug-layer .bug-antennae span,
-html.perf-lite .bug-layer .bug.is-sleeping::before {
+html.perf-lite .bug-layer .bug.is-sleeping::before,
+html.fx-low .bug-layer .bug-body,
+html.fx-low .bug-layer .bug-leg,
+html.fx-low .bug-layer .bug-eye,
+html.fx-low .bug-layer .bug-eye .pupil,
+html.fx-low .bug-layer .bug-antennae span,
+html.fx-low .bug-layer .bug.is-sleeping::before {
     animation: none !important;
 }
 @keyframes bug-lite-scurry {
@@ -902,18 +908,24 @@ html.perf-lite .bug-layer .bug.is-sleeping::before {
    нельзя: там JS-transform с большим translate(x,y), а individual rotate крутится вокруг
    локального origin (0..30px) и уводит жука по дуге на (x−15)·sin(2.2°) — до ~50px
    (проверено покадрово: maxOffset 57px, пила). Телеграф босса (.is-crouching) — как был. */
-html.perf-lite .bug-layer .bug.is-moving .bug-inner {
+html.perf-lite .bug-layer .bug.is-moving .bug-inner,
+html.fx-low .bug-layer .bug.is-moving .bug-inner {
     animation: bug-lite-scurry var(--leg-duration, .32s) ease-in-out infinite alternate !important;
 }
-html.perf-lite .bug-layer .bug.is-airborne .bug-inner { animation: none !important; }
-html.perf-lite .bug-layer .bug.is-crouching .bug-inner {
+html.perf-lite .bug-layer .bug.is-airborne .bug-inner,
+html.fx-low .bug-layer .bug.is-airborne .bug-inner { animation: none !important; }
+html.perf-lite .bug-layer .bug.is-crouching .bug-inner,
+html.fx-low .bug-layer .bug.is-crouching .bug-inner {
     animation: bug-crouch .18s ease-in forwards !important;
 }
 /* частицы и вспышка — короче в lite (каждая частица = слой на время жизни) */
-html.perf-lite .bug-particle { animation-duration: 420ms; }
-html.perf-lite .bug-screenflash { animation-duration: 340ms; }
+html.perf-lite .bug-particle,
+html.fx-low .bug-particle { animation-duration: 420ms; }
+html.perf-lite .bug-screenflash,
+html.fx-low .bug-screenflash { animation-duration: 340ms; }
 /* «z» спящего — статичный, без отдельного слоя */
-html.perf-lite .bug-layer .bug.is-sleeping::before { opacity: .85; }
+html.perf-lite .bug-layer .bug.is-sleeping::before,
+html.fx-low .bug-layer .bug.is-sleeping::before { opacity: .85; }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {

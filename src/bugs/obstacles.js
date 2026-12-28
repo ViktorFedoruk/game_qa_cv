@@ -41,15 +41,43 @@ window.BUGS.obstacles = (function () {
       prefix[(y1 + 1) * PS_W + x0] + prefix[y0 * PS_W + x0] > 0;
   }
 
-  var view = { w: 0, h: 0, scale: 1, ox: 0, oy: 0 };
+  var view = { w: 0, h: 0, scale: 1, ox: 0, oy: 0, dirty: true };
   var layerEl = null;
+  var layerObserver = null;
+
+  // Переизмеряем только по resize/изменению размера слоя. Раньше clientWidth/clientHeight
+  // читались на каждый вызов hits/fromScreen/project (сотни раз за кадр) — из цикла жуков,
+  // который только что писал inline-стили. Каждое чтение форсировало style/layout recalc.
+  function invalidateMeasure() { view.dirty = true; }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', invalidateMeasure, { passive: true });
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener('resize', invalidateMeasure, { passive: true });
+    }
+  }
+
+  // В горячем цикле (layerEl уже в DOM) обходится одной проверкой isConnected без querySelector.
+  function syncLayerEl() {
+    if (layerEl && layerEl.isConnected) return;
+    var next = document.querySelector('.bug-layer');
+    if (next === layerEl) return;
+    if (layerObserver) { layerObserver.disconnect(); layerObserver = null; }
+    layerEl = next;
+    view.dirty = true;
+    if (layerEl && typeof ResizeObserver === 'function') {
+      layerObserver = new ResizeObserver(invalidateMeasure);
+      layerObserver.observe(layerEl);
+    }
+  }
 
   function measure() {
-    if (!layerEl || !layerEl.isConnected) layerEl = document.querySelector('.bug-layer');
+    syncLayerEl();
+    if (!view.dirty && view.w > 0) return;
     var w = layerEl ? layerEl.clientWidth : window.innerWidth;
     var h = layerEl ? layerEl.clientHeight : window.innerHeight;
     if (!w || !h) { w = window.innerWidth; h = window.innerHeight; }
-    if (w === view.w && h === view.h) return;
+    view.dirty = false;
+    if (w === view.w && h === view.h && view.scale) return;
     view.w = w; view.h = h;
     view.scale = Math.max(w / IMG_W, h / IMG_H);
     // v34: фон прижат к левому нижнему углу (а не центру), чтобы блокнот

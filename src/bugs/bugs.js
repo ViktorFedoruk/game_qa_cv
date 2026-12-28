@@ -11,8 +11,9 @@ window.BUGS.entry = (function () {
   var ASSET_WAIT_MS = 4000; // сколько ждём BUGS_ASSETS.ensureReady(), затем возвращаем жука
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // тихий режим (perf-lite): включается/снимается классом на <html> (auto-lite, ?lite=1)
-  function isLite() { return document.documentElement.classList.contains('perf-lite'); }
+  // Лёгкий рендер пасхалки: тихий режим (perf-lite) ИЛИ слабый GPU-профиль (fx-low).
+  // fx-low ставится по renderer GPU / ?fx=low и не трогает остальные эффекты сайта.
+  function isLite() { return document.documentElement.classList.contains('perf-lite') || document.documentElement.classList.contains('fx-low'); }
 
   var siteCard = null;
   var trigger = null;
@@ -423,11 +424,11 @@ window.BUGS.entry = (function () {
     if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
   }
 
-  // В lite игровой цикл идёт ~30 fps (таймер + rAF): стабильные 30 кадров на
-  // CPU-композитинге читаются ровнее, чем «20–30» с рывками, и вдвое дешевле
-  // для GPU-процесса; в L0 (GPU-композитинг) — прежние 60 fps.
+  // В perf-lite игровой цикл идёт ~30 fps (таймер + rAF) — режим программного композитинга.
+  // В fx-low (слабый GPU, но аппаратный композитор) лёгкий CSS-рендер уже снял узкое место,
+  // поэтому цикл идёт на чистом rAF — шаги логики и мухобойки 60/с, а не 30/с.
   function scheduleLoopNext() {
-    if (isLite()) {
+    if (document.documentElement.classList.contains('perf-lite')) {
       loopTimer = setTimeout(function () {
         loopTimer = null;
         rafId = requestAnimationFrame(loop);

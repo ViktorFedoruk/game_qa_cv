@@ -56,6 +56,10 @@ test('smoke: аватар — настоящая кнопка, Enter/Escape и �
   await waitFor(async () => page.ev('document.getElementById("avatarOverlay").classList.contains("active")'), { message: 'avatar opened by Enter' });
   await waitFor(async () => page.ev('document.body.style.getPropertyValue("overflow") === "hidden"'), { message: 'avatar scroll lock applied after image starts' });
   await waitFor(async () => page.ev('document.getElementById("avatarOverlay").contains(document.activeElement)'), { message: 'focus inside overlay' });
+  const bdCheck = await page.ev('(function(){var b=document.querySelector("#avatarOverlay .overlay-backdrop"), s=getComputedStyle(b); return {disp:s.display, bf:s.backdropFilter||s.webkitBackdropFilter, act:document.activeElement&&document.activeElement.id};})()');
+  assert.notEqual(bdCheck.disp, 'none');
+  assert.equal(bdCheck.bf, 'none', 'у подложки аватара не должно быть backdrop-filter');
+  assert.equal(bdCheck.act, 'overlayClose');
   await page.key('Escape');
   await waitFor(async () => page.ev('!document.getElementById("avatarOverlay").classList.contains("active")'), { message: 'avatar closed by Escape' });
   await waitFor(async () => page.ev('document.body.style.getPropertyValue("overflow") === "clip"'), { message: 'avatar overflow restored' });
@@ -68,6 +72,8 @@ test('smoke: VPN-диалог открывается и также возвра�
   await page.ev('document.body.style.setProperty("overflow","clip","important")');
   await page.ev('document.querySelector("#vpnExpand").click()');
   await waitFor(async () => page.ev('document.getElementById("vpnOverlay").classList.contains("active")'), { message: 'VPN dialog open' });
+  assert.equal(await page.ev('getComputedStyle(document.querySelector("#vpnOverlay .overlay-backdrop")).display'), 'none');
+  assert.notEqual(await page.ev('getComputedStyle(document.querySelector("#avatarOverlay .overlay-backdrop")).display'), 'none');
   assert.equal(await page.ev('document.body.style.getPropertyValue("overflow")'), 'hidden');
   await page.ev('document.getElementById("vpnOverlayClose").click()');
   await waitFor(async () => page.ev('!document.getElementById("vpnOverlay").classList.contains("active")'), { message: 'VPN dialog closed' });
@@ -647,6 +653,157 @@ test('smoke: fx-low показывает постер вместо inline-iframe
   await waitFor(async () => page.ev('!document.getElementById("vpnOverlay").classList.contains("active")'), { message: 'vpn overlay closed' });
   assert.deepEqual(page.exceptions, []);
   assert.deepEqual(page.consoleErrors, []);
+});
+
+test('smoke: пасхалка в fx-low — лёгкий рендер, цикл ~60 Гц без тормозного таймера, пыль на паузе, кэш measure', async () => {
+  await page.navigate(url + '&fx=low');
+  await waitFor(async () => page.ev('!!window.__BUGS_LOADED__ && typeof window.__deckGoTo === "function"'), { timeout: 30000, message: 'bugs loader (fx=low game)' });
+  assert.equal(await page.ev('document.documentElement.classList.contains("fx-low") && !document.documentElement.classList.contains("perf-lite")'), true);
+  // Обёртки до старта игры: пыль должна остановиться под игровым слоем и вернуться после выхода.
+  await page.ev(`(function(){
+    window.__ds = { stop: 0, resume: 0, cwReads: 0 };
+    var ds = window.__dustStop, dr = window.__dustResume;
+    window.__dustStop = function(){ window.__ds.stop++; return ds.apply(this, arguments); };
+    window.__dustResume = function(){ window.__ds.resume++; return dr.apply(this, arguments); };
+    var cw = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth').get;
+    Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: function(){
+      if (this.classList && this.classList.contains('bug-layer')) window.__ds.cwReads++;
+      return cw.call(this);
+    }});
+  })(); 1`);
+  await page.ev('window.__deckGoTo(5)');
+  await waitFor(async () => page.ev('!!document.querySelector(".bug-trigger.show")'), { timeout: 20000, message: 'bug trigger fx-low' });
+  await page.ev('document.querySelector(".bug-trigger.show").click()');
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.layerActive && !!document.querySelector(".bug-intro-start")'), { message: 'bug layer fx-low' });
+  await page.ev('document.querySelector(".bug-intro-start").click()');
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.intro'), { message: 'hunt started fx-low' });
+
+  const stats = await page.ev(`(function(){
+    var o = window.BUGS.overlay, st = o.step, steps = 0, rafs = 0;
+    o.step = function(){ steps++; return st.apply(this, arguments); };
+    var t0 = performance.now();
+    return new Promise(function(res){
+      function f(){ rafs++; if (performance.now() - t0 < 1500) requestAnimationFrame(f); else {
+        o.step = st;
+        var leg = document.querySelector('.bug-layer .bug-leg');
+        res({ ratio: steps / Math.max(1, rafs), legAnim: leg ? getComputedStyle(leg).animationName : '', ds: window.__ds });
+      } }
+      requestAnimationFrame(f);
+    });
+  })()`);
+  assert.ok(stats.ratio > 0.85, 'в fx-low игровой цикл должен идти на rAF без 30-Гц таймера, steps/raf=' + stats.ratio.toFixed(2));
+  assert.equal(stats.legAnim, 'none', 'в fx-low покадровая анимация лапок отключена как в lite');
+  assert.ok(stats.ds.stop >= 1, 'пыль за игровым столом остановлена');
+  // Без кэша за 1,5 с здесь были сотни чтений; допускаем максимум единичное переизмерение по resize.
+  assert.ok(stats.ds.cwReads <= 2, 'measure() читает clientWidth .bug-layer в каждом кадре — layout thrashing вернулся: ' + stats.ds.cwReads);
+
+  await page.key('Escape');
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.layerActive'), { timeout: 5000, message: 'game exited fx-low' });
+  await sleep(100);
+  assert.ok(await page.ev('window.__ds.resume >= 1'), 'пыль возобновлена после выхода из игры');
+  assert.deepEqual(page.exceptions, []);
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+test('smoke: барабан в раскрытом меню при клике на дальний раздел идёт синхронно, без скачка в финале', async () => {
+  await page.navigate(url + '&fx=full');
+  await waitFor(async () => page.ev('!!window.__BUGS_LOADED__ && typeof window.__drumFlightStart === "function"'), { timeout: 30000 });
+  await page.ev(`(function(){
+    // открываем барабан напрямую через API раскрытия? opened приватен — вызываем через focusin или ховер:
+    var nav = document.getElementById('mainNav');
+    nav.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  })(); 1`);
+  await waitFor(async () => page.ev('window.__drumIsOpen && window.__drumIsOpen()'), { timeout: 5000, message: 'drum opened' });
+  await sleep(400); // дождаться открытия меню
+  const trace = await page.ev(`(function(){
+    var nav = document.getElementById('mainNav'), links = document.querySelectorAll('.nav-menu .nav-link');
+    var samples = [];
+    function rec(){
+      var a = -1; links.forEach(function(l, i){ if (l.classList.contains('active')) a = i; });
+      samples.push({ top: parseFloat(nav.style.top) || 0, a: a, tw: !!window.__deckTween });
+      if (window.__deckTween || samples.length < 5) requestAnimationFrame(rec);
+    }
+    requestAnimationFrame(rec);
+    document.querySelector('.nav-menu .nav-link[href="#contact"]').click();
+    return new Promise(function(res){ setTimeout(function(){ res(samples); }, 2000); });
+  })()`);
+  const twSamples = trace.filter((s) => s.tw);
+  assert.ok(twSamples.length > 20, 'переход был анимированным');
+  assert.ok(twSamples.some((s) => s.a > 0 && s.a < 7), 'во время перехода подсветка проходит промежуточные пункты, а не сидит на старом');
+  let maxJump = 0;
+  for (let i = 1; i < trace.length; i++) maxJump = Math.max(maxJump, Math.abs(trace[i].top - trace[i - 1].top));
+  assert.ok(maxJump < 120, 'без скачка nav.style.top между соседними кадрами (maxJump=' + maxJump.toFixed(1) + 'px)');
+  const endA = trace[trace.length - 1].a;
+  assert.equal(endA, 7, 'финал — активный «Контакты»');
+  await page.ev('document.activeElement && document.activeElement.blur(); window.__drumFlightEnd && window.__drumFlightEnd(); 1');
+});
+
+test('smoke: пасхалка ?fx=full сохраняет исходные эффекты, а ?fx=low использует облегчённые', async () => {
+  const exBefore = page.exceptions.length;
+  const errBefore = page.consoleErrors.length;
+
+  // Полный профиль: backdrop-filter blur на вуали, stroke-dashoffset молнии и переход фильтра .bug-inner.
+  await page.navigate(url + '&fx=full');
+  await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000, message: 'bugs loader fx=full' });
+  assert.equal(await page.ev('document.documentElement.classList.contains("fx-low")'), false);
+  await startHunt();
+  await page.clickAt(1050, 350);
+  await waitFor(async () => page.ev('document.querySelectorAll(".bug-shock").length > 0'), { timeout: 1200, interval: 25, message: 'full shock' });
+  const fullSwat = await page.evj('JSON.stringify((function(){var s=document.querySelector(".bug-shock"),p=s.querySelector("path"),inner=document.querySelector(".bug-layer .bug .bug-inner");return {lite:s.classList.contains("bug-shock--lite"),anim:getComputedStyle(p).animationName,innerTr:inner?getComputedStyle(inner).transitionDuration:""};})())');
+  assert.equal(fullSwat.lite, false);
+  assert.match(fullSwat.anim, /bug-bolt-draw/);
+  assert.equal(fullSwat.innerTr, '0.25s');
+  await page.ev('document.querySelector(".bug-note-help-btn").click()');
+  await waitFor(async () => page.ev('document.body.classList.contains("bugs-help")'), { message: 'full help open' });
+  await sleep(150);
+  const fullVeil = await page.ev('getComputedStyle(document.querySelector(".bug-finale-veil")).backdropFilter');
+  assert.match(String(fullVeil), /blur\(/, 'в полном профиле blur вуали должен остаться: ' + fullVeil);
+  await page.ev('document.querySelector(".bug-note-help-btn").click()');
+  await waitFor(async () => page.ev('!document.body.classList.contains("bugs-help")'), { message: 'full help close' });
+
+  // fx-low: вуаль с постоянным blur(4px) без анимации backdrop-filter, лёгкий разряд и спокойный LED-SVG.
+  await page.navigate(url + '&fx=low');
+  await waitFor(async () => page.ev('!!window.__BUGS_LOADED__'), { timeout: 30000, message: 'bugs loader fx=low' });
+  assert.equal(await page.ev('document.documentElement.classList.contains("fx-low") && !document.documentElement.classList.contains("perf-lite")'), true);
+  await startHunt();
+  await page.clickAt(1050, 350);
+  await waitFor(async () => page.ev('document.querySelectorAll(".bug-shock").length > 0'), { timeout: 1200, interval: 25, message: 'fx-low shock' });
+  const lowSwat = await page.evj('JSON.stringify((function(){var all=document.querySelectorAll(".bug-shock"),s=document.querySelector(".bug-shock--lite"),p=s&&s.querySelector("path"),inner=document.querySelector(".bug-layer .bug .bug-inner"),imp=document.querySelector(".bug-impact");return {all:all.length,lite:!!s,paths:s?s.querySelectorAll("path").length:0,pathAnim:p?getComputedStyle(p).animationName:"",pathFilter:p?getComputedStyle(p).filter:"",shockAnim:s?getComputedStyle(s).animationName:"",impAnim:imp?getComputedStyle(imp).animationName:"",innerTr:inner?getComputedStyle(inner).transitionDuration:""};})())');
+  assert.equal(lowSwat.all, 1, 'в fx-low ровно одна волна разряда');
+  assert.equal(lowSwat.lite, true);
+  assert.ok(lowSwat.paths >= 5, 'разряд сохраняет лучи молний: ' + lowSwat.paths);
+  assert.equal(lowSwat.pathAnim, 'none');
+  assert.equal(lowSwat.pathFilter, 'none');
+  assert.match(lowSwat.shockAnim, /bug-shock-lite/);
+  assert.match(lowSwat.impAnim, /bug-impact-fxlow/);
+  assert.equal(lowSwat.innerTr, '0s');
+
+  await page.ev('document.querySelector(".bug-note-help-btn").click()');
+  await waitFor(async () => page.ev('document.body.classList.contains("bugs-help")'), { message: 'fx-low help open' });
+  await sleep(100);
+  const lowVeil = await page.evj('JSON.stringify((function(){var cs=getComputedStyle(document.querySelector(".bug-finale-veil"));return {bf:cs.backdropFilter,tr:cs.transitionProperty,bg:cs.backgroundColor};})())');
+  assert.equal(lowVeil.bf, 'blur(4px) saturate(0.85)');
+  assert.doesNotMatch(String(lowVeil.tr), /backdrop-filter/, 'transition backdrop-filter в fx-low не должен анимироваться: ' + lowVeil.tr);
+  const alpha = parseFloat((lowVeil.bg.match(/,\s*([\d.]+)\s*\)$/) || [])[1] || '0');
+  assert.ok(alpha >= 0.5, 'вуаль fx-low должна приглушать фон плотной подложкой: ' + lowVeil.bg);
+  // Сворачивание листка и закрытие справки работают
+  await page.ev('document.querySelector(".bug-note-tool--fold").click()');
+  assert.equal(await page.ev('document.querySelector(".bug-hud-bottom").classList.contains("is-folded")'), true);
+  assert.equal(await page.ev('document.querySelector(".bug-note-help-btn").getAttribute("aria-expanded")'), 'false');
+  await page.ev('document.querySelector(".bug-note-tool--fold").click()');
+  assert.equal(await page.ev('document.querySelector(".bug-hud-bottom").classList.contains("is-folded")'), false);
+
+  await page.rightDownAt(1050, 350);
+  await waitFor(async () => page.ev('window.BUGS.state.runtime.charging'), { timeout: 1200, interval: 30, message: 'fx-low charging' });
+  await waitFor(async () => page.ev('(function(){var r=document.querySelector(".bug-led.is-charging .bug-led-ring");return !!(r && parseFloat(r.style.strokeDasharray) > 0);})()'), { timeout: 1500, interval: 40, message: 'fx-low charge arc' });
+  const chg = await page.evj('JSON.stringify((function(){var sw=document.querySelector(".bug-swatter");return {charging:sw.classList.contains("is-charging"),svgAnim:getComputedStyle(sw.querySelector("svg")).animationName,ringFilter:getComputedStyle(document.querySelector(".bug-led-ring")).filter};})())');
+  assert.equal(chg.charging, true);
+  assert.equal(chg.svgAnim, 'none');
+  assert.equal(chg.ringFilter, 'none');
+  await page.rightUpAt(1050, 350);
+  await waitFor(async () => page.ev('!window.BUGS.state.runtime.charging'), { timeout: 1200, interval: 30, message: 'fx-low charging stop' });
+  assert.equal(page.exceptions.length, exBefore, 'исключения: ' + page.exceptions.slice(exBefore).join('; '));
+  assert.equal(page.consoleErrors.length, errBefore, 'console.error: ' + page.consoleErrors.slice(errBefore).join('; '));
 });
 
 test('smoke: колесо вниз/вверх и стрелка листают разделы через виртуальный скролл', async () => {

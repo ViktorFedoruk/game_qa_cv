@@ -1261,3 +1261,111 @@ body.bugs-help .bug-empty-hint { display: none !important; }
 }
 @media print { .bug-shock { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .bug-shock { display: none !important; } }
+
+/* ==========================================================================
+   fx-low (слабый GPU): только композитные transform/opacity анимации в горячих
+   местах (вуаль справки/финала, подсветка строки, разряд удара, тени/свет жуков).
+   Полный профиль и perf-lite сюда не попадают.
+   ========================================================================== */
+html.fx-low .bug-finale-veil,
+html.fx-low body.bugs-complete .bug-finale-veil,
+html.fx-low body.bugs-help .bug-finale-veil,
+html.fx-low body.bugs-replaying .bug-finale-veil {
+    /* backdrop-filter НЕ меняем между состояниями (никакого blur(0)↔blur(6px)):
+       постоянный blur(4px) сохраняет изолированную backdrop-текстуру слоёв на Radeon,
+       а видимость плавно ведётся только композитным opacity. */
+    backdrop-filter: blur(4px) saturate(.85) !important;
+    -webkit-backdrop-filter: blur(4px) saturate(.85) !important;
+    background: rgba(4, 9, 18, .42);
+    transition: opacity .34s ease, visibility 0s linear .34s !important;
+}
+html.fx-low body.bugs-complete .bug-finale-veil,
+html.fx-low body.bugs-help .bug-finale-veil {
+    background: rgba(4, 9, 18, .52);
+    transition: opacity .34s ease, visibility 0s linear 0s !important;
+}
+html.fx-low body.bugs-replaying .bug-finale-veil {
+    opacity: 0;
+    background: rgba(4, 9, 18, .42);
+}
+html.fx-low .bug-notebook-art,
+html.fx-low body.bugs-complete .bug-notebook-art,
+html.fx-low body.bugs-help .bug-notebook-art {
+    filter: brightness(.86) saturate(.90) !important;
+}
+html.fx-low body.bugs-help .bug-layer .bug,
+html.fx-low body.bugs-help .bug-layer .bug * { animation-play-state: running !important; }
+html.fx-low body.bugs-help .bug-layer .bug .bug-inner { animation-play-state: paused !important; }
+
+html.fx-low .bug-note-line { position: relative; }
+html.fx-low .bug-note-line.is-fresh { animation: none !important; }
+html.fx-low .bug-note-line.is-fresh::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: 0;
+    bottom: 0;
+    border-radius: 4px;
+    background: rgba(255, 205, 109, .62);
+    pointer-events: none;
+    animation: bug-note-flash-lite 420ms ease-out both;
+}
+@keyframes bug-note-flash-lite {
+    from { opacity: .95; }
+    to { opacity: 0; }
+}
+
+html.fx-low .bug-impact {
+    left: 0;
+    top: 0;
+    animation: bug-impact-fxlow 320ms ease-out forwards !important;
+}
+@keyframes bug-impact-fxlow {
+    0% { transform: translate3d(var(--ix, 0px), var(--iy, 0px), 0) scale(.3); opacity: 1; }
+    100% { transform: translate3d(var(--ix, 0px), var(--iy, 0px), 0) scale(3.2); opacity: 0; }
+}
+html.fx-low .bug-shock.bug-shock--lite {
+    left: 0;
+    top: 0;
+    width: 96px;
+    height: 96px;
+    margin: -48px 0 0 -48px;
+    animation: bug-shock-lite 320ms ease-out both !important;
+}
+html.fx-low .bug-shock.bug-shock--lite path {
+    stroke: #7dd3fc;
+    stroke-width: 1.6;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    filter: none !important;
+    animation: none !important;
+}
+html.fx-low .bug-shock.bug-shock--lite path:nth-child(2n) {
+    stroke: #e0f2fe;
+    stroke-width: 1.25;
+}
+@keyframes bug-shock-lite {
+    0% { transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0) scale(.45) rotate(-8deg); opacity: 0; }
+    14% { transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0) scale(.8) rotate(-3deg); opacity: 1; }
+    60% { opacity: .85; }
+    100% { transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0) scale(1.35) rotate(6deg); opacity: 0; }
+}
+
+html.fx-low .bug-swatter.is-charging svg,
+html.fx-low .bug-swatter.is-denied svg,
+html.fx-low .bug-swatter.is-denied .bug-led-core,
+html.fx-low .bug-swatter.is-denied .bug-leds {
+    animation: none !important;
+}
+html.fx-low .bug-swatter .bug-led-ring { filter: none !important; }
+
+html.fx-low .bug-layer .bug-inner { transition: none !important; }
+html.fx-low .bug-layer .bug::before { filter: none !important; transition: none !important; }
+html.fx-low .bug-layer .bug.is-airborne::before { filter: none !important; }
+html.fx-low .bug-layer .bug-boss,
+html.fx-low .bug-layer .bug.is-boss-clone {
+    filter: drop-shadow(0 0 5px rgba(239, 68, 68, .5)) !important;
+}
+html.fx-low .bug-layer .bug.is-split-half { filter: none !important; }
+html.fx-low .bug-screenflash { animation: none !important; }

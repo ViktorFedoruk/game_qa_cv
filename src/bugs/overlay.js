@@ -6,7 +6,11 @@ window.BUGS.overlay = (function () {
   'use strict';
 
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function isLite() { return document.documentElement.classList.contains('perf-lite'); }
+  // Лёгкий рендер пасхалки: perf-lite (программный композитор) или fx-low (слабый GPU).
+  // Отвечает за остановку пыли под столом, число молний/частиц и screen-shake; частота
+  // цикла логики выбирается в bugs.js (60 Гц для fx-low, ~30 Гц только для perf-lite).
+  function isLite() { return document.documentElement.classList.contains('perf-lite') || document.documentElement.classList.contains('fx-low'); }
+  function isFxLow() { var c = document.documentElement.classList; return c.contains('fx-low') && !c.contains('perf-lite'); }
   // v68: все жуки и боссы увеличены ещё на 35% относительно v37 (1.2 → 1.62).
   // От BUG_SCALE растут размер, хитбоксы, aim assist и дистанция между жуками.
   var BUG_SCALE = 1.62;
@@ -976,6 +980,12 @@ window.BUGS.overlay = (function () {
   // длина/размытие растут с расстоянием: под лампой тень короткая, в углу длиннее.
   var LAMP_IMG = { x: 1583, y: 60 };
   function updateShadow(bug) {
+    var fxLow = isFxLow();
+    if (fxLow) {
+      var now = performance.now();
+      if (bug._shadowAt && now - bug._shadowAt < 120) return;
+      bug._shadowAt = now;
+    }
     var lp = window.BUGS.obstacles ? window.BUGS.obstacles.project(LAMP_IMG.x, LAMP_IMG.y)
                                   : { x: window.innerWidth * .77, y: window.innerHeight * .05 };
     var dx = bug.x - lp.x, dy = bug.y - lp.y;
@@ -984,15 +994,20 @@ window.BUGS.overlay = (function () {
     var sx = dx / len * reach, sy = dy / len * reach;
     var blur = Math.min(6, 2.6 + len * 0.0035);
     var lf = window.BUGS.lightmap ? window.BUGS.lightmap.factors(bug.x, bug.y) : { b: 1, s: 1 };
-    var key = sx.toFixed(1) + '|' + sy.toFixed(1) + '|' + blur.toFixed(1) + '|' + lf.b.toFixed(3) + '|' + lf.s.toFixed(3);
+    var lb = lf.b, ls = lf.s;
+    if (fxLow) {
+      sx = Math.round(sx); sy = Math.round(sy); blur = Math.round(blur);
+      lb = Math.round(lb * 20) / 20; ls = Math.round(ls * 20) / 20;
+    }
+    var key = sx.toFixed(1) + '|' + sy.toFixed(1) + '|' + blur.toFixed(1) + '|' + lb.toFixed(3) + '|' + ls.toFixed(3);
     if (bug._shadowKey === key) return;
     bug._shadowKey = key;
     bug.el.style.setProperty('--shadow-dx', sx.toFixed(1) + 'px');
     bug.el.style.setProperty('--shadow-dy', sy.toFixed(1) + 'px');
     bug.el.style.setProperty('--shadow-blur', blur.toFixed(1) + 'px');
     bug.el.style.setProperty('--shadow-rot', (Math.atan2(sy, sx) * 180 / Math.PI).toFixed(0) + 'deg');
-    bug.el.style.setProperty('--light-b', lf.b.toFixed(3));
-    bug.el.style.setProperty('--light-s', lf.s.toFixed(3));
+    bug.el.style.setProperty('--light-b', lb.toFixed(3));
+    bug.el.style.setProperty('--light-s', ls.toFixed(3));
   }
 
   function place(bug) {
@@ -1122,16 +1137,29 @@ window.BUGS.overlay = (function () {
 
   var aimSig = '', swatSig = '';
 
-  function updateChargeFill() {
+  var chargeRingLastAt = 0, chargeRingLastVal = '';
+  function updateChargeFill(force) {
+    if (isFxLow() && !force) {
+      var now = performance.now();
+      if (now - chargeRingLastAt < 55) return;
+      chargeRingLastAt = now;
+    }
     var rt = state();
     var ring = (ledEls.length && rt.charging && rt.energy < CHARGE_MAX) ? ledEls[rt.energy].querySelector('.bug-led-ring') : null;
-    if (chargeRingEl && chargeRingEl !== ring) chargeRingEl.style.strokeDasharray = '0 ' + (2 * Math.PI * parseFloat(chargeRingEl.getAttribute('r') || '0')).toFixed(2);
+    if (chargeRingEl && chargeRingEl !== ring) {
+      chargeRingEl.style.strokeDasharray = '0 ' + (2 * Math.PI * parseFloat(chargeRingEl.getAttribute('r') || '0')).toFixed(2);
+      chargeRingLastVal = '';
+    }
     chargeRingEl = ring;
     if (!ring) return;
     // Следующий LED набирается дугой по окружности: dasharray = доля × длина окружности.
     var C = 2 * Math.PI * parseFloat(ring.getAttribute('r') || '0');
     var frac = Math.max(0, Math.min(1, chargeT / CHARGE_SEG_MS));
-    ring.style.strokeDasharray = (frac * C).toFixed(2) + ' ' + C.toFixed(2);
+    var val = (frac * C).toFixed(2) + ' ' + C.toFixed(2);
+    if (chargeRingLastVal !== val || !isFxLow()) {
+      chargeRingLastVal = val;
+      ring.style.strokeDasharray = val;
+    }
   }
 
   // v69: подсказка про зарядку. Ставится сбоку от мухобойки (справа, у края —
@@ -1192,7 +1220,7 @@ window.BUGS.overlay = (function () {
     }
     // Первая разрядка батареи: показываем подсказку один раз за забег.
     if (!charging && energy <= 0 && emptyHintArmed && !rt.completed && !rt.paused && !rt.intro) showEmptyHint();
-    updateChargeFill();
+    updateChargeFill(true);
   }
 
   // Зарядка идёт только в игровом тике: на паузе/в подсказке step не вызывается,
@@ -1345,17 +1373,36 @@ window.BUGS.overlay = (function () {
   }
 
   function swatImpact(x, y) {
+    var fxLow = isFxLow();
     // ударная волна в точке шлепка
     var ring = document.createElement('div');
     ring.className = 'bug-impact';
-    ring.style.left = x + 'px';
-    ring.style.top = y + 'px';
+    if (fxLow) {
+      ring.style.setProperty('--ix', Math.round(x) + 'px');
+      ring.style.setProperty('--iy', Math.round(y) + 'px');
+    } else {
+      ring.style.left = x + 'px';
+      ring.style.top = y + 'px';
+    }
     document.body.appendChild(ring);
     setTimeout(function () { ring.remove(); }, 360);
 
     // v67: тонкие молнии-разряды расходятся от точки удара (без замкнутого
     // кольца-«зубьев»). В reduced-motion не создаём; в lite оставляем одну волну.
     if (!REDUCED) {
+      if (fxLow) {
+        var lshock = document.createElement('div');
+        lshock.className = 'bug-shock bug-shock--lite';
+        lshock.style.setProperty('--sx', Math.round(x) + 'px');
+        lshock.style.setProperty('--sy', Math.round(y) + 'px');
+        var lbolts = electricBolts((++shockSeq) * 2654435761, 7, 5.5, 27, 3);
+        var lpaths = '';
+        for (var lb = 0; lb < lbolts.length; lb++) lpaths += '<path d="' + lbolts[lb] + '"/>';
+        lshock.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' + lpaths + '</svg>';
+        document.body.appendChild(lshock);
+        setTimeout(function () { lshock.remove(); }, 340);
+        return;
+      }
       var waves = isLite() ? 1 : 2;
       for (var w = 0; w < waves; w++) {
         var isB = w === 1;
@@ -1664,8 +1711,10 @@ window.BUGS.overlay = (function () {
     var edge = 8;
     if (x < edge) x = edge;
     else if (x + barW > window.innerWidth - edge) x = window.innerWidth - edge - barW;
-    bug.barsEl.style.width = barW + 'px';
-    bug.barsEl.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    var bw = barW + 'px';
+    if (bug._barsW !== bw) { bug._barsW = bw; bug.barsEl.style.width = bw; }
+    var btf = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    if (bug._barsTf !== btf) { bug._barsTf = btf; bug.barsEl.style.transform = btf; }
   }
 
   function buildBossBars(bug) {
@@ -1944,8 +1993,23 @@ window.BUGS.overlay = (function () {
     layer.classList.add('bug-shake');
   }
 
+  var fxFlashEl = null, fxFlashTimer = 0;
   function flashScreen() {
     if (REDUCED) return;
+    if (isFxLow()) {
+      if (!fxFlashEl) {
+        fxFlashEl = document.createElement('div');
+        fxFlashEl.className = 'bug-screenflash';
+      }
+      if (fxFlashTimer) clearTimeout(fxFlashTimer);
+      document.body.appendChild(fxFlashEl);
+      if (fxFlashEl.animate) fxFlashEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: 'ease-out' });
+      fxFlashTimer = setTimeout(function () {
+        fxFlashTimer = 0;
+        if (fxFlashEl) fxFlashEl.remove();
+      }, 350);
+      return;
+    }
     var f = document.createElement('div');
     f.className = 'bug-screenflash';
     document.body.appendChild(f);
@@ -1965,9 +2029,13 @@ window.BUGS.overlay = (function () {
       nr.nameEl.textContent = i18n().name(nr.entry);
       nr.el.setAttribute('aria-label', (on ? i18n().t('bugs.journal.caught', 'Caught') : i18n().t('bugs.journal.uncaught', 'Not caught')) + ': ' + i18n().name(nr.entry));
       if (on) {
-        nr.el.classList.remove('is-fresh');
-        void nr.el.offsetWidth;
-        nr.el.classList.add('is-fresh');
+        if (isFxLow()) {
+          nr.el.classList.add('is-fresh');
+        } else {
+          nr.el.classList.remove('is-fresh');
+          void nr.el.offsetWidth;
+          nr.el.classList.add('is-fresh');
+        }
       } else {
         nr.el.classList.remove('is-fresh');
       }
@@ -1977,9 +2045,11 @@ window.BUGS.overlay = (function () {
   function updateCounter() {
     if (!counterEl) return;
     counterEl.textContent = state().caught.size + '/10';
-    counterEl.classList.remove('bump');
-    void counterEl.offsetWidth;
-    counterEl.classList.add('bump');
+    if (!isFxLow()) {
+      counterEl.classList.remove('bump');
+      void counterEl.offsetWidth;
+      counterEl.classList.add('bump');
+    }
     syncNoteRows();
   }
 
@@ -2027,11 +2097,16 @@ window.BUGS.overlay = (function () {
       var d = sp * 0.6 + Math.random() * sp;
       p.style.setProperty('--dx', (Math.cos(a) * d) + 'px');
       p.style.setProperty('--dy', (Math.sin(a) * d) + 'px');
-      // перезапуск CSS-анимации: сброс → reflow → восстановление
-      p.style.animation = 'none';
-      document.body.appendChild(p);
-      void p.offsetWidth;
-      p.style.animation = '';
+      if (isFxLow()) {
+        p.style.animation = '';
+        document.body.appendChild(p);
+      } else {
+        // перезапуск CSS-анимации: сброс → reflow → восстановление
+        p.style.animation = 'none';
+        document.body.appendChild(p);
+        void p.offsetWidth;
+        p.style.animation = '';
+      }
       (function (node) {
         setTimeout(function () { releaseParticle(node); }, 520);
       })(p);
