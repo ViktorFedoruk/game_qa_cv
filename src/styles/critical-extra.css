@@ -2,7 +2,7 @@
 
 /* --- Загрузка: пока style.css не пришёл (html.css-loading) --- */
 html.css-loading{ overflow: hidden !important; }
-html.css-loading #mainContent > .landing-section:not(#hero){ visibility: hidden; }
+html.css-loading #mainContent .landing-section:not(#hero){ visibility: hidden; }
 html.css-loading .main-footer, html.css-loading .avatar-overlay{ display: none !important; }
 html.css-loading .fx-progress{ display: none !important; }
 @media screen and (max-width:1080px){

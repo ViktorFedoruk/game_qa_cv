@@ -522,3 +522,100 @@ test('smoke: быстрый ensureReady открывает штатно и от�
   assert.equal(await page.ev('window.__ocCount'), 1);
   assert.equal(await page.ev('window.BUGS.state.runtime.layerActive'), true);
 });
+
+test('smoke: переход разделов — виртуальный скролл, blur и transform сохранены, финал на месте', async () => {
+  // Полный профиль: на медленных headless-кадрах авто-монитор иначе успевает
+  // включить perf-lite, и последующий переход становится мгновенным.
+  await page.navigate(url + '&fx=full');
+  await waitFor(async () => page.ev('typeof window.__deckGoTo === "function"'), { message: 'deck API' });
+  await page.ev('window.__deckScrolls = 0; window.addEventListener("scroll", function(){ if (window.__deckTween) window.__deckScrolls++; }, { passive: true }); 1');
+  await page.ev('window.__deckGoTo(3)');
+  await sleep(280);
+  const mid = await page.evj(`JSON.stringify((function(){
+    var m = document.getElementById("mainContent"), t = document.getElementById("deckTrack"), h = document.getElementById("hero");
+    return {
+      tw: !!window.__deckTween, y: window.scrollY, virtualY: window.__deckVirtualY,
+      fixed: getComputedStyle(m).position, filter: m.style.filter,
+      fromFilter: h.style.filter, track: getComputedStyle(t).transform,
+      trackAnim: t.getAnimations().some(function(a){ return a.playState === "running"; }),
+      scrolls: window.__deckScrolls, cls: document.documentElement.className,
+      vpnVis: getComputedStyle(document.getElementById("vpnInlinePhone")).visibility,
+      target: document.querySelectorAll(".landing-section")[3].offsetTop
+    };
+  })())`);
+  assert.equal(mid.tw, true);
+  assert.equal(mid.y, 0, 'scrollY заморожен на время перехода');
+  assert.ok(mid.virtualY > 0 && mid.virtualY < mid.target, 'виртуальная позиция едет');
+  assert.equal(mid.fixed, 'fixed');
+  assert.match(mid.filter, /^blur\(/, 'общий blur дальнего прыжка сохранён');
+  assert.match(mid.fromFilter, /^blur\(/, 'blur уходящей секции сохранён');
+  assert.notEqual(mid.track, 'none', 'трек едет transform-ом');
+  assert.equal(mid.trackAnim, true, 'у трека запущена WAAPI-анимация');
+  assert.equal(mid.scrolls, 0, 'scroll-событий во время твина нет');
+  assert.match(mid.cls, /deck-tween/);
+  assert.match(mid.cls, /deck-skip-work/, 'при пролёте мимо #work ставится deck-skip-work');
+  assert.equal(mid.vpnVis, 'hidden', 'VPN-iframe скрыт, пока переход пролетает мимо #work');
+  await waitFor(async () => page.ev('!window.__deckTween'), { timeout: 3000, message: 'конец перехода' });
+  await sleep(100);
+  const end = await page.evj(`JSON.stringify((function(){
+    var m = document.getElementById("mainContent");
+    return {
+      y: window.scrollY, target: document.querySelectorAll(".landing-section")[3].offsetTop,
+      fixed: getComputedStyle(m).position, filter: m.style.filter, track: document.getElementById("deckTrack").style.transform,
+      bodyMin: document.body.style.minHeight, cls: document.documentElement.className,
+      scrolls: window.__deckScrolls, virtualY: window.__deckVirtualY,
+      active: (document.querySelector(".nav-menu .nav-link.active") || {}).getAttribute("href"),
+      heroFilter: document.getElementById("hero").style.filter, mainW: m.style.width, mainTop: m.style.top
+      ,vpnVis: getComputedStyle(document.getElementById("vpnInlinePhone")).visibility
+    };
+  })())`);
+  assert.equal(end.y, end.target);
+  assert.equal(end.fixed, 'static');
+  assert.equal(end.filter, ''); assert.equal(end.heroFilter, ''); assert.equal(end.track, '');
+  assert.equal(end.bodyMin, ''); assert.equal(end.mainW, ''); assert.equal(end.mainTop, '');
+  assert.equal(end.virtualY, null);
+  assert.equal(end.scrolls, 0, 'scrollTo в конце не должен считаться событием твина');
+  assert.ok(!/deck-tween|snap-off|nav-syncing|deck-skip-work/.test(end.cls));
+  assert.equal(end.active, '#projects');
+  assert.equal(end.vpnVis, 'visible', 'после перехода VPN-iframe снова видим');
+
+  // Переход, который заканчивается на #work, iframe не прячет: он и есть цель перехода.
+  await page.ev('window.__deckGoTo(5)');
+  await sleep(250);
+  const toWork = await page.evj('JSON.stringify({ tw: !!window.__deckTween, skip: document.documentElement.classList.contains("deck-skip-work"), vpnVis: getComputedStyle(document.getElementById("vpnInlinePhone")).visibility })');
+  assert.equal(toWork.tw, true);
+  assert.equal(toWork.skip, false, 'переход на #work не ставит deck-skip-work');
+  assert.equal(toWork.vpnVis, 'visible', 'iframe видим при переходе на #work');
+  await waitFor(async () => page.ev('!window.__deckTween'), { timeout: 3000, message: 'конец перехода на #work' });
+  assert.deepEqual(page.exceptions, []);
+  assert.deepEqual(page.consoleErrors, []);
+});
+
+
+test('smoke: колесо вниз/вверх и стрелка листают разделы через виртуальный скролл', async () => {
+  await waitFor(async () => page.ev('typeof window.__deckGoTo === "function"'), { message: 'deck API' });
+  const top = (i) => page.ev('document.querySelectorAll(".landing-section")[' + i + '].offsetTop');
+  await page.ev('window.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true, deltaMode: 0 }))');
+  await sleep(250);
+  assert.equal(Math.round(await page.ev('window.scrollY')), 0, 'scrollY заморожен во время колеса вниз');
+  assert.equal(await page.ev('window.__deckTween === true && window.__deckVirtualY > 0'), true);
+  await waitFor(async () => page.ev('!window.__deckTween'), { timeout: 3000, message: 'конец перехода колесом вниз' });
+  assert.equal(Math.round(await page.ev('window.scrollY')), await top(1));
+  assert.equal(await page.ev('(document.querySelector(".nav-menu .nav-link.active") || {}).getAttribute("href")'), '#why');
+
+  await page.ev('window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", bubbles: true, cancelable: true }))');
+  await sleep(200);
+  assert.equal(Math.round(await page.ev('window.scrollY')), await top(1), 'scrollY заморожен во время стрелки');
+  assert.equal(await page.ev('window.__deckTween === true'), true);
+  await waitFor(async () => page.ev('!window.__deckTween'), { timeout: 3000, message: 'конец перехода стрелкой' });
+  assert.equal(Math.round(await page.ev('window.scrollY')), await top(2));
+
+  await page.ev('window.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true, deltaMode: 0 }))');
+  await sleep(150);
+  assert.equal(Math.round(await page.ev('window.scrollY')), await top(2), 'scrollY заморожен во время колеса вверх');
+  assert.equal(await page.ev('window.__deckTween === true'), true);
+  await waitFor(async () => page.ev('!window.__deckTween'), { timeout: 3000, message: 'конец перехода колесом вверх' });
+  assert.equal(Math.round(await page.ev('window.scrollY')), await top(1));
+  assert.deepEqual(page.exceptions, []);
+  assert.deepEqual(page.consoleErrors, []);
+});

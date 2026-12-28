@@ -37,3 +37,25 @@ html.bg-baked .bg-scene .bg-grain{ display: none; }
 /* ?scroll=native — свободная прокрутка (для слабого GPU: лучше плавный скролл,
    чем серия мгновенных прыжков на раздел). Снап при этом выключаем. */
 html.scroll-native{ scroll-snap-type: none; }
+
+/* ===== СЛАБЫЙ GPU-ПРОФИЛЬ (html.fx-low, ?fx=low или авто по renderer) =====
+   Включается только на слабых картах; на мощных всё остаётся как было.
+   Здесь гасим маску и анимации навбара. Переход без blur/scale/opacity задаёт drum.js.
+   Кастомного WebGL-слоя на main нет — работает прежний CSS/Canvas2D-фон. */
+html.fx-low .nav-menu{ -webkit-mask-image:none !important; mask-image:none !important; }
+html.fx-low .nav-track{ will-change:auto !important; }
+/* на время пролёта трек всё же двигается — только там ему и нужен слой */
+html.fx-low.nav-syncing .nav-track{ will-change:transform !important; }
+/* На время перехода слабый профиль замораживает фон: авроры не дрейфуют, пыль не рисует
+   (см. script.js). Без этого слайд на Intel HD 630 всё ещё терял 3 кадра из 60:
+   фон и переход делили один GPU. После возврата класса анимация продолжается с того же места. */
+html.fx-low.deck-tween .aurora{ animation-play-state:paused; }
+html.fx-low .main-nav,
+html.fx-low .nav-menu,
+html.fx-low .nav-link,
+html.fx-low .nav-menu.is-open .nav-link,
+html.fx-low .nav-menu:not(.is-open) .nav-link,
+html.fx-low .nav-menu.is-open .nav-link .nav-label,
+html.fx-low .nav-menu.is-open .nav-link i{
+  transition:none !important; animation:none !important;
+}

@@ -1,7 +1,7 @@
 // Быстрые статические проверки: новый npm test не требует браузера для этой части.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -64,4 +64,70 @@ test('RU/EN словари совпадают по ключам, включая 
 test('масштабируемый .bug центрируется на своей физической точке (transform-origin 0 0)', () => {
   const css = read('src/bugs/bugs.css');
   assert.match(css, /\.bug\s*\{[^}]*transform-origin:\s*0 0\s*;/);
+});
+
+test('слабый GPU-профиль без WebGL: авто по renderer, ?fx=low/?fx=full, лёгкий навбар', () => {
+  const gpu = read('src/desktop/gpu-profile.js');
+  assert.match(gpu, /var forceLow = hasFlag\('low'\);/);
+  assert.match(gpu, /var forceFull = hasFlag\('full'\);/);
+  assert.match(gpu, /var WEAK_RE = \/radeon\.\*\(\?:pro\\s\*\[45\]\\d\\d/);
+  assert.match(gpu, /info\.weakGpu = true;[\s\S]*?info\.lowMode = 'weak-gpu';/);
+  assert.match(gpu, /root\.classList\.add\('fx-low'\);/);
+  assert.match(gpu, /window\.__fxLow = true;/);
+  const html = read('index.html');
+  assert.match(html, /<div class="deck-track" id="deckTrack">/);
+  assert.match(html, /<script src="src\/desktop\/gpu-profile\.js" defer><\/script>/);
+  assert.doesNotMatch(html, /webgl-fx\.js|id="fxCanvas"|id="fxLight"/);
+  assert.equal(existsSync(path.join(ROOT, 'src/desktop/webgl-fx.js')), false);
+  const script = read('script.js');
+  assert.match(script, /var fxLow = root\.classList\.contains\("fx-low"\);/);
+  assert.match(script, /if \(fxLow \|\| fxFull\) return;/);
+  assert.match(script, /function isBgFrozen\(\) \{\s*return root\.classList\.contains\('fx-low'\) && root\.classList\.contains\('deck-tween'\);/);
+  assert.match(script, /if \(dustStopped \|\| REDUCED \|\| isBgFrozen\(\)\) return;/);
+  assert.doesNotMatch(script, /__CV_WEBGL_FX/);
+  const drum = read('src/desktop/drum.js');
+  assert.match(drum, /function fxLow\(\) \{ return root\.classList\.contains\('fx-low'\); \}/);
+  assert.match(drum, /var lowFx = fxLow\(\);/);
+  assert.match(drum, /var incomingBlur = !lowFx && !far && from !== i;/);
+  assert.match(drum, /if \(!lowFx && from !== i\) \{\s*\/\/ 2\) Уходящая секция/);
+  assert.match(drum, /if \(!lowFx\) \{\s*var scaleKF = \[\];/);
+  assert.doesNotMatch(drum, /lowFx \? 'transform, opacity'/);
+  assert.match(drum, /if \(!tw\.lowFx && ts - tw\.lastBlur >= blurGap\)/);
+  assert.match(drum, /lowFx: lowFx, incomingBlur: incomingBlur/);
+  assert.match(drum, /setFxSuspended\(true\);/);
+  assert.match(drum, /setFxSuspended\(false\);/);
+  const css = read('src/styles/70-lite.css');
+  assert.match(css, /html\.fx-low \.nav-menu\{[^}]*mask-image:none !important/);
+  assert.match(css, /html\.fx-low \.nav-track\{ will-change:auto !important; \}/);
+  assert.match(css, /html\.fx-low\.nav-syncing \.nav-track\{ will-change:transform !important; \}/);
+  assert.match(css, /html\.fx-low\.deck-tween \.aurora\{ animation-play-state:paused; \}/);
+  assert.match(css, /html\.fx-low \.nav-link,[\s\S]*?transition:none !important; animation:none !important;/);
+  assert.doesNotMatch(css, /\.fx-light/);
+  assert.doesNotMatch(read('src/styles/20-layout.css'), /\.fx-light/);
+});
+
+test('переход разделов: виртуальный скролл, viewport-блюр и WAAPI', () => {
+  const drum = read('src/desktop/drum.js');
+  assert.match(drum, /var deckTrack = document\.getElementById\('deckTrack'\)/);
+  assert.match(drum, /deckTrack\.animate\(trackKF,/);
+  assert.match(drum, /TWEEN_BLUR_INTERVAL/);
+  assert.match(drum, /Math\.round\(12 \* Math\.pow\(p, 0\.55\)\)/);
+  assert.match(drum, /lastFromBlur/);
+  assert.match(drum, /root\.classList\.add\('deck-tween'\)/);
+  assert.match(drum, /fromEl\.id !== 'work' && toEl\.id !== 'work'/);
+  assert.match(drum, /root\.classList\.add\('deck-skip-work'\)/);
+  assert.match(drum, /root\.classList\.remove\('deck-skip-work'\)/);
+  assert.match(drum, /window\.scrollTo\(0, tw\.target\)/);
+  // мёртвый путь перехода с клонированием секции удалён; ?blur=step|off отклонены замерами
+  assert.doesNotMatch(drum, /cloneNode|BLUR_STEP|BLUR_OFF|get\('blur'\)/);
+  assert.match(read('src/desktop/effects.js'), /window\.__deckVirtualY/);
+  const html = read('index.html');
+  assert.match(html, /<div class="deck-track" id="deckTrack">/);
+  assert.match(html, /<\/div>\s*<\/main>/);
+  const css = read('src/styles/40-deck.css');
+  assert.match(css, /\.landing-section/);
+  assert.match(css, /\.deck-track\{ display:contents; \}/);
+  assert.match(css, /html\.deck-tween \.main-content\{[^}]*position:fixed/);
+  assert.match(css, /html\.deck-tween \.main-content\{[^}]*contain:paint/);
+  assert.match(css, /html\.deck-skip-work #vpnInlinePhone\{ visibility:hidden; \}/);
 });

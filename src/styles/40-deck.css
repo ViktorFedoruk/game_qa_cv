@@ -94,12 +94,11 @@ padding:0 18px 0 14px;border-radius:10px;background:none;
     }
   .nav-link::before,.nav-link::after{content:none}
 
-  .nav-menu:not(.is-open) li:has(+ li > .nav-link.active) .nav-link,
-  .nav-menu:not(.is-open) li:has(.nav-link.active) + li .nav-link{color:rgba(226,236,245,.6);opacity:.8}
-  .nav-menu:not(.is-open) li:has(+ li > .nav-link.active) .nav-link i,
-  .nav-menu:not(.is-open) li:has(+ li > .nav-link.active) .nav-link .nav-label,
-  .nav-menu:not(.is-open) li:has(.nav-link.active) + li .nav-link i,
-  .nav-menu:not(.is-open) li:has(.nav-link.active) + li .nav-link .nav-label{transform:scale(.95)}
+  /* соседи активного пункта: класс nav-near ставит drum.js (раньше — :has(),
+     который при смене active переинвалидировал заметно больше стилей) */
+  .nav-menu:not(.is-open) li.nav-near .nav-link{color:rgba(226,236,245,.6);opacity:.8}
+  .nav-menu:not(.is-open) li.nav-near .nav-link i,
+  .nav-menu:not(.is-open) li.nav-near .nav-link .nav-label{transform:scale(.95)}
 
   .nav-link.active{background:none;box-shadow:none}
   .nav-link.active::before{content:'';position:absolute;inset:-13px -18px;border-radius:24px;z-index:-1;
@@ -115,8 +114,19 @@ padding:0 18px 0 14px;border-radius:10px;background:none;
 @keyframes pulse{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.035);opacity:1}}
 
 /* ---------- дек и разделы ---------- */
+/* Обёртка-трек секций (виртуальный скролл в drum.js): на мобиле display:contents
+   возвращает секции во flex-контейнер .main-content. */
+.deck-track{ display:contents; }
 @media (min-width:1081px){
+  .deck-track{ display:block; }
+  /* при пролёте мимо #work встроенный VPN-iframe скрыт: его первая отрисовка
+     внутри transform/blur вызывала 100–200 мс задержку кадра (см. drum.js) */
+  html.deck-skip-work #vpnInlinePhone{ visibility:hidden; }
   .main-content{margin:0;padding:0;max-width:none;width:100%;counter-reset:sec}
+  /* Во время перехода main — viewport-окно: его filter blur считается по площади
+     одного экрана, а не всей страницы; трек внутри едет transform'ом. */
+  html.deck-tween .main-content{ position:fixed; left:0; top:0; height:100vh; height:100dvh;
+    width:100%; overflow:hidden; contain:paint; }
   .landing-section{
     position:relative;display:flex;flex-direction:column;justify-content:center;
     width:100%;min-height:100dvh;max-height:100dvh;overflow:hidden;
@@ -459,7 +469,7 @@ html.snap-off{ scroll-snap-type: none; }
     will-change: auto;
   }
 
-  .nav-menu.is-open, .nav-menu.is-open .nav-link, .nav-menu.is-open .nav-link .nav-label, .main-nav:has(.nav-menu.is-open){
+  .nav-menu.is-open, .nav-menu.is-open .nav-link, .nav-menu.is-open .nav-link .nav-label, .main-nav.nav-open{
     -webkit-mask-image: none; mask-image: none;
   }
 
@@ -468,13 +478,13 @@ html.snap-off{ scroll-snap-type: none; }
 /* источник мыльности: transform: scale() на подписи — снимаем полностью */
 
   .main-nav{ transition: background-color .2s ease, box-shadow .2s ease; }
-  .main-nav:has(.nav-menu.is-open){
+  .main-nav.nav-open{
     border-radius: 18px;
   }
 
   .nav-menu.is-open .nav-link:hover .nav-label{ color: #ffffff; }
 
-  .main-nav:has(.nav-menu.is-open){
+  .main-nav.nav-open{
     background: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1035,7 +1045,7 @@ html.snap-off{ scroll-snap-type: none; }
   .nav-link.active .nav-label,
   .nav-menu.is-open .nav-link.active i,
   .nav-menu.is-open .nav-link.active .nav-label{ transform: scale(1.07) !important; }
- .main-nav{ height:220px; }  .main-nav:has(.nav-menu.is-open){ height:528px; } 
+ .main-nav{ height:220px; }  .main-nav.nav-open{ height:528px; }
 
 /* маркеры списков на экране: выравниваем по центру первой строки (em, а не фиксированные px) */
   #tools .tool-pill{ align-items:start; }
@@ -1296,4 +1306,3 @@ html.snap-off{ scroll-snap-type: none; }
 @media screen and (max-width: 1080px){
   .vpn-banner .vpn-expand{ right:8px; bottom:8px; width:30px; height:30px; padding:0; }
 }
-

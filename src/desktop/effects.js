@@ -37,11 +37,17 @@
       var lastTop = secs.length ? secs[secs.length - 1].offsetTop : 0;
       max = Math.max(1, lastTop > 0 ? Math.min(full, lastTop) : full);
     }
+    function render(y) {
+      var p = Math.min(1, Math.max(0, y / max));
+      fill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    }
+    // во время виртуального перехода (drum.js) window.scrollY стоит на месте,
+    // поэтому прогресс-линия получает виртуальную позицию напрямую
+    window.__deckProgress = function (y) { if (mq.matches && typeof y === 'number') render(y); };
     function paint() {
       raf = 0;
       if (!mq.matches) return;
-      var p = Math.min(1, Math.max(0, window.pageYOffset / max));
-      fill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+      render(typeof window.__deckVirtualY === 'number' ? window.__deckVirtualY : window.pageYOffset);
     }
     function schedule() { if (!raf) raf = requestAnimationFrame(paint); }
     window.addEventListener('scroll', schedule, { passive: true });

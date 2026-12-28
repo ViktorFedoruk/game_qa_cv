@@ -563,6 +563,11 @@
         let dustStopped = false;
 
         function isLite() { return root.classList.contains('perf-lite'); }
+        // Слабый GPU-профиль на время перехода замораживает фон (вместе с CSS-анимацией
+        // аврор): слайд трека и так идёт 60 fps, а живой фон отнимал у него кадры.
+        function isBgFrozen() {
+            return root.classList.contains('fx-low') && root.classList.contains('deck-tween');
+        }
 
         // ПЕРФ (замеры runtime): непрерывный rAF-цикл (60 вызовов/с) сам по себе гоняет
         // полный кадр: BeginMainFrame + софт-композит на CPU-композитинге. Поэтому кадры
@@ -581,21 +586,21 @@
         }
 
         function schedule() {
-            if (dustStopped || REDUCED || rafId || timerId || document.hidden) return;
+            if (dustStopped || REDUCED || rafId || timerId || document.hidden || isBgFrozen()) return;
             const elapsed = lastDraw ? performance.now() - lastDraw : 0;
             // −9 мс: таймер срабатывает уже после ближайшего vsync, поэтому rAF добирает
             // следующий кадр (60 Гц → 30 fps в L0 и ≈8.6 fps в lite), а не текущий.
             const wait = Math.max(0, frameInterval() - 9 - elapsed);
             timerId = setTimeout(() => {
                 timerId = null;
-                if (dustStopped || REDUCED || document.hidden) return;
+                if (dustStopped || REDUCED || document.hidden || isBgFrozen()) return;
                 rafId = requestAnimationFrame(loop);
             }, wait);
         }
 
         function loop(t) {
             rafId = null;
-            if (dustStopped || REDUCED) return;
+            if (dustStopped || REDUCED || isBgFrozen()) return;
             const dt = lastT ? Math.min(80, t - lastT) / 16.667 : 1;
             lastT = t;
             lastDraw = t;
@@ -641,10 +646,13 @@
             // под 9 fps, как только на <html> появился/снялся класс perf-lite.
             if ('MutationObserver' in window) {
                 let wasLite = isLite();
+                let wasFrozen = isBgFrozen();
                 new MutationObserver(() => {
                     const nowLite = isLite();
-                    if (nowLite === wasLite) return;
+                    const nowFrozen = isBgFrozen();
+                    if (nowLite === wasLite && nowFrozen === wasFrozen) return;
                     wasLite = nowLite;
+                    wasFrozen = nowFrozen;
                     reschedule();
                 }).observe(root, { attributes: true, attributeFilter: ['class'] });
             }
@@ -2030,7 +2038,11 @@
     // а вся цена — полный композит экрана при прокрутке (поэтому гасим ambient и переход).
     var fx = "";
     try { fx = new URLSearchParams(location.search).get("fx") || ""; } catch (e) {}
-    var fxNone = fx.split(/[,\s+]+/).indexOf("none") >= 0;
+    var fxParts = fx.split(/[,\s+]+/);
+    var fxNone = fxParts.indexOf("none") >= 0;
+    var fxFull = fxParts.indexOf("full") >= 0;
+    // gpu-profile.js уже мог определить слабую карту по renderer и поставить fx-low.
+    var fxLow = root.classList.contains("fx-low");
 
     function enable() {
         root.classList.add("perf-lite");
@@ -2086,6 +2098,11 @@
         if (document.readyState === "complete") enable(); else window.addEventListener("load", enable);
         return;
     }
+
+    // fx-low (слабый GPU по renderer, ?fx=low) — это не полный perf-lite: он сохраняет
+    // reveal/hover и плавный лёгкий переход. Авто-монитор ему не нужен. При ?fx=full
+    // авто-переключение тоже отключено — иначе полный режим нельзя было бы проверить.
+    if (fxLow || fxFull) return;
 
     if (document.readyState !== "loading") start();
     else document.addEventListener("DOMContentLoaded", start);
