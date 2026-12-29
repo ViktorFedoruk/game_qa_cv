@@ -269,7 +269,7 @@ window.__I18N__ = {
       "subtitle": "То, что делаю вне работы: MyVPN и этот сайт.",
       "site": {
         "kicker": "Пет-проект · этот сайт",
-        "title": "Этот сайт и есть моё портфолио",
+        "title": "Интерактивный сайт-портфолио",
         "desc": "Одностраничное портфолио: RU/EN, печатная версия на две страницы A4. Сверстал с нуля, без готовых шаблонов.",
         "role": "Хотел, чтобы сайт не только рассказывал о навыках, но и показывал их: аккуратная вёрстка, читаемые тексты, доступность с клавиатуры. Делал с помощью AI-агентов, а решения и проверка мои.",
         "tag1": "HTML / CSS / JS",
@@ -565,7 +565,7 @@ window.__I18N__ = {
       "subtitle": "What I build outside work: MyVPN and this site.",
       "site": {
         "kicker": "Side project · this site",
-        "title": "This site is my portfolio",
+        "title": "Interactive portfolio website",
         "desc": "A one-page portfolio: RU/EN and a two-page A4 print version. Built from scratch, no templates.",
         "role": "I wanted the site not only to describe my skills but to show them: clean layout, readable copy and keyboard accessibility. Built with AI agents; decisions and checks are mine.",
         "tag1": "HTML / CSS / JS",
