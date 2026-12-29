@@ -1093,10 +1093,10 @@ html.snap-off{ scroll-snap-type: none; }
   /* у активного снимаем блюр: сам градиент мягкий и без фильтра */
   html body .nav-link.active::before{ filter:none; }
 
-  /* ссылки в статистике должны выглядеть ссылками */
-  html body #hero .stat-pill .status-value{ transition:color .18s ease; }
-  html body #hero .stat-pill:hover .status-value{ color:#67e8f9; }
-  html body #hero .stat-pill:hover .stat-label{ color:#c8d2de; }
+  /* hover-цвет — только у ссылочных плашек статистики (оставшаяся плашка опыта — обычный div) */
+  html body #hero a.stat-pill .status-value{ transition:color .18s ease; }
+  html body #hero a.stat-pill:hover .status-value{ color:#67e8f9; }
+  html body #hero a.stat-pill:hover .stat-label{ color:#c8d2de; }
 
   /* бейдж «открыт к предложениям» — в рамках политики минимального кегля */
   html body #hero .hero-badge{ font-size:12.5px; letter-spacing:.14em; }

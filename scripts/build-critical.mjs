@@ -301,7 +301,7 @@ const EARLY_KEYS = [
   'meta.title', 'a11y.skip', 'a11y.nav_label', 'a11y.lang_label', 'a11y.lang_en', 'a11y.lang_ru',
   'nav.title', 'nav.profile', 'nav.advantages', 'nav.work', 'nav.projects', 'nav.skills', 'nav.experience', 'nav.education', 'nav.contacts',
   'a11y.avatar_alt', 'a11y.avatar_open', 'hero.badge', 'hero.title', 'hero.subtitle', 'hero.description',
-  'hero.exp_label', 'hero.projects_label', 'hero.platforms_label', 'hero.cta_work', 'hero.download_pdf', 'contact.location'
+  'hero.exp_label', 'hero.cta_work', 'hero.download_pdf', 'contact.location'
 ];
 function pick(obj, keyPath) { return keyPath.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), obj); }
 function buildEarlyI18n() {

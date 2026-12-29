@@ -74,7 +74,7 @@
     text-decoration: none;
     transition: transform .3s var(--ease), background .3s, border-color .3s;
 }
-.stat-pill:hover {
+a.stat-pill:hover {
     transform: translateY(-2px);
     background: var(--glass-2);
     border-color: var(--line-bright);

@@ -620,10 +620,10 @@
   #hero .status-value{ font-size:clamp(17px, 4.8vw, 20px); }
 }
 
-/* ============ МОБИЛЬНАЯ ВЕРСИЯ: статистика без слипания ============ */
+/* ============ МОБИЛЬНАЯ ВЕРСИЯ: единственная плашка статистики (опыт) ============ */
 @media screen and (max-width:1080px){
   #hero .hero-stats{
-    grid-template-columns:1.45fr .78fr .78fr;
+    grid-template-columns:1fr;
     column-gap:clamp(8px, 2.6vw, 14px);
   }
   #hero .status-value{ letter-spacing:-.015em; }

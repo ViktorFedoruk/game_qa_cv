@@ -37,8 +37,6 @@ window.__I18N__ = {
       "subtitle": "QA Engineer · AI-native Developer",
       "description": "6+ лет тестирую игры и мобильные приложения. Ещё я собираю свои продукты: продумываю архитектуру и этапы, ставлю задачи агентам, а результат проверяю тестами и замерами. Примеры смотрите в разделе «Личные проекты».",
       "exp_label": "Опыт работы",
-      "projects_label": "Проекты",
-      "platforms_label": "Платформы",
       "cta_work": "Смотреть опыт",
       "download_pdf": "Скачать PDF"
     },
@@ -335,8 +333,6 @@ window.__I18N__ = {
       "subtitle": "QA Engineer · AI-native Developer",
       "description": "6+ years in game and mobile QA. I also build my own products: I design the architecture and stages, brief AI agents, and verify the result with tests and measurements. See examples in Personal projects.",
       "exp_label": "Experience",
-      "projects_label": "Projects",
-      "platforms_label": "Platforms",
       "cta_work": "View experience",
       "download_pdf": "Download PDF"
     },
