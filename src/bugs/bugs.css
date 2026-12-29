@@ -84,6 +84,9 @@
     outline-offset: 3px;
     border-radius: 50%;
 }
+.bug-trigger.focus-quiet:focus-visible {
+    outline: none;
+}
 
 /* Карточка сайта кликабельна, пока жук уже вылез (класс ставит bugs.js). */
 #work #siteCard.bugs-ready { cursor: pointer; }
@@ -134,7 +137,7 @@
     z-index: 3003;
     transform-origin: 22px 82px;
     will-change: transform;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .45));
+    filter: none;
 }
 .bug-impact {
     position: fixed;

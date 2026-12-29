@@ -52,13 +52,24 @@ window.BUGS.entry = (function () {
   function setupTrigger() {
     trigger = document.createElement('button');
     trigger.type = 'button';
-    trigger.className = 'bug-trigger bug-shape-antennae';
+    trigger.className = 'bug-trigger bug-shape-antennae bug-trigger-sprite';
     // data-i18n-aria: сайт сам обновит aria-label при смене языка
     trigger.setAttribute('data-i18n-aria', 'bugs.trigger');
+    var tCell = Math.round(26 / 84 * 192 * 100) / 100;
+    var tBgSize = (tCell * 8).toFixed(2) + 'px ' + tCell.toFixed(2) + 'px';
+    var layersHtml = '';
+    for (var ti = 0; ti < 8; ti++) {
+      layersHtml += '<span class="bug-trig-f bug-trig-f' + ti + '" style="background-size:' + tBgSize + ';background-position:' + (-ti * tCell) + 'px 0px"></span>';
+    }
     var legsHtml = '';
     for (var li = 0; li < 6; li++) legsHtml += '<span class="bug-leg"></span>';
     trigger.innerHTML =
       '<span class="bug-inner">' +
+        '<span class="bug-trig-spr" style="width:' + tCell + 'px;height:' + tCell + 'px;margin-left:' + (-tCell / 2) + 'px;margin-top:' + (-tCell / 2) + 'px">' +
+          '<span class="bug-trig-rot">' +
+            '<span class="bug-trig-spr-s"><span class="bug-trig-spr-b">' + layersHtml + '</span></span>' +
+          '</span>' +
+        '</span>' +
         '<span class="bug-legs">' + legsHtml + '</span>' +
         '<span class="bug-body">' +
           '<span class="bug-shell"></span>' +
@@ -69,6 +80,7 @@ window.BUGS.entry = (function () {
           '<span class="bug-antennae"><span></span><span></span></span>' +
         '</span>' +
       '</span>';
+    trig.rotEl = trigger.querySelector('.bug-trig-rot');
     trigger.addEventListener('click', startGame); // <button> нативно ловит Enter/Space → click
     // Триггер живёт внутри карточки сайта: жук ходит по её верхнему ребру.
     siteCard.appendChild(trigger);
@@ -91,20 +103,45 @@ window.BUGS.entry = (function () {
       trigger.setAttribute('aria-label', window.BUGS.i18n.t('bugs.trigger', 'Secret bug: open the “Bugs in the Portfolio” game'));
       trigger.classList.add('show');
       siteCard.classList.add('bugs-ready');
+      initTriggerArrival();
       placeTrigger();
       startTriggerAnim();
       if (returnFocusOnShow) {
         returnFocusOnShow = false;
         // visibility переключается вместе с классом .show: фокусируем после пересчёта стилей
         setTimeout(function () {
-          if (trigger && trigger.classList.contains('show')) trigger.focus({ preventScroll: true });
+          if (trigger && trigger.classList.contains('show')) {
+            focusTriggerQuiet(trigger);
+            trigger.focus({ preventScroll: true });
+          }
         }, 30);
       }
     }
   }
 
+  // Возврат фокуса после Esc без кольца :focus-visible до следующего ввода/blur.
+  function focusTriggerQuiet(el) {
+    if (!el) return;
+    if (el._clearQuietFocus) el._clearQuietFocus();
+    el.classList.add('focus-quiet');
+    var onInput = function () { cleanup(); };
+    var cleanup = function () {
+      el.removeEventListener('blur', cleanup);
+      window.removeEventListener('keydown', onInput, true);
+      window.removeEventListener('pointerdown', onInput, true);
+      el.classList.remove('focus-quiet');
+      if (el._clearQuietFocus === cleanup) el._clearQuietFocus = null;
+    };
+    el._clearQuietFocus = cleanup;
+    el.addEventListener('blur', cleanup);
+    window.addEventListener('keydown', onInput, true);
+    window.addEventListener('pointerdown', onInput, true);
+  }
+  window.BUGS.quietFocus = focusTriggerQuiet;
+
   function hideTrigger() {
     if (trigger) {
+      if (trigger._clearQuietFocus) trigger._clearQuietFocus();
       trigger.classList.remove('show');
       stopTriggerAnim();
     }
@@ -124,7 +161,25 @@ window.BUGS.entry = (function () {
     dir: 1,                  // 1: слева направо, -1: обратно
     squatting: false,
     squatTimer: 0,
-    squatCooldown: 5
+    squatCooldown: 5,
+    phase: 'idle',           // idle | fly | land | walk
+    flyT: 0,
+    flyDur: 1.55,
+    landTimer: 0,
+    landX: 0,
+    landY: 0,
+    startX: 0,
+    startY: 0,
+    endX: 0,
+    endY: 0,
+    ctrlX: 0,
+    ctrlY: 0,
+    flyX: 0,
+    flyY: 0,
+    angle: 0,
+    _rotTf: '',
+    _cls: '',
+    rotEl: null
   };
 
   function triggerPath() {
@@ -136,10 +191,90 @@ window.BUGS.entry = (function () {
     return { left: left, top: top, maxX: Math.max(1, right - left) };
   }
 
-  // Голова всегда смотрит вверх, поэтому по сторонам жук не разворачивается.
+  function syncTrigClasses() {
+    if (!trigger) return;
+    var fly = trig.phase === 'fly';
+    var land = trig.phase === 'land';
+    var walk = trig.phase === 'walk';
+    var key = (fly ? 'F' : '') + (land ? 'L' : '') + (walk ? 'W' : '');
+    if (trig._cls === key) return;
+    trig._cls = key;
+    trigger.classList.toggle('trig-fly', fly);
+    trigger.classList.toggle('is-landing', land);
+    trigger.classList.toggle('trig-walk', walk);
+  }
+
+  function writeTrigRotation(deg) {
+    if (!trig.rotEl) return;
+    var tf = 'rotate(' + deg + 'deg)';
+    if (trig._rotTf !== tf) { trig._rotTf = tf; trig.rotEl.style.transform = tf; }
+  }
+
+  function stepTrigAngle(targetAngle, dt) {
+    var d = ((targetAngle - trig.angle + 540) % 360 + 360) % 360 - 180;
+    trig.angle += d * Math.min(1, dt * (trig.phase === 'fly' ? 14 : 12));
+    trig.angle = ((trig.angle + 180) % 360 + 360) % 360 - 180;
+    writeTrigRotation(Math.round(trig.angle * 2) / 2);
+  }
+
+  function bezierTangentAngle(s) {
+    var om = 1 - s;
+    var dx = 2 * om * (trig.ctrlX - trig.startX) + 2 * s * (trig.endX - trig.ctrlX);
+    var dy = 2 * om * (trig.ctrlY - trig.startY) + 2 * s * (trig.endY - trig.ctrlY);
+    return Math.atan2(dx, -dy) * 180 / Math.PI;
+  }
+
+  function initTriggerArrival() {
+    if (!trigger || !siteCard) return;
+    var g = triggerPath();
+    trig.squatting = false;
+    trig.squatTimer = 0;
+    trig.squatCooldown = 4 + Math.random() * 4;
+    trig.landTimer = 0;
+    trig.flyT = 0;
+    trig._cls = '';
+    trig._rotTf = '';
+    trigger.classList.remove('is-squatting', 'trig-fly', 'is-landing', 'trig-walk');
+
+    if (REDUCED) {
+      trig.phase = 'walk';
+      trig.x = Math.round(g.maxX * 0.25);
+      trig.dir = trig.x < g.maxX * 0.5 ? 1 : -1;
+      trig.angle = trig.dir > 0 ? 90 : -90;
+      writeTrigRotation(Math.round(trig.angle * 2) / 2);
+      syncTrigClasses();
+      return;
+    }
+
+    trig.phase = 'fly';
+    trig.flyDur = isLite() ? 1.1 : 1.55;
+    trig.landX = Math.round(g.maxX * (0.2 + Math.random() * 0.32));
+    trig.dir = trig.landX < g.maxX * 0.5 ? 1 : -1;
+    var cr = siteCard.getBoundingClientRect();
+    var fromRight = Math.random() < 0.5;
+    trig.startX = fromRight ? (window.innerWidth + 100) - cr.left : (-100) - cr.left;
+    trig.startY = (-120) - cr.top;
+    trig.endX = g.left + trig.landX;
+    trig.endY = g.top;
+    trig.landY = trig.endY;
+    trig.ctrlX = (trig.startX + trig.endX) * 0.5;
+    trig.ctrlY = Math.min(trig.startY, trig.endY) - 150;
+    trig.flyX = trig.startX;
+    trig.flyY = trig.startY;
+    trig.angle = bezierTangentAngle(0);
+    writeTrigRotation(Math.round(trig.angle * 2) / 2);
+    syncTrigClasses();
+  }
+
   function placeTrigger() {
     if (!trigger) return;
+    if (trig.phase === 'fly') {
+      trigger.style.transform =
+        'translate(' + trig.flyX.toFixed(1) + 'px,' + trig.flyY.toFixed(1) + 'px)';
+      return;
+    }
     var g = triggerPath();
+    if (trig.x < 0) trig.x = 0;
     if (trig.x > g.maxX) trig.x = g.maxX;
     trigger.style.transform =
       'translate(' + (g.left + trig.x).toFixed(1) + 'px,' + g.top.toFixed(1) + 'px)';
@@ -171,8 +306,15 @@ window.BUGS.entry = (function () {
     trig.squatting = false;
     trig.squatTimer = 0;
     trig.squatCooldown = 5;
+    trig.phase = 'idle';
+    trig.flyT = 0;
+    trig.landTimer = 0;
+    trig.angle = 0;
+    trig._rotTf = '';
+    trig._cls = '';
+    if (trig.rotEl) trig.rotEl.style.transform = '';
     if (trigger) {
-      trigger.classList.remove('is-squatting');
+      trigger.classList.remove('is-squatting', 'trig-fly', 'is-landing', 'trig-walk');
       trigger.style.transform = '';
     }
   }
@@ -203,6 +345,42 @@ window.BUGS.entry = (function () {
   function updateTrigger(dt) {
     if (!trigger) return;
 
+    if (trig.phase === 'fly') {
+      trig.flyT += dt;
+      var u = Math.min(1, trig.flyT / trig.flyDur);
+      var s = 1 - Math.pow(1 - u, 1.35);
+      var om = 1 - s;
+      trig.flyX = om * om * trig.startX + 2 * om * s * trig.ctrlX + s * s * trig.endX;
+      trig.flyY = om * om * trig.startY + 2 * om * s * trig.ctrlY + s * s * trig.endY;
+      var flyAngle = bezierTangentAngle(s);
+      if (u >= 1) {
+        trig.phase = 'land';
+        trig.landTimer = 0.22;
+        trig.x = trig.landX;
+        trig.flyX = trig.endX;
+        trig.flyY = trig.endY;
+        placeTrigger();
+        syncTrigClasses();
+        if (!REDUCED) stepTrigAngle(flyAngle, dt);
+        return;
+      }
+      placeTrigger();
+      if (!REDUCED) stepTrigAngle(flyAngle, dt);
+      return;
+    }
+
+    if (trig.phase === 'land') {
+      trig.landTimer -= dt;
+      if (trig.landTimer <= 0) {
+        trig.phase = 'walk';
+        trig.squatCooldown = 4 + Math.random() * 4;
+        syncTrigClasses();
+      }
+      placeTrigger();
+      if (!REDUCED) stepTrigAngle(trig.dir > 0 ? 90 : -90, dt);
+      return;
+    }
+
     if (trig.squatting) {
       // приседание: стоим на месте, тело и ножки анимирует CSS-класс
       trig.squatTimer -= dt;
@@ -227,6 +405,7 @@ window.BUGS.entry = (function () {
     }
 
     placeTrigger();
+    if (!REDUCED) stepTrigAngle(trig.squatting ? trig.dir * 50 : (trig.dir > 0 ? 90 : -90), dt);
   }
 
   /* ---------- ввод / наблюдатели ---------- */

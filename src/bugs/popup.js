@@ -135,7 +135,10 @@ window.BUGS.popup = (function () {
       else document.body.style.removeProperty('overflow');
       savedBodyOverflow = null;
     }
-    if (lastFocus && lastFocus.focus && !silent) lastFocus.focus();
+    if (lastFocus && lastFocus.focus && !silent) {
+      if (lastFocus.classList && lastFocus.classList.contains('bug-trigger') && window.BUGS.quietFocus) window.BUGS.quietFocus(lastFocus);
+      lastFocus.focus();
+    }
     if (!silent && opts && opts.onDone) opts.onDone();
   }
 

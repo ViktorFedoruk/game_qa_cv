@@ -197,6 +197,22 @@ test('пасхалка в fx-low: композитные эффекты блок
   assert.match(css, /html\.fx-low \.bug-screenflash \{ animation: none !important; \}/);
 });
 
+test('мухобойка: графитовая сетка без постоянной тени, дуги только при зарядке', () => {
+  const ov = read('src/bugs/overlay.js');
+  assert.match(ov, /<g class=\\"bug-swatter-arc\\"/);
+  assert.doesNotMatch(ov, /id=\\"swatArcGlow\\"/);
+
+  const base = read('src/bugs/bugs.css');
+  assert.match(base, /\.bug-swatter \{[^}]*filter: none;/);
+
+  const css = read('src/bugs/bugs-visual-refresh.css');
+  assert.match(css, /\.bug-swatter \.bug-swatter-arc \{[^}]*opacity: 0;/);
+  assert.match(css, /html:not\(\.perf-lite\):not\(\.fx-low\) \.bug-swatter\.is-charging \.bug-swatter-arc \{[^}]*animation: bug-swatter-arc/);
+  assert.match(css, /@keyframes bug-swatter-arc \{\s*from \{ opacity: 0; \}\s*to \{ opacity: \.9; \}\s*\}/);
+  assert.match(css, /html\.fx-low \.bug-swatter\.is-charging:not\(\.is-denied\) \{ filter: none !important; \}/);
+  assert.match(css, /html\.perf-lite \.bug-swatter \.bug-swatter-arc,[\s\S]*?html\.fx-low \.bug-swatter \.bug-swatter-arc \{[^}]*animation: none !important;[^}]*opacity: 0 !important;/);
+});
+
 test('переход разделов: виртуальный скролл, viewport-блюр и WAAPI', () => {
   const drum = read('src/desktop/drum.js');
   assert.match(drum, /var deckTrack = document\.getElementById\('deckTrack'\)/);

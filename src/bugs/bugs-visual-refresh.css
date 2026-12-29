@@ -1103,6 +1103,7 @@ body.bugs-intro .bug-intro-back:disabled { cursor: default !important; }
 /* v67: электрическая мухобойка. LED на рукояти — единственный индикатор заряда;
    плавающей плашки нет. Свечение и анимации — только декоративные. */
 .bug-swatter svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bug-swatter .bug-swatter-arc { opacity: 0; }
 .bug-swatter .bug-led-bezel { fill: #0b141e; stroke: #3a5169; stroke-width: .7; }
 .bug-swatter .bug-led-core { fill: #132334; }
 .bug-swatter .bug-led-glow { fill: #fbbf24; opacity: 0; }
@@ -1152,6 +1153,15 @@ body.bugs-intro .bug-intro-back:disabled { cursor: default !important; }
 @keyframes bug-swatter-charge {
     from { filter: drop-shadow(0 0 1px rgba(56, 189, 248, .35)); }
     to { filter: drop-shadow(0 0 6px rgba(56, 189, 248, .95)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.perf-lite):not(.fx-low) .bug-swatter.is-charging .bug-swatter-arc {
+        animation: bug-swatter-arc .72s ease-in-out infinite alternate;
+    }
+}
+@keyframes bug-swatter-arc {
+    from { opacity: 0; }
+    to { opacity: .9; }
 }
 @media (prefers-reduced-motion: reduce) {
     .bug-swatter.is-charging, .bug-swatter.is-charging svg,
@@ -1352,6 +1362,12 @@ html.fx-low .bug-shock.bug-shock--lite path:nth-child(2n) {
     100% { transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0) scale(1.35) rotate(6deg); opacity: 0; }
 }
 
+html.fx-low .bug-swatter.is-charging:not(.is-denied) { filter: none !important; }
+html.perf-lite .bug-swatter .bug-swatter-arc,
+html.fx-low .bug-swatter .bug-swatter-arc {
+    animation: none !important;
+    opacity: 0 !important;
+}
 html.fx-low .bug-swatter.is-charging svg,
 html.fx-low .bug-swatter.is-denied svg,
 html.fx-low .bug-swatter.is-denied .bug-led-core,
@@ -1369,3 +1385,299 @@ html.fx-low .bug-layer .bug.is-boss-clone {
 }
 html.fx-low .bug-layer .bug.is-split-half { filter: none !important; }
 html.fx-low .bug-screenflash { animation: none !important; }
+
+/* ==========================================================================
+   3D-спрайты из атласа bugs-beetles-sheet.webp (14 колонок × 10 строк:
+   idle + 12 walk-фаз + special; полётный атлас отдельно 4×4).
+   Размеры, фиксированные background-size/position каждого кадра задаёт JS один раз
+   при создании слоя; в цикле меняются только transform (поворот) и opacity кадров.
+   ========================================================================== */
+.bug-spr-rot,
+.bug-spr-body,
+.bug-spr-flight {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 50%;
+}
+.bug-spr-rot { transform: rotate(0deg); }
+.bug-spr-body { transform: scale(1, 1); }
+.bug-spr-frame {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background-image: url("../../assets/bugs-beetles-sheet.webp");
+    background-repeat: no-repeat;
+    pointer-events: none;
+}
+
+/* .bug-inner: без мирроринга scaleX(--facing) и без фильтров света, но с прежним transition filter .25s */
+html body .bug-layer .bug.bug-sprite-mode { filter: none !important; }
+html body .bug-layer .bug.bug-sprite-mode.is-boss-clone { filter: none !important; }
+html body .bug-layer .bug.bug-sprite-mode.is-split-half { filter: none !important; }
+html body .bug-layer .bug.bug-sprite-mode.bug-boss { filter: none !important; }
+html body .bug-layer .bug.bug-sprite-mode::before { filter: none !important; }
+html body .bug-layer .bug.bug-sprite-mode:not(.is-sleeping)::before { content: none; }
+
+html .bug-layer .bug.bug-sprite-mode .bug-inner,
+html .bug-layer .bug.bug-sprite-mode.is-moving .bug-inner,
+html .bug-layer .bug.bug-sprite-mode.is-crouching .bug-inner,
+html .bug-layer .bug.bug-sprite-mode.is-blocked .bug-inner,
+html.perf-lite .bug-layer .bug.bug-sprite-mode.is-moving .bug-inner,
+html.perf-lite .bug-layer .bug.bug-sprite-mode.is-crouching .bug-inner,
+html.fx-low .bug-layer .bug.bug-sprite-mode.is-moving .bug-inner,
+html.fx-low .bug-layer .bug.bug-sprite-mode.is-crouching .bug-inner {
+    animation: none !important;
+    transform: none;
+    filter: none;
+}
+
+/* Кадры: статичный базовый вид (также для fx-low, perf-lite, reduced-motion) */
+.bug-layer .bug.bug-sprite-mode .bug-spr-idle { opacity: 1; }
+.bug-layer .bug.bug-sprite-mode .bug-spr-walk,
+.bug-layer .bug.bug-sprite-mode .bug-spr-special { opacity: 0; animation: none; }
+
+/* Ход без спецсостояний: в fx-low до старта JS виден CSS-фолбэк walk1, а во время работы игры
+   overlay.place() выбирает один из 6 ключевых walk-кадров (колонки 1,3,5,7,9,11) по фазе пути
+   через inline opacity!important (в полном профиле — один из 12). В perf-lite и при
+   reduced-motion походка полностью статична — остаётся walk1. */
+.bug-layer .bug.bug-sprite-mode.is-moving:not(.is-sleeping):not(.is-crouching):not(.is-splitting):not(.is-replicating):not(.bug-spr-special-on):not(.is-flying) .bug-spr-idle { opacity: 0; }
+.bug-layer .bug.bug-sprite-mode.is-moving:not(.is-sleeping):not(.is-crouching):not(.is-splitting):not(.is-replicating):not(.bug-spr-special-on):not(.is-flying) .bug-spr-walk1 { opacity: 1; }
+
+/* Только 6 ключевых walk-слоёв у движущихся жуков в чистом fx-low продвигаются композитором,
+   чтобы переключение inline opacity не перерисовывало атлас; у стоящих жуков will-change снят. */
+html.fx-low:not(.perf-lite) .bug-layer .bug.bug-sprite-mode.is-moving .bug-spr-walk1,
+html.fx-low:not(.perf-lite) .bug-layer .bug.bug-sprite-mode.is-moving .bug-spr-walk3,
+html.fx-low:not(.perf-lite) .bug-layer .bug.bug-sprite-mode.is-moving .bug-spr-walk5,
+html.fx-low:not(.perf-lite) .bug-layer .bug.bug-sprite-mode.is-moving .bug-spr-walk7,
+html.fx-low:not(.perf-lite) .bug-layer .bug.bug-sprite-mode.is-moving .bug-spr-walk9,
+html.fx-low:not(.perf-lite) .bug-layer .bug.bug-sprite-mode.is-moving .bug-spr-walk11 {
+    will-change: opacity;
+}
+
+.bug-layer .bug.bug-sprite-mode.is-sleeping .bug-spr-idle,
+.bug-layer .bug.bug-sprite-mode.is-sleeping .bug-spr-walk,
+.bug-layer .bug.bug-sprite-mode.is-crouching .bug-spr-idle,
+.bug-layer .bug.bug-sprite-mode.is-crouching .bug-spr-walk,
+.bug-layer .bug.bug-sprite-mode.is-splitting .bug-spr-idle,
+.bug-layer .bug.bug-sprite-mode.is-splitting .bug-spr-walk,
+.bug-layer .bug.bug-sprite-mode.is-replicating .bug-spr-idle,
+.bug-layer .bug.bug-sprite-mode.is-replicating .bug-spr-walk,
+.bug-layer .bug.bug-sprite-mode.bug-spr-special-on .bug-spr-idle,
+.bug-layer .bug.bug-sprite-mode.bug-spr-special-on .bug-spr-walk {
+    opacity: 0 !important;
+    animation: none !important;
+}
+.bug-layer .bug.bug-sprite-mode.is-sleeping .bug-spr-special,
+.bug-layer .bug.bug-sprite-mode.is-crouching .bug-spr-special,
+.bug-layer .bug.bug-sprite-mode.is-splitting .bug-spr-special,
+.bug-layer .bug.bug-sprite-mode.is-replicating .bug-spr-special,
+.bug-layer .bug.bug-sprite-mode.bug-spr-special-on .bug-spr-special {
+    opacity: 1 !important;
+    animation: none !important;
+}
+
+/* В полном профиле один активный кадр из 12 походок выбирается в overlay.place() по накопленной
+   фазе пути (фаза += фактический путь / длина шага) через inline opacity!important (1 или 0,
+   без полупрозрачных слоёв), CSS-анимации у walk-слоёв всегда none — нет рассинхрона с корпусом,
+   мерцания от наложения кадров и сброса цикла на паузах. */
+/* Дрожь спрайта перед разделением duplicate: только .bug-spr-body (не трогаем rotate на .bug-spr-rot) */
+@keyframes bug-spr-split-shiver {
+    0%, 100% { transform: translate(-1.5px, -0.8px); }
+    25% { transform: translate(1.5px, 0.8px); }
+    50% { transform: translate(-1.5px, 0.8px); }
+    75% { transform: translate(1.5px, -0.8px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.perf-lite):not(.fx-low) .bug-layer .bug.bug-sprite-mode.is-splitting .bug-spr-body {
+        animation: bug-spr-split-shiver .12s linear infinite;
+    }
+}
+html.perf-lite .bug-layer .bug.bug-sprite-mode.is-splitting .bug-spr-body,
+html.fx-low .bug-layer .bug.bug-sprite-mode.is-splitting .bug-spr-body {
+    animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bug-layer .bug.bug-sprite-mode.is-splitting .bug-spr-body { animation: none !important; }
+}
+
+html.perf-lite .bug-layer .bug-sprite-mode .bug-spr-frame,
+html.fx-low .bug-layer .bug-sprite-mode .bug-spr-frame {
+    animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bug-layer .bug-sprite-mode .bug-spr-frame { animation: none !important; }
+    .bug-layer .bug-sprite-mode .bug-spr-body { transform: none !important; }
+}
+
+/* Полётный атлас (4 колонки × 4 строки) и мах крыльями через opacity 4 статичных слоёв */
+.bug-layer .bug-sprite-mode .bug-spr-flight {
+    opacity: 0;
+    pointer-events: none;
+}
+.bug-layer .bug-sprite-mode .bug-spr-fly {
+    opacity: 0;
+    animation: none;
+}
+.bug-layer .bug-spr-flight > .bug-spr-frame {
+    background-image: url("../../assets/bugs-flight-sheet.webp");
+}
+.bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-flight { opacity: 1; }
+html.fx-low .bug-layer .bug-spr-flight,
+html.perf-lite .bug-layer .bug-spr-flight { opacity: 0 !important; }
+.bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-body {
+    transform: none !important;
+}
+.bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-body > .bug-spr-frame {
+    opacity: 0 !important;
+    animation: none !important;
+}
+
+@keyframes bug-spr-flap {
+    0% { opacity: 1; }
+    24.9% { opacity: 1; }
+    25% { opacity: 0; }
+    100% { opacity: 0; }
+}
+
+/* Вне полёта animation:none из базового правила; в lite/reduced ниже animation:none !important */
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.perf-lite):not(.fx-low) .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly {
+        animation: bug-spr-flap .18s steps(1, end) infinite;
+    }
+    html:not(.perf-lite):not(.fx-low) .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly0 { animation-delay: 0s; }
+    html:not(.perf-lite):not(.fx-low) .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly1 { animation-delay: -.135s; }
+    html:not(.perf-lite):not(.fx-low) .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly2 { animation-delay: -.09s; }
+    html:not(.perf-lite):not(.fx-low) .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly3 { animation-delay: -.045s; }
+}
+/* Статичный полётный кадр (fly1 = колонка 1) по умолчанию в .is-flying; в полном профиле выше переопределяется анимацией */
+.bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly1 { opacity: 1; }
+
+html.perf-lite .bug-layer .bug.bug-sprite-mode .bug-spr-fly,
+html.fx-low .bug-layer .bug.bug-sprite-mode .bug-spr-fly {
+    animation: none !important;
+}
+html.perf-lite .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly,
+html.fx-low .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly {
+    animation: none !important;
+    opacity: 0;
+}
+html.perf-lite .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly1,
+html.fx-low .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly1 {
+    opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bug-layer .bug.bug-sprite-mode .bug-spr-fly { animation: none !important; }
+    .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly { opacity: 0; }
+    .bug-layer .bug.bug-sprite-mode.is-flying .bug-spr-fly1 { opacity: 1; }
+}
+
+/* Триггер — янтарно-золотой жук assets/bugs-trigger-beetle.webp (8 колонок × 1 строка) */
+html .bug-trigger.bug-trigger-sprite .bug-trig-spr { display: none; }
+.bug-trig-spr {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    pointer-events: none;
+}
+.bug-trig-rot {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    pointer-events: none;
+}
+.bug-trig-spr-s,
+.bug-trig-spr-b {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+}
+.bug-trig-spr-b { animation: none; }
+.bug-trig-f {
+    position: absolute;
+    inset: 0;
+    background-image: url("../../assets/bugs-trigger-beetle.webp");
+    background-repeat: no-repeat;
+    opacity: 0;
+    animation: none;
+    pointer-events: none;
+}
+.bug-trigger.bug-trigger-sprite .bug-trig-f { opacity: 0; animation: none; }
+.bug-trigger.bug-trigger-sprite .bug-trig-f0 { opacity: 1; }
+.bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f,
+.bug-trigger.bug-trigger-sprite.is-landing .bug-trig-f,
+.bug-trigger.bug-trigger-sprite.trig-walk .bug-trig-f,
+.bug-trigger.bug-trigger-sprite.is-squatting .bug-trig-f {
+    opacity: 0;
+    animation: none;
+}
+.bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f4 { opacity: 1; }
+.bug-trigger.bug-trigger-sprite.is-landing .bug-trig-f3,
+.bug-trigger.bug-trigger-sprite.is-squatting .bug-trig-f3 { opacity: 1; }
+.bug-trigger.bug-trigger-sprite.trig-walk:not(.is-squatting) .bug-trig-f1 { opacity: 1; }
+
+@keyframes bug-trig-flap {
+    0% { opacity: 1; }
+    24.9% { opacity: 1; }
+    25% { opacity: 0; }
+    100% { opacity: 0; }
+}
+@keyframes bug-trig-walk-a {
+    0% { opacity: 1; }
+    50% { opacity: 0; }
+    100% { opacity: 0; }
+}
+@keyframes bug-trig-walk-b {
+    0% { opacity: 0; }
+    50% { opacity: 1; }
+    100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f4,
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f5,
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f6,
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f7 {
+        animation: bug-trig-flap .18s steps(1, end) infinite;
+    }
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f4 { animation-delay: 0s; }
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f5 { animation-delay: -.135s; }
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f6 { animation-delay: -.09s; }
+    html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f7 { animation-delay: -.045s; }
+
+    .bug-trigger.bug-trigger-sprite.trig-walk:not(.is-squatting) .bug-trig-f1 {
+        animation: bug-trig-walk-a .24s steps(1, end) infinite;
+    }
+    .bug-trigger.bug-trigger-sprite.trig-walk:not(.is-squatting) .bug-trig-f2 {
+        animation: bug-trig-walk-b .24s steps(1, end) infinite;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bug-trigger.bug-trigger-sprite .bug-trig-f,
+    .bug-trigger.is-squatting .bug-trig-spr-s { animation: none !important; }
+}
+
+@keyframes bug-trig-squat-spr {
+    0%, 100% { transform: translateY(0) scaleY(1); }
+    8%, 20% { transform: translateY(2px) scaleY(.86); }
+    30% { transform: translateY(0) scaleY(1); }
+    40%, 52% { transform: translateY(3px) scaleY(.82); }
+    62% { transform: translateY(0) scaleY(1); }
+    72%, 84% { transform: translateY(2px) scaleY(.87); }
+    94% { transform: translateY(0) scaleY(1); }
+}
+.bug-trigger.is-squatting .bug-trig-spr-s { animation: bug-trig-squat-spr 2.2s ease-in-out; }
+.bug-trigger.is-squatting .bug-trig-spr-b { animation-play-state: paused; }
+.bug-trigger.bug-trigger-sprite,
+html.bugs-trigger-sprite-ready .bug-trigger.bug-trigger-sprite,
+html.fx-low .bug-trigger.bug-trigger-sprite,
+html.perf-lite .bug-trigger.bug-trigger-sprite {
+    filter: none;
+}
+html.bugs-trigger-sprite-ready .bug-trigger.bug-trigger-sprite .bug-legs,
+html.bugs-trigger-sprite-ready .bug-trigger.bug-trigger-sprite .bug-body {
+    display: none !important;
+}
+html.bugs-trigger-sprite-ready .bug-trigger.bug-trigger-sprite .bug-trig-spr { display: block; }

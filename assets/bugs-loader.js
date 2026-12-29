@@ -51,6 +51,54 @@
   var preloadEntries = PRELOAD_IMAGES.map(function (href) { return { href: href, status: 'idle', promise: null }; });
   var preloadAll = null;
   var preloadKeep = [];
+  var SPRITE_ATLAS_HREF = 'assets/bugs-beetles-sheet.webp';
+  var FLIGHT_ATLAS_HREF = 'assets/bugs-flight-sheet.webp';
+  var TRIGGER_SPRITE_HREF = 'assets/bugs-trigger-beetle.webp';
+  var spriteAtlasPromise = null;
+  var spriteImagePromises = {};
+
+  function loadSpriteImage(href) {
+    if (spriteImagePromises[href]) return spriteImagePromises[href];
+    spriteImagePromises[href] = new Promise(function (resolve) {
+      var img = new Image();
+      img.decoding = 'async';
+      var settled = false;
+      function done(ok) {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      }
+      img.onload = function () {
+        if (img.decode) img.decode().then(function () { done(true); }, function () { done(true); });
+        else done(true);
+      };
+      img.onerror = function () { done(false); };
+      img.src = href;
+      preloadKeep.push(img);
+    }).catch(function () { return false; });
+    return spriteImagePromises[href];
+  }
+
+  function startSpriteAtlas() {
+    if (spriteAtlasPromise) return spriteAtlasPromise;
+    var mainP = loadSpriteImage(SPRITE_ATLAS_HREF);
+    var flightP = loadSpriteImage(FLIGHT_ATLAS_HREF);
+    loadSpriteImage(TRIGGER_SPRITE_HREF).then(function (ok) {
+      if (ok) {
+        window.BUGS_TRIGGER_SPRITE_READY = true;
+        try { document.documentElement.classList.add('bugs-trigger-sprite-ready'); } catch (e) {}
+      }
+    }, function () {});
+    spriteAtlasPromise = Promise.all([mainP, flightP]).then(function (results) {
+      var ok = !!(results[0] && results[1]);
+      if (ok) {
+        window.BUGS_SPRITE_ATLAS_READY = true;
+        try { document.documentElement.classList.add('bugs-sprite-atlas-ready'); } catch (e) {}
+      }
+      return ok;
+    }, function () { return false; });
+    return spriteAtlasPromise;
+  }
 
   function startPreload(entry) {
     if (entry.promise) return entry.promise;
@@ -78,8 +126,8 @@
     if (preloadAll) return preloadAll;
     preloadState.state = 'loading';
     if (!preloadState.startedAt) preloadState.startedAt = Math.round(performance.now());
-    preloadAll = Promise.all(preloadEntries.map(startPreload)).then(function (results) {
-      return { ok: results.every(Boolean), loaded: preloadState.loaded, failed: preloadState.failed };
+    preloadAll = Promise.all([Promise.all(preloadEntries.map(startPreload)), startSpriteAtlas()]).then(function (results) {
+      return { ok: results[0].every(Boolean), loaded: preloadState.loaded, failed: preloadState.failed };
     });
     return preloadAll;
   }
@@ -91,10 +139,11 @@
       if (preloadState.state === 'idle') preloadState.state = 'skipped';
       return Promise.resolve({ ok: false, skipped: true });
     }
+    startSpriteAtlas();
     return ensureGameImages();
   }
 
-  window.BUGS_ASSETS = { images: PRELOAD_IMAGES.slice(), entries: preloadEntries, state: preloadState, preload: preloadGameImages, ensureReady: ensureGameImages };
+  window.BUGS_ASSETS = { images: PRELOAD_IMAGES.slice(), entries: preloadEntries, state: preloadState, preload: preloadGameImages, ensureReady: ensureGameImages, spriteReady: function () { return window.BUGS_SPRITE_ATLAS_READY === true; }, triggerSpriteReady: function () { return window.BUGS_TRIGGER_SPRITE_READY === true; } };
 
   if (window.__BUGS_LOADED__) { state.state = 'loaded'; return; }
 

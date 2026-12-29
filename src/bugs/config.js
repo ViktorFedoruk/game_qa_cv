@@ -17,10 +17,11 @@ window.BUGS.config = {
     { id: 'decoy',     severity: 'major',    color: '#14B8A6', size: 1.0, shape: 'legs',     behavior: 'decoy' },
     { id: 'boss',      severity: 'critical', color: '#EF4444', size: 1.4, shape: 'horns',    behavior: 'boss' }
   ],
-  // Спавненные «дети» (визуально как tiny; nameKey задаёт имя из bugs.names.*):
+  // Спавненные «дети» (id/nameKey прежние для логики и i18n, облик задаёт spriteId):
   spawned: {
-    half:  { id: 'tiny', nameKey: 'half',  severity: 'minor', color: '#3B82F6', size: 0.9, shape: 'antennae', behavior: 'idle' },
-    extra: { id: 'tiny', nameKey: 'extra', severity: 'minor', color: '#3B82F6', size: 0.9, shape: 'antennae', behavior: 'idle' },
+    // половинки божьей коровки: облик и цвет duplicate, size 0.9 (чуть меньше родителя)
+    half:  { id: 'tiny', spriteId: 'duplicate', nameKey: 'half',  severity: 'minor', color: '#F472B6', size: 0.9, shape: 'antennae', behavior: 'idle' },
+    extra: { id: 'tiny', spriteId: 'decoy',     nameKey: 'extra', severity: 'minor', color: '#14B8A6', size: 0.9, shape: 'antennae', behavior: 'idle' },
     // v45: клон настоящего босса. Тот же силуэт, цвет и размер (масштаб — как у оригинала),
     // но своё поведение bossClone: гибнет с одного удара и не трогает HP босса.
     clone: { id: 'bossClone', nameKey: 'boss', severity: 'critical', color: '#EF4444', size: 1.4, shape: 'horns', behavior: 'bossClone' }

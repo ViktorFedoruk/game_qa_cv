@@ -11,10 +11,24 @@ window.BUGS.overlay = (function () {
   // цикла логики выбирается в bugs.js (60 Гц для fx-low, ~30 Гц только для perf-lite).
   function isLite() { return document.documentElement.classList.contains('perf-lite') || document.documentElement.classList.contains('fx-low'); }
   function isFxLow() { var c = document.documentElement.classList; return c.contains('fx-low') && !c.contains('perf-lite'); }
+  function gaitLiteBlocked() { return document.documentElement.classList.contains('perf-lite'); }
   // v68: все жуки и боссы увеличены ещё на 35% относительно v37 (1.2 → 1.62).
   // От BUG_SCALE растут размер, хитбоксы, aim assist и дистанция между жуками.
   var BUG_SCALE = 1.62;
   var BASE = 30 * BUG_SCALE;  // 48.6px — базовый размер жука
+  var SPR_ROW = { cosmetic: 0, tiny: 1, jumper: 2, sleeper: 3, racer: 4, flaky: 5, duplicate: 6, sly: 7, decoy: 8, boss: 9, bossClone: 9 };
+  var SPR_FLIGHT_ROW = { jumper: 0, sleeper: 1, flaky: 2, boss: 3, bossClone: 3 };
+  var SPR_BODY_PX = { cosmetic: 68, tiny: 87, jumper: 70, sleeper: 92, racer: 56, flaky: 72, duplicate: 94, sly: 50, decoy: 108, boss: 74 };
+  var SPR_COLS = 14, SPR_ROWS = 10, SPR_CELL = 192, SPR_WALK_COUNT = 12, SPR_SPECIAL_COL = 13;
+  // Отношение пути корпуса за полный цикл походки к cellPx спрайта (из IK-модели
+  // docs/beetle-concepts/tools/render_walk8_sheet.py, поле SPR_STRIDE_RATIO).
+  // Фаза цикла копится по реальному пройденному пути: phase += dist / stridePx —
+  // поэтому темп лап всегда следует за скоростью корпуса, а при остановке замирает без сброса фазы.
+  var SPR_STRIDE_RATIO = {
+    cosmetic: 0.3664, tiny: 0.3557, jumper: 0.3311, sleeper: 0.3632, flaky: 0.3378,
+    racer: 0.4541, duplicate: 0.3231, sly: 0.3453, decoy: 0.368, boss: 0.3484, bossClone: 0.3484
+  };
+  var GAIT_T_MIN = 0.28, GAIT_T_MAX = 1.05; // период полного цикла для CSS --leg-duration (фолбэк/диагностика)
   var MIN_DIST = 40;    // мин. дистанция между жуками при спавне (резерв)
   var SPLIT_SHAKE = 340; // мс: дрожь жука перед раздвоением
 
@@ -50,8 +64,8 @@ window.BUGS.overlay = (function () {
   var resultTimeMs = 0;
   var bossSpawned = false;
   var BOSS_BASE = 1.4;                    // размер босса в config (size)
-  var BOSS_SIZES = [1.4, 1.9, 2.4, 2.9];  // раунды 1–3 + взрыв (× BASE=36)
-  var BOSS_HIT_RADII = [26, 30, 34].map(function (r) { return r * BUG_SCALE; }); // хитбокс босса, px
+  var BOSS_SIZES = [1.2, 1.36, 1.54, 1.85];  // волны 1–3: 1.2 умеренно крупнее обычных (0.8–1.0), далее плавный рост; 4-й элемент — рост перед взрывом
+  var BOSS_HIT_RADII = [22, 24, 26].map(function (r) { return r * BUG_SCALE; }); // хитбокс босса, px (35.6/38.9/42.1)
   var AIM_ASSIST = 16 * BUG_SCALE; // aim assist: прощение промаха, px
 
   var aimEl = null;        // прицел (точка удара)
@@ -65,108 +79,129 @@ window.BUGS.overlay = (function () {
   // ПКМ запускает зарядку до полной батареи. Пассивной регенерации нет.
   var CHARGE_MAX = 5;
   var CHARGE_SEG_MS = 550; // один заряд; пустая батарея — 2,75 с
-  // v67: финальная мухобойка (концепт A): увеличенный щиток с полупрозрачной
-  // решёткой, тонкая удлинённая шейка и аккумуляторная рукоять с 5 LED.
+  // Мухобойка «Графит и янтарь»: металлическая сетка, встроенная тень и 5 LED.
   var SWATTER_SVG = [
     "<svg class=\"bug-swatter-art\" width=\"92\" height=\"168\" viewBox=\"0 0 92 168\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\">",
     "  <defs>",
-    "    <linearGradient id=\"swatBody\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\">",
-    "      <stop offset=\"0\" stop-color=\"#09111a\"/><stop offset=\".14\" stop-color=\"#22364a\"/><stop offset=\".38\" stop-color=\"#3b5169\"/>",
-    "      <stop offset=\".55\" stop-color=\"#1c2c3e\"/><stop offset=\".86\" stop-color=\"#263a50\"/><stop offset=\"1\" stop-color=\"#08101a\"/>",
-    "    </linearGradient>",
-    "    <linearGradient id=\"swatSteel\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">",
-    "      <stop offset=\"0\" stop-color=\"#c9d9e8\"/><stop offset=\".25\" stop-color=\"#637b93\"/><stop offset=\".5\" stop-color=\"#1d2d3f\"/>",
-    "      <stop offset=\".75\" stop-color=\"#8298af\"/><stop offset=\"1\" stop-color=\"#152230\"/>",
-    "    </linearGradient>",
-    "    <linearGradient id=\"swatCopper\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">",
-    "      <stop offset=\"0\" stop-color=\"#f1c28d\"/><stop offset=\".33\" stop-color=\"#b8753f\"/><stop offset=\".68\" stop-color=\"#6d3e20\"/><stop offset=\"1\" stop-color=\"#d79a63\"/>",
-    "    </linearGradient>",
-    "    <linearGradient id=\"swatRim\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">",
-    "      <stop offset=\"0\" stop-color=\"#8299b1\"/><stop offset=\".22\" stop-color=\"#31465d\"/><stop offset=\".5\" stop-color=\"#101d2b\"/>",
-    "      <stop offset=\".76\" stop-color=\"#3a516a\"/><stop offset=\"1\" stop-color=\"#0a121c\"/>",
-    "    </linearGradient>",
-    "    <radialGradient id=\"swatMesh\" cx=\"40%\" cy=\"35%\" r=\"75%\">",
-    "      <stop offset=\"0\" stop-color=\"#23455e\" stop-opacity=\".42\"/><stop offset=\".6\" stop-color=\"#0e2234\" stop-opacity=\".35\"/><stop offset=\"1\" stop-color=\"#07121c\" stop-opacity=\".3\"/>",
+    "    <radialGradient id=\"swatShadow\" cx=\"50%\" cy=\"50%\" r=\"50%\">",
+    "      <stop offset=\"0\" stop-color=\"#01060d\" stop-opacity=\"0.42\"/>",
+    "      <stop offset=\"0.55\" stop-color=\"#01060d\" stop-opacity=\"0.22\"/>",
+    "      <stop offset=\"1\" stop-color=\"#01060d\" stop-opacity=\"0.01\"/>",
     "    </radialGradient>",
+    "    <pattern id=\"swatFineMesh\" width=\"4.6\" height=\"4.6\" patternUnits=\"userSpaceOnUse\">",
+    "      <path d=\"M0 1.2 H4.6 M1.2 0 V4.6\" stroke=\"#b8c9db\" stroke-width=\"0.48\"/>",
+    "      <path d=\"M0 1.7 H4.6 M1.7 0 V4.6\" stroke=\"#04080e\" stroke-width=\"0.35\" opacity=\"0.6\"/>",
+    "    </pattern>",
     "    <radialGradient id=\"swatLedOn\" cx=\"35%\" cy=\"30%\" r=\"75%\">",
-    "      <stop offset=\"0\" stop-color=\"#fffbe6\"/><stop offset=\".45\" stop-color=\"#fde68a\"/><stop offset=\"1\" stop-color=\"#f59e0b\"/>",
+    "      <stop offset=\"0\" stop-color=\"#fffbe8\"/>",
+    "      <stop offset=\"0.45\" stop-color=\"#ffd166\"/>",
+    "      <stop offset=\"1\" stop-color=\"#f59e0b\"/>",
     "    </radialGradient>",
     "    <filter id=\"swatLedGlow\" x=\"-250%\" y=\"-250%\" width=\"600%\" height=\"600%\">",
-    "      <feGaussianBlur stdDeviation=\"1.7\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge>",
+    "      <feGaussianBlur stdDeviation=\"1.4\" result=\"b\"/>",
+    "      <feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge>",
     "    </filter>",
-    "    <filter id=\"swatArcGlow\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\">",
-    "      <feGaussianBlur stdDeviation=\"1.5\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge>",
-    "    </filter>",
-    "    <clipPath id=\"swatMeshClip\"><circle cx=\"46\" cy=\"41\" r=\"26.2\"/></clipPath>",
+    "    <clipPath id=\"swatMeshClip\"><circle cx=\"46\" cy=\"41\" r=\"26.8\"/></clipPath>",
+    "    <linearGradient id=\"swatBody\" x1=\"1\" y1=\"0\" x2=\"0\" y2=\"0\">",
+    "      <stop offset=\"0\" stop-color=\"#45505f\"/><stop offset=\"0.14\" stop-color=\"#2c3542\"/>",
+    "      <stop offset=\"0.55\" stop-color=\"#1c222c\"/><stop offset=\"1\" stop-color=\"#0f141c\"/>",
+    "    </linearGradient>",
+    "    <linearGradient id=\"swatRim\" x1=\"0.85\" y1=\"0.05\" x2=\"0.12\" y2=\"0.95\">",
+    "      <stop offset=\"0\" stop-color=\"#b89668\"/><stop offset=\"0.16\" stop-color=\"#55606e\"/>",
+    "      <stop offset=\"0.45\" stop-color=\"#2a323e\"/><stop offset=\"0.78\" stop-color=\"#1a2330\"/><stop offset=\"1\" stop-color=\"#46617d\"/>",
+    "    </linearGradient>",
+    "    <linearGradient id=\"swatBevel\" x1=\"0.8\" y1=\"0.1\" x2=\"0.2\" y2=\"0.9\">",
+    "      <stop offset=\"0\" stop-color=\"#303946\"/><stop offset=\"0.5\" stop-color=\"#10161f\"/><stop offset=\"1\" stop-color=\"#090d14\"/>",
+    "    </linearGradient>",
+    "    <linearGradient id=\"swatSteel\" x1=\"1\" y1=\"0\" x2=\"0\" y2=\"1\">",
+    "      <stop offset=\"0\" stop-color=\"#e8c693\"/><stop offset=\"0.22\" stop-color=\"#9da9b7\"/><stop offset=\"0.55\" stop-color=\"#4d5969\"/><stop offset=\"1\" stop-color=\"#202a36\"/>",
+    "    </linearGradient>",
+    "    <linearGradient id=\"swatCopper\" x1=\"1\" y1=\"0\" x2=\"0\" y2=\"0\">",
+    "      <stop offset=\"0\" stop-color=\"#f3c58c\"/><stop offset=\"0.4\" stop-color=\"#c48246\"/><stop offset=\"1\" stop-color=\"#6e3f1e\"/>",
+    "    </linearGradient>",
+    "    <radialGradient id=\"swatMesh\" cx=\"38%\" cy=\"30%\" r=\"78%\">",
+    "      <stop offset=\"0\" stop-color=\"#28435c\" stop-opacity=\"0.24\"/>",
+    "      <stop offset=\"0.6\" stop-color=\"#122234\" stop-opacity=\"0.18\"/>",
+    "      <stop offset=\"1\" stop-color=\"#09131f\" stop-opacity=\"0.30\"/>",
+    "    </radialGradient>",
+    "    <linearGradient id=\"swatMeshSheen\" x1=\"0.2\" y1=\"0\" x2=\"0.85\" y2=\"1\">",
+    "      <stop offset=\"0\" stop-color=\"#b9d8f5\" stop-opacity=\"0.14\"/><stop offset=\"0.45\" stop-color=\"#ffffff\" stop-opacity=\"0.02\"/><stop offset=\"1\" stop-color=\"#f5b84b\" stop-opacity=\"0.06\"/>",
+    "    </linearGradient>",
     "  </defs>",
+    "  <ellipse cx=\"39\" cy=\"51\" rx=\"37\" ry=\"36\" fill=\"url(#swatShadow)\"/>",
+    "  <ellipse cx=\"42\" cy=\"134\" rx=\"18\" ry=\"36\" fill=\"url(#swatShadow)\" opacity=\"0.7\"/>",
     "  <g id=\"swatNeckHandle\" stroke-linejoin=\"round\">",
-    "    <path d=\"M41.2 66 L39.4 94 Q39 100 41.2 103 L50.8 103 Q53 100 52.6 94 L50.8 66 Z\" fill=\"url(#swatBody)\" stroke=\"#050c14\" stroke-width=\"1\"/>",
-    "    <path d=\"M44.1 69 L42.9 91\" stroke=\"#9fb6cc\" stroke-width=\".9\" stroke-linecap=\"round\" opacity=\".32\"/>",
-    "    <rect x=\"39.6\" y=\"83.5\" width=\"12.8\" height=\"4.2\" rx=\"2.1\" fill=\"url(#swatCopper)\" stroke=\"#1b100a\" stroke-width=\".5\"/>",
-    "    <rect x=\"39.2\" y=\"92.6\" width=\"13.6\" height=\"2.8\" rx=\"1.4\" fill=\"url(#swatSteel)\" opacity=\".75\"/>",
-    "    <rect x=\"35\" y=\"102\" width=\"22\" height=\"63\" rx=\"10.8\" fill=\"url(#swatBody)\" stroke=\"#050c14\" stroke-width=\"1.1\"/>",
-    "    <rect x=\"35.3\" y=\"102\" width=\"21.4\" height=\"5\" rx=\"2.4\" fill=\"url(#swatSteel)\" stroke=\"#0a121b\" stroke-width=\".5\"/>",
-    "    <rect x=\"35.5\" y=\"107.8\" width=\"21\" height=\"1.6\" rx=\".8\" fill=\"url(#swatCopper)\" opacity=\".9\"/>",
-    "    <rect x=\"40.2\" y=\"110.5\" width=\"11.6\" height=\"36\" rx=\"5.8\" fill=\"#050d16\" stroke=\"#31475c\" stroke-width=\".8\"/>",
-    "    <g stroke=\"#050b12\" stroke-width=\"1.1\" opacity=\".65\" stroke-linecap=\"round\">",
-    "      <path d=\"M39.6 151 H52.4 M39.6 154 H52.4 M40.6 157 H51.4 M42 160 H50\"/>",
+    "    <path d=\"M41.6 63 L40.1 95 Q39.9 99.5 42 102.5 L50 102.5 Q52.1 99.5 51.9 95 L50.4 63 Z\" fill=\"url(#swatSteel)\" stroke=\"#070b12\" stroke-width=\"0.9\"/>",
+    "    <path d=\"M43.2 68 L42.2 94\" stroke=\"#f7d7a8\" stroke-width=\"0.8\" stroke-linecap=\"round\" opacity=\"0.4\"/>",
+    "    <rect x=\"39.6\" y=\"84.5\" width=\"12.8\" height=\"4\" rx=\"2\" fill=\"url(#swatCopper)\" stroke=\"#1b1008\" stroke-width=\"0.5\"/>",
+    "    <rect x=\"34\" y=\"103\" width=\"24\" height=\"61\" rx=\"11.5\" fill=\"url(#swatBody)\" stroke=\"#060a11\" stroke-width=\"1\"/>",
+    "    <rect x=\"34.8\" y=\"103.5\" width=\"22.4\" height=\"4.5\" rx=\"2.2\" fill=\"url(#swatSteel)\" opacity=\"0.85\"/>",
+    "    <path d=\"M55.8 111 L55.8 156\" stroke=\"#e9b878\" stroke-width=\"1.1\" stroke-linecap=\"round\" opacity=\"0.35\"/>",
+    "    <path d=\"M36.4 112 L36.4 154\" stroke=\"#67b8ff\" stroke-width=\"0.8\" stroke-linecap=\"round\" opacity=\"0.28\"/>",
+    "    <rect x=\"39.2\" y=\"111.5\" width=\"13.6\" height=\"40\" rx=\"6.8\" fill=\"#070c14\" stroke=\"#3a4656\" stroke-width=\"0.8\"/>",
+    "    <g id=\"swatLeds\" class=\"bug-leds\">",
+    "      <g class=\"bug-led\" data-led=\"0\">",
+    "        <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"118\" r=\"3.05\"/>",
+    "        <circle class=\"bug-led-glow\" cx=\"46\" cy=\"118\" r=\"3.8\"/>",
+    "        <circle class=\"bug-led-core\" cx=\"46\" cy=\"118\" r=\"2.0\"/>",
+    "        <circle class=\"bug-led-ring\" cx=\"46\" cy=\"118\" r=\"2.65\" transform=\"rotate(-90 46 118)\"/>",
+    "        <circle class=\"bug-led-hi\" cx=\"45.3\" cy=\"117.3\" r=\"0.55\"/>",
+    "      </g>",
+    "      <g class=\"bug-led\" data-led=\"1\">",
+    "        <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"124.5\" r=\"3.05\"/>",
+    "        <circle class=\"bug-led-glow\" cx=\"46\" cy=\"124.5\" r=\"3.8\"/>",
+    "        <circle class=\"bug-led-core\" cx=\"46\" cy=\"124.5\" r=\"2.0\"/>",
+    "        <circle class=\"bug-led-ring\" cx=\"46\" cy=\"124.5\" r=\"2.65\" transform=\"rotate(-90 46 124.5)\"/>",
+    "        <circle class=\"bug-led-hi\" cx=\"45.3\" cy=\"123.8\" r=\"0.55\"/>",
+    "      </g>",
+    "      <g class=\"bug-led\" data-led=\"2\">",
+    "        <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"131\" r=\"3.05\"/>",
+    "        <circle class=\"bug-led-glow\" cx=\"46\" cy=\"131\" r=\"3.8\"/>",
+    "        <circle class=\"bug-led-core\" cx=\"46\" cy=\"131\" r=\"2.0\"/>",
+    "        <circle class=\"bug-led-ring\" cx=\"46\" cy=\"131\" r=\"2.65\" transform=\"rotate(-90 46 131)\"/>",
+    "        <circle class=\"bug-led-hi\" cx=\"45.3\" cy=\"130.3\" r=\"0.55\"/>",
+    "      </g>",
+    "      <g class=\"bug-led\" data-led=\"3\">",
+    "        <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"137.5\" r=\"3.05\"/>",
+    "        <circle class=\"bug-led-glow\" cx=\"46\" cy=\"137.5\" r=\"3.8\"/>",
+    "        <circle class=\"bug-led-core\" cx=\"46\" cy=\"137.5\" r=\"2.0\"/>",
+    "        <circle class=\"bug-led-ring\" cx=\"46\" cy=\"137.5\" r=\"2.65\" transform=\"rotate(-90 46 137.5)\"/>",
+    "        <circle class=\"bug-led-hi\" cx=\"45.3\" cy=\"136.8\" r=\"0.55\"/>",
+    "      </g>",
+    "      <g class=\"bug-led\" data-led=\"4\">",
+    "        <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"144\" r=\"3.05\"/>",
+    "        <circle class=\"bug-led-glow\" cx=\"46\" cy=\"144\" r=\"3.8\"/>",
+    "        <circle class=\"bug-led-core\" cx=\"46\" cy=\"144\" r=\"2.0\"/>",
+    "        <circle class=\"bug-led-ring\" cx=\"46\" cy=\"144\" r=\"2.65\" transform=\"rotate(-90 46 144)\"/>",
+    "        <circle class=\"bug-led-hi\" cx=\"45.3\" cy=\"143.3\" r=\"0.55\"/>",
+    "      </g>",
     "    </g>",
-    "    <path d=\"M37.8 161.5 Q46 165.2 54.2 161.5\" fill=\"none\" stroke=\"url(#swatSteel)\" stroke-width=\"2\" stroke-linecap=\"round\"/>",
-    "  </g>",
-    "  <g id=\"swatLeds\" class=\"bug-leds\">",
-    "    <g class=\"bug-led\" data-led=\"0\">",
-    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"116\" r=\"2.85\"/>",
-    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"116\" r=\"3.6\"/>",
-    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"116\" r=\"1.85\"/>",
-    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"116\" r=\"2.35\" transform=\"rotate(-90 46 116)\"/>",
-    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"115.35\" r=\"0.55\"/>",
+    "    <g stroke=\"#05080e\" stroke-width=\"1.4\" opacity=\"0.7\" stroke-linecap=\"round\">",
+    "      <path d=\"M40 154 H52 M40.6 157 H51.4 M42 160 H50\"/>",
     "    </g>",
-    "    <g class=\"bug-led\" data-led=\"1\">",
-    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"122.5\" r=\"2.85\"/>",
-    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"122.5\" r=\"3.6\"/>",
-    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"122.5\" r=\"1.85\"/>",
-    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"122.5\" r=\"2.35\" transform=\"rotate(-90 46 122.5)\"/>",
-    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"121.85\" r=\"0.55\"/>",
-    "    </g>",
-    "    <g class=\"bug-led\" data-led=\"2\">",
-    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"129\" r=\"2.85\"/>",
-    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"129\" r=\"3.6\"/>",
-    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"129\" r=\"1.85\"/>",
-    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"129\" r=\"2.35\" transform=\"rotate(-90 46 129)\"/>",
-    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"128.35\" r=\"0.55\"/>",
-    "    </g>",
-    "    <g class=\"bug-led\" data-led=\"3\">",
-    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"135.5\" r=\"2.85\"/>",
-    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"135.5\" r=\"3.6\"/>",
-    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"135.5\" r=\"1.85\"/>",
-    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"135.5\" r=\"2.35\" transform=\"rotate(-90 46 135.5)\"/>",
-    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"134.85\" r=\"0.55\"/>",
-    "    </g>",
-    "    <g class=\"bug-led\" data-led=\"4\">",
-    "      <circle class=\"bug-led-bezel\" cx=\"46\" cy=\"142\" r=\"2.85\"/>",
-    "      <circle class=\"bug-led-glow\" cx=\"46\" cy=\"142\" r=\"3.6\"/>",
-    "      <circle class=\"bug-led-core\" cx=\"46\" cy=\"142\" r=\"1.85\"/>",
-    "      <circle class=\"bug-led-ring\" cx=\"46\" cy=\"142\" r=\"2.35\" transform=\"rotate(-90 46 142)\"/>",
-    "      <circle class=\"bug-led-hi\" cx=\"45.35\" cy=\"141.35\" r=\"0.55\"/>",
-    "    </g>",
+    "    <path d=\"M40 163 Q46 166.5 52 163\" fill=\"none\" stroke=\"url(#swatSteel)\" stroke-width=\"2.1\" stroke-linecap=\"round\"/>",
     "  </g>",
     "  <g id=\"swatHead\">",
-    "    <circle cx=\"46\" cy=\"41\" r=\"31.5\" fill=\"url(#swatRim)\" stroke=\"#050b12\" stroke-width=\"1.2\"/>",
-    "    <circle cx=\"46\" cy=\"41\" r=\"30.2\" fill=\"none\" stroke=\"url(#swatSteel)\" stroke-width=\"1\" opacity=\".85\"/>",
-    "    <circle cx=\"46\" cy=\"41\" r=\"27\" fill=\"url(#swatMesh)\" stroke=\"#060d16\" stroke-width=\"1\"/>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"32\" fill=\"url(#swatRim)\" stroke=\"#060b12\" stroke-width=\"1\"/>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"29.2\" fill=\"none\" stroke=\"url(#swatSteel)\" stroke-width=\"0.9\" opacity=\"0.7\"/>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"28.1\" fill=\"url(#swatBevel)\"/>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"26.9\" fill=\"url(#swatMesh)\"/>",
     "    <g clip-path=\"url(#swatMeshClip)\">",
-    "      <g stroke=\"#93adc7\" stroke-width=\".85\" opacity=\".5\">",
-    "        <path d=\"M20 27 H72 M20 34 H72 M20 41 H72 M20 48 H72 M20 55 H72\"/>",
-    "        <path d=\"M32 15 V67 M39 15 V67 M46 15 V67 M53 15 V67 M60 15 V67\"/>",
+    "      <g opacity=\"0.44\">",
+    "        <rect x=\"18\" y=\"13\" width=\"56\" height=\"56\" fill=\"url(#swatFineMesh)\"/>",
     "      </g>",
-    "      <g fill=\"none\" stroke=\"#7dd3fc\" stroke-width=\"1.05\" stroke-linecap=\"round\" stroke-linejoin=\"round\" filter=\"url(#swatArcGlow)\" opacity=\".85\">",
-    "        <path d=\"M28 34 L34 37 L31 42 L39 44 L36 49 L43 52\"/>",
-    "        <path d=\"M57 25 L53 30 L59 34 L55 39 L61 42 L58 48 L65 50\"/>",
-    "      </g>",
+    "      <circle cx=\"46\" cy=\"41\" r=\"26.8\" fill=\"url(#swatMeshSheen)\"/>",
     "    </g>",
-    "    <circle cx=\"46\" cy=\"41\" r=\"27.1\" fill=\"none\" stroke=\"#67e8f9\" stroke-width=\"1\" opacity=\".5\" filter=\"url(#swatArcGlow)\"/>",
-    "    <g fill=\"#c8d8e8\" opacity=\".85\">",
-    "      <circle cx=\"46\" cy=\"10\" r=\"1.6\"/><circle cx=\"77\" cy=\"41\" r=\"1.6\"/><circle cx=\"46\" cy=\"72\" r=\"1.6\"/><circle cx=\"15\" cy=\"41\" r=\"1.6\"/>",
+    "    <g class=\"bug-swatter-arc\" clip-path=\"url(#swatMeshClip)\" fill=\"none\" stroke=\"#dff6ff\" stroke-width=\"0.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0\">",
+    "      <path d=\"M28 35 L34 32 L32 38 L39 40\"/>",
+    "      <path d=\"M55 26 L52 32 L59 35 L56 40 L63 43\" stroke=\"#aee7ff\"/>",
+    "      <path d=\"M38 54 L43 49 L46 53 L51 48\" stroke=\"#ffffff\" stroke-width=\"0.65\"/>",
+    "    </g>",
+    "    <circle cx=\"46\" cy=\"41\" r=\"26.8\" fill=\"none\" stroke=\"#0b121c\" stroke-width=\"0.9\"/>",
+    "    <path d=\"M64.5 17.5 A30 30 0 0 1 76.2 39\" stroke=\"#ffd79c\" stroke-width=\"1.3\" stroke-linecap=\"round\" opacity=\"0.7\"/>",
+    "    <path d=\"M17.8 47 A29 29 0 0 1 26 23\" stroke=\"#7cc4ff\" stroke-width=\"1.1\" stroke-linecap=\"round\" opacity=\"0.38\"/>",
+    "    <g fill=\"#1a232e\" stroke=\"#8b98a8\" stroke-width=\"0.4\">",
+    "      <circle cx=\"46\" cy=\"10.6\" r=\"1.5\"/><circle cx=\"76.4\" cy=\"41\" r=\"1.5\"/><circle cx=\"46\" cy=\"71.4\" r=\"1.5\"/><circle cx=\"15.6\" cy=\"41\" r=\"1.5\"/>",
     "    </g>",
     "  </g>",
     "</svg>",
@@ -855,6 +890,95 @@ window.BUGS.overlay = (function () {
     syncGoal();
   }
 
+  function spriteAtlasReady() {
+    return window.BUGS_SPRITE_ATLAS_READY === true ||
+      !!(window.BUGS_ASSETS && typeof window.BUGS_ASSETS.spriteReady === 'function' && window.BUGS_ASSETS.spriteReady());
+  }
+
+  function sprCellPx(id, size) {
+    var bodyPx = id === 'bossClone' ? SPR_BODY_PX.boss : (SPR_BODY_PX[id] || SPR_BODY_PX.boss);
+    return Math.round(size * 0.86 / bodyPx * SPR_CELL * 100) / 100;
+  }
+
+  function gaitStridePx(visId, cellPx, scale) {
+    var r = SPR_STRIDE_RATIO[visId] || 0.36;
+    return r * (cellPx || 100) * (scale || 1);
+  }
+
+  function gaitPeriodFor(stridePx, speedPxS) {
+    var v = Math.max(1, speedPxS || 0);
+    return Math.max(GAIT_T_MIN, Math.min(GAIT_T_MAX, stridePx / v));
+  }
+
+  function makeSprLayer(cls, col, row, cellPx, rowsCount, bgImage, colsCount) {
+    var d = document.createElement('div');
+    d.className = 'bug-spr-frame ' + cls;
+    d.style.width = cellPx + 'px';
+    d.style.height = cellPx + 'px';
+    d.style.marginLeft = (-cellPx / 2) + 'px';
+    d.style.marginTop = (-cellPx / 2) + 'px';
+    d.style.backgroundSize = (cellPx * (colsCount || SPR_COLS)) + 'px ' + (cellPx * (rowsCount || SPR_ROWS)) + 'px';
+    d.style.backgroundPosition = (-col * cellPx) + 'px ' + (-row * cellPx) + 'px';
+    if (bgImage) d.style.backgroundImage = 'url("' + bgImage + '")';
+    return d;
+  }
+
+  function buildBugSprite(el, entry, size) {
+    var visId = entry.spriteId || entry.id;
+    var row = SPR_ROW[visId] !== undefined ? SPR_ROW[visId] : 0;
+    var cellPx = sprCellPx(visId, size);
+    var inner = document.createElement('div');
+    inner.className = 'bug-inner';
+    var rot = document.createElement('div');
+    rot.className = 'bug-spr-rot';
+    var body = document.createElement('div');
+    body.className = 'bug-spr-body';
+    body.appendChild(makeSprLayer('bug-spr-idle', 0, row, cellPx));
+    for (var k = 1; k <= SPR_WALK_COUNT; k++) {
+      body.appendChild(makeSprLayer('bug-spr-walk bug-spr-walk' + k, k, row, cellPx));
+    }
+    body.appendChild(makeSprLayer('bug-spr-special', SPR_SPECIAL_COL, row, cellPx));
+    rot.appendChild(body);
+    var flightRow = SPR_FLIGHT_ROW[visId] !== undefined ? SPR_FLIGHT_ROW[visId] : SPR_FLIGHT_ROW[entry.id];
+    if (flightRow !== undefined) {
+      var flight = document.createElement('div');
+      flight.className = 'bug-spr-flight';
+      var fRow = flightRow;
+      for (var fi = 0; fi < 4; fi++) {
+        flight.appendChild(makeSprLayer('bug-spr-fly bug-spr-fly' + fi, fi, fRow, cellPx, 4, undefined, 4));
+      }
+      rot.appendChild(flight);
+    }
+    inner.appendChild(rot);
+    el.appendChild(inner);
+    el.classList.add('bug-sprite-mode');
+    return rot;
+  }
+
+  // Свободна ли точка от перекрытия панцирей уже живущих жуков (для стартовой посадки).
+  function overlapsBugsAt(p, rBody) {
+    for (var i = 0; i < bugs.length; i++) {
+      var o = bugs[i];
+      var dx = p.x - o.x, dy = p.y - o.y;
+      var minD = rBody + bodySeparationRadius(o) + 1.5;
+      if (dx * dx + dy * dy < minD * minD) return true;
+    }
+    return false;
+  }
+
+  // Локальный подбор соседней свободной точки вокруг заданной (не дальше maxR px от неё).
+  function nearClearSpot(p, rBody, maxR) {
+    for (var rad = 10; rad <= maxR; rad += 7) {
+      for (var k = 0; k < 16; k++) {
+        var a = k * Math.PI / 8 + rad * 0.31;
+        var q = { x: p.x + Math.cos(a) * rad, y: p.y + Math.sin(a) * rad };
+        if (q.x < 24 || q.y < 24 || q.x > window.innerWidth - 24 || q.y > window.innerHeight - 24) continue;
+        if (!obstacleBlocked(q, rBody) && !overlapsBugsAt(q, rBody)) return q;
+      }
+    }
+    return null;
+  }
+
   function spawnOne(entry, role, parent, pos) {
     var p = pos || randomPosAway();
     // «Тихоня» (tiny, обычная роль) спавнится в зоне карточки сайта
@@ -874,6 +998,12 @@ window.BUGS.overlay = (function () {
     }
     // Явная точка (половинки после split) тоже должна быть свободна и в связной зоне.
     if (pos && obstacleBlocked(p)) p = randomPosAway();
+    // Полюс разлёта половинок сохраняем как задан (они разлетаются сами), остальным
+    // без куч: если точка уже занята чужим панцирем — сдвигаем рядом на свободное место.
+    if (role !== 'half' && overlapsBugsAt(p, bodySepRadiusFor(entry.size, 1))) {
+      var clearP = nearClearSpot(p, bodySepRadiusFor(entry.size, 1), pos ? 64 : 150);
+      p = clearP || randomPosAway();
+    }
     var el = document.createElement('div');
     el.className = 'bug bug-shape-' + entry.shape;
     el.dataset.id = entry.id;
@@ -884,7 +1014,13 @@ window.BUGS.overlay = (function () {
     // хаотичные анимации: у каждого жука свой темп и фаза (нет общего паттерна)
     el.style.setProperty('--idle-duration', (2.2 + Math.random() * 2.4).toFixed(2) + 's');
     el.style.setProperty('--idle-delay', (-Math.random() * 3).toFixed(2) + 's');
-    el.style.setProperty('--leg-duration', (0.24 + Math.random() * 0.22).toFixed(2) + 's');
+    // Стартовый период — из длины шага модели на характерной скорости вида; в бегу place()
+    // обновляет --leg-duration по фактической сглаженной скорости. Случайная фаза — не темп.
+    var visIdGait = entry.spriteId || entry.id;
+    var refSpeed = entry.id === 'racer' ? 170 : (entry.id === 'tiny' ? 52 : (entry.id === 'boss' ? 65 : 92));
+    var cellPxGait = sprCellPx(visIdGait, BASE * entry.size);
+    var initLegDur = (gaitPeriodFor(gaitStridePx(visIdGait, cellPxGait, 1), refSpeed)).toFixed(2) + 's';
+    el.style.setProperty('--leg-duration', initLegDur);
     el.style.setProperty('--ant-duration', (1.8 + Math.random() * 1.6).toFixed(2) + 's');
     el.style.setProperty('--blink-duration', (3 + Math.random() * 3).toFixed(2) + 's');
     el.style.setProperty('--blink-delay', (-Math.random() * 4).toFixed(2) + 's');
@@ -893,22 +1029,27 @@ window.BUGS.overlay = (function () {
     el.style.width = size + 'px';
     el.style.height = size + 'px';
 
-    // объёмная модель: панцирь + глаза + усики/рога + 6 ножек
-    var legsHtml = '';
-    for (var li = 0; li < 6; li++) legsHtml += '<span class="bug-leg"></span>';
-    el.innerHTML =
-      '<div class="bug-inner">' +
-        '<div class="bug-legs">' + legsHtml + '</div>' +
-        '<div class="bug-body">' +
-          '<div class="bug-shell"></div>' +
-          '<div class="bug-eyes">' +
-            '<span class="bug-eye"><span class="pupil"></span></span>' +
-            '<span class="bug-eye"><span class="pupil"></span></span>' +
+    // объёмная модель: спрайт-атлас (основной путь) или CSS-разметка (фолбэк)
+    var sprRot = null;
+    if (spriteAtlasReady()) {
+      sprRot = buildBugSprite(el, entry, size);
+    } else {
+      var legsHtml = '';
+      for (var li = 0; li < 6; li++) legsHtml += '<span class="bug-leg"></span>';
+      el.innerHTML =
+        '<div class="bug-inner">' +
+          '<div class="bug-legs">' + legsHtml + '</div>' +
+          '<div class="bug-body">' +
+            '<div class="bug-shell"></div>' +
+            '<div class="bug-eyes">' +
+              '<span class="bug-eye"><span class="pupil"></span></span>' +
+              '<span class="bug-eye"><span class="pupil"></span></span>' +
+            '</div>' +
+            '<div class="bug-antennae"><span></span><span></span></div>' +
+            '<div class="bug-horns"><span></span><span></span></div>' +
           '</div>' +
-          '<div class="bug-antennae"><span></span><span></span></div>' +
-          '<div class="bug-horns"><span></span><span></span></div>' +
-        '</div>' +
-      '</div>';
+        '</div>';
+    }
 
     layer.appendChild(el);
 
@@ -916,10 +1057,20 @@ window.BUGS.overlay = (function () {
       key: entry.id + '-' + Math.random().toString(36).slice(2, 7),
       cfg: entry,
       el: el,
+      sprRot: sprRot,
+      sprAngle: 0,
       x: p.x,
       y: p.y,
       vx: 0,
       vy: 0,
+      gaitPhase: Math.random(),       // случайная стартовая фаза шага (темп при этом общий от скорости)
+      _gaitVel: 0,
+      _gaitFrame: -1,
+      _gaitInline: false,
+      _legDurStr: initLegDur,
+      _legDurAt: 0,
+      _sprCellPx: cellPxGait,
+      _walkEls: sprRot ? Array.prototype.slice.call(sprRot.querySelectorAll('.bug-spr-walk')) : null,
       timer: entry.behavior === 'sleep' ? 3 : 0, // спящий стоит 3с до первого телепорта
       hits: 0,
       scale: 1,
@@ -948,10 +1099,10 @@ window.BUGS.overlay = (function () {
   // расстоянию до уже посаженных жуков — это даёт ровную стартовую раскладку без куч.
   function randomPosAway() {
     var best = null, bestMin = -1, i, p, d;
-    for (i = 0; i < 96; i++) {
+    for (i = 0; i < 48 && bestMin < 300; i++) {
       p = window.BUGS.behaviors.randomPos();
       if (obstacleBlocked(p)) continue;
-      d = minDistTo(p);
+      d = Math.min(300, minDistTo(p));
       if (d > bestMin) { best = p; bestMin = d; }
     }
     return best || window.BUGS.behaviors.randomPos();
@@ -974,6 +1125,30 @@ window.BUGS.overlay = (function () {
     // тела под предметами; обычные жуки с ним двигались аккуратно и остаются как были.
     var share = (bug.boss || bug.role === 'clone') ? 0.50 : 0.36;
     return Math.max(8, BASE * bug.cfg.size * (bug.scale || 1) * share);
+  }
+
+  // Радиус панциря на экране для взаимного неперекрытия тел. sprCellPx нормирует ячейку
+  // через SPR_BODY_PX так, что ширина панциря на экране всегда равна 0.86·size·scale
+  // (у tiny size 0.9 → панцирь мельче; у половинок/extra size 0.9 со своим spriteId тоже).
+  // collisionRadius (мебель, клики, aim assist, navRadius) намеренно не меняем.
+  function bodySepRadiusFor(size, scale) {
+    return Math.max(9, BASE * size * (scale || 1) * 0.52);
+  }
+  function bodySeparationRadius(bug) {
+    return bodySepRadiusFor(bug.cfg.size, bug.scale);
+  }
+  function sepMass(bug) {
+    var m = bug.cfg.size * (bug.scale || 1);
+    m = m * m;
+    return bug.boss ? m * 2 : m;
+  }
+  // Кинематические/скрытые фазы, которым нельзя менять траекторию расталкиванием:
+  // разлёт половинок SPLIT_DRIVE, скрытая фаза blink (flaky), вход/взрыв босса.
+  function sepSkip(b) {
+    if (b.split && b.split.phase === 'driving') return true;
+    if (b.ai && b.ai.hidden) return true;
+    if (b.boss && (b.boss.phase === 'spawning' || b.boss.phase === 'exploding')) return true;
+    return false;
   }
 
   // Тёплая лампа из нового фона (координата 2048×1152). Тень жука направлена ОТ неё,
@@ -1010,6 +1185,7 @@ window.BUGS.overlay = (function () {
     bug.el.style.setProperty('--light-s', ls.toFixed(3));
   }
 
+  var lastPlaceDt = 1 / 60;
   function place(bug) {
     var size = BASE * bug.cfg.size;
     var sc = bug.scale || 1;
@@ -1056,48 +1232,369 @@ window.BUGS.overlay = (function () {
       bug.el.style.setProperty('--trail-ox', (-bug.vx / spd * 30 * trail).toFixed(1) + 'px');
       bug.el.style.setProperty('--trail-oy', (-bug.vy / spd * 30 * trail).toFixed(1) + 'px');
     }
+    if (bug.sprRot) {
+      var id = bug.cfg.id;
+      var fly = false;
+      if (id === 'jumper' || id === 'bossClone') fly = !!(bug.ai && bug.ai.phase === 'jump');
+      else if (id === 'sleeper') fly = !!(bug.flying && bug.state === 'awake');
+      else if (id === 'flaky') fly = !!(bug.flying && bug.ai && !bug.ai.hidden);
+      else if (id === 'boss') fly = !!(bug.boss && bug.boss.phase === 'jumping' && !bug.el.classList.contains('is-stunned') && !bug.el.classList.contains('is-replicating'));
+      fly = fly && !isLite();
+      if (bug._sprFlying !== fly) { bug._sprFlying = fly; bug.el.classList.toggle('is-flying', fly); }
+      var deg = Math.round(bug.sprAngle * 180 / Math.PI * 2) / 2;
+      var rtf = 'rotate(' + deg + 'deg)';
+      if (bug._sprRotTf !== rtf) { bug._sprRotTf = rtf; bug.sprRot.style.transform = rtf; }
+      if (bug.cfg.id === 'jumper') {
+        var jc = !!(bug.ai && bug.ai.phase === 'wind');
+        if (bug._sprCrouch !== jc) { bug._sprCrouch = jc; bug.el.classList.toggle('is-crouching', jc); }
+      }
+      if (bug.cfg.id === 'flaky') {
+        var hid = !!(bug.ai && bug.ai.hidden);
+        if (bug._sprWasHidden && !hid) bug._sprSpecialUntil = performance.now() + 240;
+        bug._sprWasHidden = hid;
+        var spOn = !!(bug._sprSpecialUntil && performance.now() < bug._sprSpecialUntil);
+        if (bug._sprSpecialOn !== spOn) { bug._sprSpecialOn = spOn; bug.el.classList.toggle('bug-spr-special-on', spOn); }
+      }
+
+      // Период --leg-duration от сглаженной фактической скорости (для фолбэка и диагностики;
+      // видимый walk-кадр ниже выбирается напрямую по накопленной фазе без CSS-анимаций).
+      var nowG = performance.now();
+      if (nowG - bug._legDurAt >= 90) {
+        bug._legDurAt = nowG;
+        var legDurStr = gaitPeriodFor(gaitStridePx(bug.cfg.spriteId || bug.cfg.id, bug._sprCellPx, sc), bug._gaitVel || 0).toFixed(2) + 's';
+        if (bug._legDurStr !== legDurStr) { bug._legDurStr = legDurStr; bug.el.style.setProperty('--leg-duration', legDurStr); }
+      }
+
+      // Походка: строго один видимый walk-слой без смешивания весов. Полный профиль — один
+      // из 12 по накопленной фазе пути (idx = floor(ph*12)); fx-low — один из 6 ключевых
+      // кадров (индексы 0,2,4,6,8,10). style перезаписывается только при смене видимого
+      // слоя или первом входе в ходьбу (кэш _gaitInline/_gaitFrame).
+      // Вне ходьбы и в perf-lite/REDUCED inline снимается — работает CSS
+      // (idle, special, или статичный фолбэк walk1 при .is-moving).
+      var clG = bug.el.classList;
+      var hasSpecialG = clG.contains('is-sleeping') || clG.contains('is-crouching') || clG.contains('is-splitting') ||
+        clG.contains('is-replicating') || clG.contains('bug-spr-special-on');
+      var canGait = !REDUCED && !gaitLiteBlocked() && bug._moving && !fly && !hasSpecialG;
+      if (canGait && bug._walkEls && bug._walkEls.length === SPR_WALK_COUNT) {
+        var wEls = bug._walkEls, N = SPR_WALK_COUNT;
+        var ph = ((bug.gaitPhase || 0) % 1 + 1) % 1;
+        var domIdx;
+        if (isFxLow()) {
+          domIdx = (Math.floor(ph * 6) % 6) * 2;
+        } else {
+          domIdx = Math.floor(ph * N);
+          if (domIdx >= N) domIdx = N - 1;
+        }
+        if (!bug._gaitInline || bug._gaitFrame !== domIdx) {
+          // Перекрываем в т.ч. CSS-фолбэк .is-moving .bug-spr-walk1 { opacity: 1 }
+          for (var wi = 0; wi < N; wi++) {
+            wEls[wi].style.setProperty('opacity', wi === domIdx ? '1' : '0', 'important');
+          }
+          bug._gaitInline = true;
+          bug._gaitFrame = domIdx;
+        }
+      } else if (bug._gaitInline && bug._walkEls) {
+        for (var wc = 0; wc < bug._walkEls.length; wc++) bug._walkEls[wc].style.removeProperty('opacity');
+        bug._gaitInline = false;
+        bug._gaitFrame = -1;
+      }
+    }
     updateShadow(bug);
   }
 
-  // Мягкое расталкивание: не даём жукам слипаться в кучу уже в процессе движения.
-  // Только позиция (без изменения state/mechanics), затем снова resolve + place.
-  var SEP_MIN = 66 * BUG_SCALE;
-  function separateBugs(dt) {
-    var n = bugs.length, i, j, a, b, dx, dy, d, push, ux, uy, moved = false;
-    if (n < 2) return;
-    var ox = new Array(n), oy = new Array(n);
-    for (i = 0; i < n; i++) { ox[i] = bugs[i].x; oy[i] = bugs[i].y; }
-    var k = Math.min(1, dt * 3.5);
-    for (i = 0; i < n; i++) {
-      a = bugs[i];
-      if (a.cfg.id === 'tiny') continue;
-      for (j = i + 1; j < n; j++) {
-        b = bugs[j];
-        if (b.cfg.id === 'tiny') continue;
-        dx = b.x - a.x; dy = b.y - a.y; d = Math.sqrt(dx * dx + dy * dy);
-        // v45: босс и клоны крупные — им нужен свой радиус расталкивания,
-        // иначе четыре одинаковых существа постоянно перекрывают друг друга.
-        // v58: дистанция расталкивания = сумма боевых радиусов (у босса это 0.50·размер),
-        // а не прежние 0.82 — иначе клоны впритык всё ещё перекрывали бы друг друга.
-        var pairMin = Math.max(SEP_MIN, collisionRadius(a) + collisionRadius(b));
-        if (d >= pairMin || d < 0.01) continue;
-        push = (pairMin - d) * 0.5 * k; ux = dx / d; uy = dy / d;
-        a.x -= ux * push; a.y -= uy * push;
-        b.x += ux * push; b.y += uy * push;
-        moved = true;
+  // Жёсткое неперекрытие панцирей: позиционная проекция радиусов bodySeparationRadius
+  // с весами по массе (m ∝ (size·scale)^2), участвует и tiny. За тик — SEP_OUTER
+  // совместных проходов «пары + границы/HUD ↔ obstacles.resolve» по SEP_ITERS итераций
+  // пар, затем финальная доводка пар с проекцией кандидатов в допустимые точки
+  // (границы, HUD, мебель) и касательным скольжением вдоль стен/краёв (фиксированное
+  // число итераций, без бесконечных циклов и чтений layout). place/updateShadow
+  // вызывает один раз вызывающий step после возврата позиций.
+  var SEP_MARGIN = 24;   // как behaviors.MARGIN
+  var SEP_OUTER = 4;
+  var SEP_ITERS = 6;
+  var SEP_PAD = 5.0;     // минимальный воздух между панцирями, px
+  var SEP_FINAL_ITERS = 12;
+  var SEP_PT = [0, 0];
+  var SEP_CN = [0, 1, 0];
+  var SPR_BODY_LEN_SPR = {
+    cosmetic: 123.1, tiny: 121.4, jumper: 104.3, sleeper: 130.1, racer: 112.7,
+    flaky: 124.8, duplicate: 115.9, sly: 110.4, decoy: 126.1, boss: 111.8, bossClone: 111.8
+  };
+
+  function sepClosestT(px, py, x0, y0, dx, dy) {
+    var l2 = dx * dx + dy * dy;
+    if (l2 < 1e-9) return 0;
+    var t = ((px - x0) * dx + (py - y0) * dy) / l2;
+    return t < 0 ? 0 : (t > 1 ? 1 : t);
+  }
+
+  // SEP_CN = [d, ux, uy]: расстояние между осями капсул и единичная нормаль от ближайшей
+  // точки A к ближайшей точке B (без аллокаций). При пересечении отрезков d=0 и нормаль
+  // берётся по вектору центров (или детерминированный угол при совпадении центров).
+  function sepCapsuleInfo(ax, ay, asx, asy, bx, by, bsx, bsy, i, j) {
+    var p0x = ax - asx, p0y = ay - asy, p1x = ax + asx, p1y = ay + asy;
+    var q0x = bx - bsx, q0y = by - bsy, q1x = bx + bsx, q1y = by + bsy;
+    var rax = 2 * asx, ray = 2 * asy, rbx = 2 * bsx, rby = 2 * bsy;
+    var denom = rax * rby - ray * rbx;
+    var intersect = false;
+    if (denom > 1e-9 || denom < -1e-9) {
+      var qpx = q0x - p0x, qpy = q0y - p0y;
+      var t = (qpx * rby - qpy * rbx) / denom;
+      var u = (qpx * ray - qpy * rax) / denom;
+      intersect = t >= 0 && t <= 1 && u >= 0 && u <= 1;
+    }
+    var d = 0, nx = 0, ny = 0;
+    if (!intersect) {
+      var bestD2 = Infinity, bestDx = 0, bestDy = 0;
+      var t1 = sepClosestT(p0x, p0y, q0x, q0y, rbx, rby);
+      var cx1 = q0x + t1 * rbx, cy1 = q0y + t1 * rby;
+      var dx1 = cx1 - p0x, dy1 = cy1 - p0y, d2 = dx1 * dx1 + dy1 * dy1;
+      if (d2 < bestD2) { bestD2 = d2; bestDx = dx1; bestDy = dy1; }
+
+      var t2 = sepClosestT(p1x, p1y, q0x, q0y, rbx, rby);
+      var cx2 = q0x + t2 * rbx, cy2 = q0y + t2 * rby;
+      var dx2 = cx2 - p1x, dy2 = cy2 - p1y;
+      d2 = dx2 * dx2 + dy2 * dy2;
+      if (d2 < bestD2) { bestD2 = d2; bestDx = dx2; bestDy = dy2; }
+
+      var t3 = sepClosestT(q0x, q0y, p0x, p0y, rax, ray);
+      var px3 = p0x + t3 * rax, py3 = p0y + t3 * ray;
+      var dx3 = q0x - px3, dy3 = q0y - py3;
+      d2 = dx3 * dx3 + dy3 * dy3;
+      if (d2 < bestD2) { bestD2 = d2; bestDx = dx3; bestDy = dy3; }
+
+      var t4 = sepClosestT(q1x, q1y, p0x, p0y, rax, ray);
+      var px4 = p0x + t4 * rax, py4 = p0y + t4 * ray;
+      var dx4 = q1x - px4, dy4 = q1y - py4;
+      d2 = dx4 * dx4 + dy4 * dy4;
+      if (d2 < bestD2) { bestD2 = d2; bestDx = dx4; bestDy = dy4; }
+
+      d = Math.sqrt(bestD2);
+      if (d > 1e-4) { nx = bestDx / d; ny = bestDy / d; }
+    }
+    if (d <= 1e-4) {
+      d = 0;
+      var cdx = bx - ax, cdy = by - ay, cd = Math.sqrt(cdx * cdx + cdy * cdy);
+      if (cd > 1e-4) { nx = cdx / cd; ny = cdy / cd; }
+      else {
+        var a0 = (i * 2.399963 + j * 0.713) % (Math.PI * 2);
+        nx = Math.cos(a0); ny = Math.sin(a0);
       }
     }
-    if (!moved) return;
+    SEP_CN[0] = d; SEP_CN[1] = nx; SEP_CN[2] = ny;
+  }
+
+  function sepClampHud(x, y, minX, minY, maxX, maxY, hl, hr, ht, hb) {
+    x = Math.max(minX, Math.min(maxX, x));
+    y = Math.max(minY, Math.min(maxY, y));
+    if (x > hl && x < hr && y > ht && y < hb) {
+      var bestD = Infinity, bx = x, by = y, found = false;
+      if (hl >= minX && x - hl < bestD) { bestD = x - hl; bx = hl; by = y; found = true; }
+      if (hr <= maxX && hr - x < bestD) { bestD = hr - x; bx = hr; by = y; found = true; }
+      if (ht >= minY && y - ht < bestD) { bestD = y - ht; bx = x; by = ht; found = true; }
+      if (hb <= maxY && hb - y < bestD) { bestD = hb - y; bx = x; by = hb; found = true; }
+      if (found) {
+        x = Math.max(minX, Math.min(maxX, bx));
+        y = Math.max(minY, Math.min(maxY, by));
+      }
+    }
+    SEP_PT[0] = x; SEP_PT[1] = y;
+  }
+
+  function sepPointBlocked(px, py, cr, ob, walk) {
+    if (!ob) return false;
+    if (ob.hits(px, py, cr)) return true;
+    return !!(walk && ob.walkable && !ob.walkable(px, py, Math.max(14, cr * 0.72)));
+  }
+
+  function sepConstrain(x, y, cr, ob, minX, minY, maxX, maxY, hl, hr, ht, hb, walk) {
+    sepClampHud(x, y, minX, minY, maxX, maxY, hl, hr, ht, hb);
+    if (sepPointBlocked(SEP_PT[0], SEP_PT[1], cr, ob, walk)) {
+      var ox = SEP_PT[0], oy = SEP_PT[1], ox2 = ox, oy2 = oy, bx = ox, by = oy, found = false, bestD2 = Infinity;
+      for (var r = 2; r <= 36; r += 2) {
+        if ((r - 1) * (r - 1) > bestD2 && found) break;
+        for (var k = 0; k < 16; k++) {
+          var a = k * Math.PI / 8;
+          var qx = bx + Math.cos(a) * r, qy = by + Math.sin(a) * r;
+          sepClampHud(qx, qy, minX, minY, maxX, maxY, hl, hr, ht, hb);
+          var px = SEP_PT[0], py = SEP_PT[1];
+          var mdx = px - ox, mdy = py - oy, d2 = mdx * mdx + mdy * mdy;
+          if (d2 >= bestD2) continue;
+          if (!sepPointBlocked(px, py, cr, ob, walk)) { bestD2 = d2; ox2 = px; oy2 = py; found = true; }
+        }
+      }
+      if (found) { SEP_PT[0] = ox2; SEP_PT[1] = oy2; }
+      else sepClampHud(bx, by, minX, minY, maxX, maxY, hl, hr, ht, hb);
+    }
+  }
+
+  // Один подпункт пары (bug self относительно oth): выбираем ближайший к идеальному
+  // сдвигу допустимый вариант, максимизирующий итоговую дистанцию до цели pairMin.
+  function sepPolishOne(self, oth, dirX, dirY, step, pairD, x, y, segX, segY, cr, ob, bMinX, bMinY, bMaxX, bMaxY, walkOk, hl, hr, ht, hb) {
+    var sx0 = x[self], sy0 = y[self], tx = x[oth], ty = y[oth];
+    var asx = segX[self], asy = segY[self], bsx = segX[oth], bsy = segY[oth];
+    var bestX = sx0, bestY = sy0;
+    sepConstrain(sx0 + dirX * step, sy0 + dirY * step, cr[self], ob, bMinX[self], bMinY[self], bMaxX[self], bMaxY[self], hl, hr, ht, hb, walkOk[self]);
+    bestX = SEP_PT[0]; bestY = SEP_PT[1];
+    sepCapsuleInfo(bestX, bestY, asx, asy, tx, ty, bsx, bsy, self, oth);
+    var bestScore = Math.min(SEP_CN[0], pairD), bmx = bestX - sx0, bmy = bestY - sy0, bestMove2 = bmx * bmx + bmy * bmy;
+    if (bestScore >= pairD - 1e-3) { x[self] = bestX; y[self] = bestY; return; }
+    for (var c = 1; c < 5; c++) {
+      var rx = sx0, ry = sy0;
+      if (c === 1) { rx += dirX * step; }
+      else if (c === 2) { ry += dirY * step; }
+      else if (c === 3) { rx += dirX * step * 0.4 - dirY * step * 0.75; ry += dirY * step * 0.4 + dirX * step * 0.75; }
+      else { rx += dirX * step * 0.4 + dirY * step * 0.75; ry += dirY * step * 0.4 - dirX * step * 0.75; }
+      sepConstrain(rx, ry, cr[self], ob, bMinX[self], bMinY[self], bMaxX[self], bMaxY[self], hl, hr, ht, hb, walkOk[self]);
+      var qx = SEP_PT[0], qy = SEP_PT[1];
+      sepCapsuleInfo(qx, qy, asx, asy, tx, ty, bsx, bsy, self, oth);
+      var score = Math.min(SEP_CN[0], pairD);
+      var mdx = qx - sx0, mdy = qy - sy0, move2 = mdx * mdx + mdy * mdy;
+      if (score > bestScore + 0.15 || (score >= bestScore - 1e-4 && move2 < bestMove2 * 0.5)) {
+        bestScore = score; bestMove2 = move2; bestX = qx; bestY = qy;
+      }
+      if (bestScore >= pairD - 1e-3) break;
+    }
+    x[self] = bestX; y[self] = bestY;
+  }
+
+  function separateBugs(dt) {
+    var n = bugs.length, i, j;
+    if (n < 2) return;
+    var x = new Array(n), y = new Array(n), ox = new Array(n), oy = new Array(n);
+    var rad = new Array(n), cr = new Array(n), im = new Array(n), on = new Array(n);
+    var segLen = new Array(n), segX = new Array(n), segY = new Array(n);
+    var bMinX = new Array(n), bMinY = new Array(n), bMaxX = new Array(n), bMaxY = new Array(n), walkOk = new Array(n);
     for (i = 0; i < n; i++) {
-      b = bugs[i];
-      if (window.BUGS.obstacles) window.BUGS.obstacles.resolve(b, ox[i], oy[i], collisionRadius(b));
-      place(b);
+      var b0 = bugs[i];
+      x[i] = ox[i] = b0.x; y[i] = oy[i] = b0.y;
+      rad[i] = bodySeparationRadius(b0);
+      cr[i] = collisionRadius(b0);
+      im[i] = 1 / sepMass(b0);
+      on[i] = !sepSkip(b0);
+      var key0 = b0.cfg.spriteId || b0.cfg.id;
+      var halfLpx = ((SPR_BODY_LEN_SPR[key0] || 115) / 192) * (b0._sprCellPx || 160) * (b0.scale || 1) / 2;
+      var seg0 = Math.max(0, halfLpx * 1.04 - rad[i]);
+      segLen[i] = seg0;
+      var sa = b0.sprAngle || 0;
+      segX[i] = Math.sin(sa) * seg0;
+      segY[i] = -Math.cos(sa) * seg0;
+    }
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var maxX = vw - SEP_MARGIN, maxY = vh - SEP_MARGIN;
+    for (i = 0; i < n; i++) {
+      walkOk[i] = !bugs[i].boss;
+      var isBossGrp = bugs[i].boss || bugs[i].role === 'clone';
+      bMinX[i] = isBossGrp ? Math.max(SEP_MARGIN, vw * 0.12) : SEP_MARGIN;
+      bMaxX[i] = isBossGrp ? Math.min(maxX, vw * 0.88) : maxX;
+      bMinY[i] = isBossGrp ? Math.max(SEP_MARGIN, vh * 0.16) : SEP_MARGIN;
+      bMaxY[i] = isBossGrp ? Math.min(maxY, vh * 0.84) : maxY;
+    }
+    var hz = window.BUGS.hudZone, hPad = 18;
+    var hl = hz ? hz.left - hPad : -1e6, hr = hz ? hz.right + hPad : -1e5;
+    var ht = hz ? hz.top - hPad : -1e6, hb = hz ? hz.bottom + hPad : -1e5;
+    var ob = window.BUGS.obstacles;
+    for (var pass = 0; pass < SEP_OUTER; pass++) {
+      for (var it = 0; it < SEP_ITERS; it++) {
+        for (i = 0; i < n; i++) {
+          if (!on[i]) continue;
+          for (j = i + 1; j < n; j++) {
+            if (!on[j]) continue;
+            var dx = x[j] - x[i], dy = y[j] - y[i];
+            var pairMin = rad[i] + rad[j] + SEP_PAD;
+            var reach = segLen[i] + segLen[j] + pairMin;
+            var d2 = dx * dx + dy * dy;
+            if (d2 >= reach * reach) continue;
+            var pen, ux, uy;
+            if (segLen[i] < 0.05 && segLen[j] < 0.05) {
+              var d = Math.sqrt(d2);
+              if (d > 1e-4) { ux = dx / d; uy = dy / d; }
+              else {
+                var a0 = (i * 2.399963 + j * 0.713) % (Math.PI * 2);
+                ux = Math.cos(a0); uy = Math.sin(a0);
+              }
+              pen = pairMin - d;
+            } else {
+              sepCapsuleInfo(x[i], y[i], segX[i], segY[i], x[j], y[j], segX[j], segY[j], i, j);
+              ux = SEP_CN[1]; uy = SEP_CN[2];
+              pen = pairMin - SEP_CN[0];
+            }
+            if (pen <= 0) continue;
+            var wSum = im[i] + im[j];
+            var wi = im[i] / wSum, wj = im[j] / wSum;
+            x[i] -= ux * pen * wi; y[i] -= uy * pen * wi;
+            x[j] += ux * pen * wj; y[j] += uy * pen * wj;
+          }
+        }
+      }
+      for (i = 0; i < n; i++) {
+        if (!on[i]) continue;
+        sepClampHud(x[i], y[i], bMinX[i], bMinY[i], bMaxX[i], bMaxY[i], hl, hr, ht, hb);
+        x[i] = SEP_PT[0]; y[i] = SEP_PT[1];
+        var bi = bugs[i];
+        bi.x = x[i]; bi.y = y[i];
+        if (ob) {
+          ob.resolve(bi, ox[i], oy[i], cr[i]);
+          x[i] = bi.x; y[i] = bi.y;
+        }
+      }
+    }
+    // Финальная доводка после последнего ob.resolve: позиции сначала выводятся из
+    // мебели/HUD/за границ, затем пары разводятся с проверкой допустимости каждого
+    // кандидата (вдоль стен и краёв HUD развод идёт по касательной, а не сквозь соседа).
+    for (i = 0; i < n; i++) {
+      if (!on[i]) continue;
+      sepConstrain(x[i], y[i], cr[i], ob, bMinX[i], bMinY[i], bMaxX[i], bMaxY[i], hl, hr, ht, hb, walkOk[i]);
+      x[i] = SEP_PT[0]; y[i] = SEP_PT[1];
+    }
+    for (var fit = 0; fit < SEP_FINAL_ITERS; fit++) {
+      for (i = 0; i < n; i++) {
+        if (!on[i]) continue;
+        for (j = i + 1; j < n; j++) {
+          if (!on[j]) continue;
+          var fdx = x[j] - x[i], fdy = y[j] - y[i];
+          var fMin = rad[i] + rad[j] + SEP_PAD;
+          var fReach = segLen[i] + segLen[j] + fMin;
+          if (fdx * fdx + fdy * fdy >= fReach * fReach) continue;
+          sepCapsuleInfo(x[i], y[i], segX[i], segY[i], x[j], y[j], segX[j], segY[j], i, j);
+          var fpen = fMin - SEP_CN[0];
+          if (fpen <= 0) continue;
+          var fux = SEP_CN[1], fuy = SEP_CN[2];
+          var fwSum = im[i] + im[j];
+          var fwi = im[i] / fwSum, fwj = im[j] / fwSum;
+          sepPolishOne(i, j, -fux, -fuy, fpen * fwi, fMin, x, y, segX, segY, cr, ob, bMinX, bMinY, bMaxX, bMaxY, walkOk, hl, hr, ht, hb);
+          sepPolishOne(j, i, fux, fuy, fpen * fwj, fMin, x, y, segX, segY, cr, ob, bMinX, bMinY, bMaxX, bMaxY, walkOk, hl, hr, ht, hb);
+        }
+      }
+    }
+    for (i = 0; i < n; i++) {
+      if (!on[i]) continue;
+      bugs[i].x = x[i]; bugs[i].y = y[i];
+    }
+  }
+
+  function updateSprAngle(bug) {
+    if (!bug.sprRot || REDUCED) return;
+    var vx = bug.vx || 0, vy = bug.vy || 0;
+    if ((vx * vx + vy * vy) < 64) return;
+    var dx = bug._stepX != null ? bug.x - bug._stepX : 0;
+    var dy = bug._stepY != null ? bug.y - bug._stepY : 0;
+    var d2 = dx * dx + dy * dy, target = null;
+    if (d2 > 0.1225 && d2 < 1600) target = Math.atan2(dx, -dy);
+    else if (window.BUGS.behaviors && !window.BUGS.behaviors[bug.cfg.behavior]) target = Math.atan2(vx, -vy);
+    if (target !== null) {
+      var cur = bug.sprAngle || 0;
+      var d = ((target - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      var k = Math.min(1, lastPlaceDt * (bug.cfg.id === 'racer' ? 15 : 10));
+      var next = cur + d * k;
+      bug.sprAngle = ((next + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     }
   }
 
   /* ---------- тик ---------- */
 
   function step(dt, cursor) {
+    lastPlaceDt = dt > 0 ? Math.min(0.05, dt) : 1 / 60;
     updateAim(cursor, dt);
 
     var beh = window.BUGS.behaviors;
@@ -1115,13 +1612,28 @@ window.BUGS.overlay = (function () {
     } else {
       for (i = 0; i < bugs.length; i++) {
         b = bugs[i];
+        b._stepX = b.x; b._stepY = b.y;
         fn = b.split ? beh.split : beh[b.cfg.behavior]; // половинка: разлёт → scurry
         var prevX = b.x, prevY = b.y;
         if (fn) fn(b, dt, cursor);
         if (window.BUGS.obstacles) window.BUGS.obstacles.resolve(b, prevX, prevY, collisionRadius(b));
-        place(b);
+        // Фаза шага — строго по фактическому смещению после разрешения коллизий (а не по заданному vx/vy):
+        // жук, упёршийся в препятствие и стоящий на месте, не перебирает лапами на полной скорости.
+        // В perf-lite/REDUCED кадры статичны (walk1/idle/special) — фазу не копим.
+        if (b.sprRot && dt > 0 && !gaitLiteBlocked()) {
+          var gdx = b.x - prevX, gdy = b.y - prevY;
+          var gdist = Math.sqrt(gdx * gdx + gdy * gdy);
+          if (gdist < 40 && b._moving) { // отсекаем телепорты и пассивные микросдвиги стоящего жука (separation)
+            var stride = gaitStridePx(b.cfg.spriteId || b.cfg.id, b._sprCellPx, b.scale || 1);
+            b.gaitPhase = ((b.gaitPhase || 0) + gdist / stride) % 1;
+            var vInst = gdist / dt;
+            b._gaitVel = (b._gaitVel || 0) + (vInst - (b._gaitVel || 0)) * Math.min(1, dt * 12);
+          }
+        }
+        updateSprAngle(b);
       }
       separateBugs(dt);
+      for (i = 0; i < bugs.length; i++) place(bugs[i]);
     }
 
     // обработка флагов босса (события, поднятые в behaviors)
@@ -1526,11 +2038,21 @@ window.BUGS.overlay = (function () {
 
     // decoy: инкремент + спавн двух приманок (extra, вне счётчика)
     if (c.behavior === 'decoy') {
-      particlesAt(bug.x, bug.y, c.color);
+      var bx = bug.x, by = bug.y;
+      particlesAt(bx, by, c.color);
       resolve(c.id);
       removeBug(bug);
-      spawnOne(window.BUGS.config.spawned.extra, 'extra', c.id);
-      spawnOne(window.BUGS.config.spawned.extra, 'extra', c.id);
+      var ang = Math.random() * Math.PI * 2;
+      var nearFree = function (baseAngle, d) {
+        for (var i = 0; i < 24; i++) {
+          var a = baseAngle + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.42;
+          var q = { x: bx + Math.cos(a) * d, y: by + Math.sin(a) * d };
+          if (!obstacleBlocked(q)) return q;
+        }
+        return { x: bx, y: by };
+      };
+      spawnOne(window.BUGS.config.spawned.extra, 'extra', c.id, nearFree(ang, 30 + Math.random() * 14));
+      spawnOne(window.BUGS.config.spawned.extra, 'extra', c.id, nearFree(ang + Math.PI * (0.85 + Math.random() * 0.3), 30 + Math.random() * 14));
       return;
     }
 
@@ -1686,7 +2208,7 @@ window.BUGS.overlay = (function () {
       startX: sx,
       startY: sy
     };
-    bug.scale = BOSS_SIZES[0] / BOSS_BASE; // раунд 1 (1.0 относительно config size 1.4)
+    bug.scale = BOSS_SIZES[0] / BOSS_BASE; // раунд 1 (BOSS_SIZES[0] / BOSS_BASE)
     bug.x = sx;
     bug.y = sy;
 
@@ -1696,12 +2218,12 @@ window.BUGS.overlay = (function () {
     syncGoal(); // уже с bug.boss: показываем «Волна 1 · Original»
   }
 
-  var BOSS_BAR_W = [84, 112, 140]; // ширина бара по раундам — сегменты длиннее = жук «сильнее»
+  var BOSS_BAR_W = [76, 96, 116]; // ширина бара по раундам — сегменты длиннее = жук «сильнее»
 
   // позиция и ширина боксов босса (отдельно от жука — без наследования scale)
   function positionBossBars(bug) {
     if (!bug.barsEl || !bug.boss) return;
-    var size = BASE * bug.cfg.size;   // 42
+    var size = BASE * bug.cfg.size;   // 68.04 при size 1.4
     var sc = bug.scale || 1;
     var halfH = size * sc / 2;        // визуальная полувысота жука
     var barW = BOSS_BAR_W[Math.min(bug.boss.round - 1, 2)];
@@ -1788,30 +2310,74 @@ window.BUGS.overlay = (function () {
     return out;
   }
 
+  function bossZoneBox(rad) {
+    var W = window.innerWidth, H = window.innerHeight;
+    var pad = Math.max(28, (rad || 24) + 6);
+    return {
+      left: Math.max(pad, W * 0.5 - W * 0.38),
+      right: Math.min(W - pad, W * 0.5 + W * 0.38),
+      top: Math.max(pad, H * 0.5 - H * 0.34),
+      bottom: Math.min(H - pad, H * 0.5 + H * 0.34)
+    };
+  }
+
+  function bossZoneSpotOk(p, box, rad, minSep, ignoreBug) {
+    if (p.x < box.left || p.x > box.right || p.y < box.top || p.y > box.bottom) return false;
+    if (obstacleBlocked(p, rad)) return false;
+    for (var i = 0; i < bugs.length; i++) {
+      var o = bugs[i];
+      if (o === ignoreBug) continue;
+      if (Math.hypot(o.x - p.x, o.y - p.y) < minSep) return false;
+    }
+    return true;
+  }
+
+  // Возвращает свободную точку внутри расширенной зоны босса рядом с заданной.
+  function fitBossZoneSpot(p, rad, ignoreBug) {
+    var box = bossZoneBox(rad);
+    var minSep = Math.max(96, rad * 2.4);
+    var q = { x: Math.max(box.left, Math.min(box.right, p.x)), y: Math.max(box.top, Math.min(box.bottom, p.y)) };
+    if (bossZoneSpotOk(q, box, rad, minSep, ignoreBug)) return q;
+    for (var r = 12; r <= 130; r += 12) {
+      for (var k = 0; k < 16; k++) {
+        var a = k * Math.PI / 8 + r * 0.17;
+        var c = { x: q.x + Math.cos(a) * r, y: q.y + Math.sin(a) * r };
+        c.x = Math.max(box.left, Math.min(box.right, c.x));
+        c.y = Math.max(box.top, Math.min(box.bottom, c.y));
+        if (bossZoneSpotOk(c, box, rad, minSep, ignoreBug)) return c;
+      }
+    }
+    var nav = window.BUGS.nav;
+    for (var t = 0; t < 16 && nav; t++) {
+      var nq = nav.randomPoint(q.x, q.y, 0, 220, box, rad);
+      if (nq && bossZoneSpotOk(nq, box, rad, minSep, ignoreBug)) return nq;
+    }
+    return q;
+  }
+
   function cloneSpot(boss, idx, total) {
     var bx = boss.x, by = boss.y;
     var brad = collisionRadius(boss);
+    var cloneCfg = window.BUGS.config.spawned.clone;
+    var crad = Math.max(16, BASE * cloneCfg.size * (boss.scale || 1) * 0.5);
+    var minD = Math.max(150, brad * 3);
+    var box = bossZoneBox(crad);
     var base = Math.random() * Math.PI * 2;
-    for (var t = 0; t < 60; t++) {
-      var ang = base + idx * Math.PI * 2 / total + ((t % 9) - 4) * 0.16;
-      var rad = 88 + (t % 6) * 22 + Math.random() * 12;
-      var x = bx + Math.cos(ang) * rad;
-      var y = by + Math.sin(ang) * rad;
-      var edge = Math.max(28, brad + 2);
-      if (x < edge || y < edge || x > window.innerWidth - edge || y > window.innerHeight - edge) continue;
-      var p = { x: x, y: y };
-      if (obstacleBlocked(p, brad)) continue;
-      var near = 1e9;
-      for (var k = 0; k < bugs.length; k++) {
-        var dd = Math.hypot(bugs[k].x - x, bugs[k].y - y);
-        if (dd < near) near = dd;
-      }
-      if (near < Math.max(72, brad * 2.05)) continue;
+    var n = total || 1;
+    for (var t = 0; t < 90; t++) {
+      var sectorSpread = Math.PI * 2 / n;
+      var jitter = t < 50 ? (Math.random() - 0.5) * sectorSpread * 0.42 : (Math.random() - 0.5) * sectorSpread * 0.8;
+      var ang = base + idx * sectorSpread + jitter + (t >= 50 ? (t - 50) * 0.19 : 0);
+      var rad = t < 60 ? (180 + Math.random() * 160) : (190 + (t % 5) * 32 + Math.random() * 20);
+      var p = { x: bx + Math.cos(ang) * rad, y: by + Math.sin(ang) * rad };
+      if (!bossZoneSpotOk(p, box, crad, minD, null)) continue;
       return p;
     }
     var nav = window.BUGS.nav;
-    var q = nav && nav.randomPoint(bx, by, 80, 220, null, brad);
-    if (q) return q;
+    for (var f = 0; f < 14 && nav; f++) {
+      var q = nav.randomPoint(bx, by, 175, 340, box, crad);
+      if (q && bossZoneSpotOk(q, box, crad, minD, null)) return q;
+    }
     return randomPosAway();
   }
 
@@ -1842,8 +2408,9 @@ window.BUGS.overlay = (function () {
     B.repDone = true; // клонирование в этой волне больше не повторится
     B.scaleFrom = bug.scale;
     bug.vx = 0; bug.vy = 0;
+    bug._sprFlying = false;
     if (bug.el) {
-      bug.el.classList.remove('is-vulnerable', 'is-stunned', 'is-healing', 'is-crouching', 'is-airborne');
+      bug.el.classList.remove('is-vulnerable', 'is-stunned', 'is-healing', 'is-crouching', 'is-airborne', 'is-flying');
       bug.el.classList.add('is-replicating');
     }
     if (bug.barsEl) bug.barsEl.classList.add('is-masked');
@@ -1862,6 +2429,11 @@ window.BUGS.overlay = (function () {
     var bx = boss.x, by = boss.y;
     boss.x = pick.x; boss.y = pick.y;
     pick.x = bx; pick.y = by;
+    var brad = collisionRadius(boss);
+    var bpos = fitBossZoneSpot({ x: boss.x, y: boss.y }, brad, boss);
+    boss.x = bpos.x; boss.y = bpos.y;
+    var ppos = fitBossZoneSpot({ x: pick.x, y: pick.y }, brad, pick);
+    pick.x = ppos.x; pick.y = ppos.y;
     boss.vx = 0; boss.vy = 0;
     pick.vx = 0; pick.vy = 0;
     place(boss);
@@ -1969,7 +2541,7 @@ window.BUGS.overlay = (function () {
   function explodeBoss(bug) {
     bug.boss.phase = 'exploding';
     bug.boss.scaleFrom = bug.scale;
-    bug.boss.scaleTo = BOSS_SIZES[3] / BOSS_BASE; // 2.9×
+    bug.boss.scaleTo = BOSS_SIZES[3] / BOSS_BASE; // рост перед взрывом (1.85 / 1.4)
     bug.boss.growTimer = 0.3; // плавный рост до взрыва
     if (bug.barsEl) bug.barsEl.style.opacity = '0';
     // после плавного роста — вспышка + частицы + тряска, затем попап (не одновременно)
@@ -2309,7 +2881,10 @@ window.BUGS.overlay = (function () {
     closeHelp: closeHelp,
     isActive: isActive,
     getBugs: getBugs,
+    spawnOne: spawnOne,
     randomPosAway: randomPosAway, // для телепорта sleeper: только связная доступная зона
-    collisionRadius: collisionRadius
+    collisionRadius: collisionRadius,
+    bodySeparationRadius: bodySeparationRadius,
+    separateBugs: separateBugs
   };
 })();

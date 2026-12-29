@@ -139,30 +139,143 @@ window.BUGS.behaviors = (function () {
     return { x: cursor.x + lx, y: cursor.y + ly };
   }
 
-  function setRoute(bug, pts) { bug.route = pts; bug.routeI = 0; }
+  function setRoute(bug, pts, gx, gy) {
+    bug.route = pts; bug.routeI = 0;
+    bug.routeGoal = gx != null ? { x: gx, y: gy } : null;
+    bug._routeCheckT = 0.1;
+  }
+
+  function clearRoute(bug) {
+    bug.route = null; bug.routeI = 0; bug.routeGoal = null;
+  }
+
+  function allBugs() {
+    var ov = window.BUGS.overlay;
+    return ov && ov.getBugs ? ov.getBugs() : null;
+  }
+
+  function neighborActive(o, self) {
+    return o && o !== self && !o.dead && !(o.ai && o.ai.hidden) &&
+      !(o.split && o.split.phase === 'driving') &&
+      !(o.boss && (o.boss.phase === 'spawning' || o.boss.phase === 'exploding'));
+  }
+
+  function crowdCost(qx, qy, self, list, withPath) {
+    if (!list) return 0;
+    var cost = 0, bx = self.x, by = self.y;
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i];
+      if (!neighborActive(o, self)) continue;
+      var dx = o.x - qx, dy = o.y - qy, d2 = dx * dx + dy * dy;
+      if (d2 < 62500) {
+        var t = 1 - Math.sqrt(d2) / 250;
+        cost += 210 * t * t;
+      }
+      if (o.route && o.route.length) {
+        var g = o.routeGoal || o.route[o.route.length - 1];
+        var gdx = g.x - qx, gdy = g.y - qy, gd2 = gdx * gdx + gdy * gdy;
+        if (gd2 < 19600) cost += 45 + 145 * (1 - Math.sqrt(gd2) / 140);
+      }
+      if (withPath) {
+        var minD2 = Infinity;
+        for (var s = 1; s <= 4; s++) {
+          var k = s * 0.2;
+          var px = bx + (qx - bx) * k - o.x, py = by + (qy - by) * k - o.y;
+          var pd2 = px * px + py * py;
+          if (pd2 < minD2) minD2 = pd2;
+        }
+        if (minD2 < 7225) cost += (85 - Math.sqrt(minD2)) * 1.6;
+      }
+    }
+    return cost;
+  }
+
+  function stepLineClear(n, x0, y0, x1, y1, bodyR, nr) {
+    if (!n) return true;
+    if (n.lineClear(x0, y0, x1, y1, bodyR)) return true;
+    var mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5;
+    return !!(n.passable && n.passable(x1, y1, nr) && n.passable(mx, my, bodyR));
+  }
+
+  function chooseUnstickDir(bug, baseAngle, list, bodyR, nr) {
+    var n = navm();
+    var offs = UNSTICK_OFFS;
+    var bestDX = -Math.sin(baseAngle), bestDY = Math.cos(baseAngle), bestS = -Infinity;
+    for (var i = 0; i < offs.length; i++) {
+      var a = baseAngle + offs[i];
+      var ux = Math.cos(a), uy = Math.sin(a);
+      var ex = bug.x + ux * 52, ey = bug.y + uy * 52;
+      if (ex < 28 || ey < 28 || ex > window.innerWidth - 28 || ey > window.innerHeight - 28) continue;
+      var clearLine = !!(n && n.lineClear(bug.x, bug.y, ex, ey, bodyR));
+      var minD = 180;
+      for (var j = 0; list && j < list.length; j++) {
+        var o = list[j];
+        if (!neighborActive(o, bug)) continue;
+        var d = Math.hypot(o.x - ex, o.y - ey);
+        if (d < minD) minD = d;
+      }
+      var s = minD - Math.abs(offs[i]) * 12 + (clearLine ? 0 : -10000);
+      if (cv.valid && Math.hypot(cv.x - bug.x, cv.y - bug.y) < 320) {
+        s += Math.min(420, Math.hypot(ex - cv.x, ey - cv.y)) * 1.4;
+      }
+      if (s > bestS) { bestS = s; bestDX = ux; bestDY = uy; }
+    }
+    bug._unstickDX = bestDX; bug._unstickDY = bestDY;
+  }
+
+  var UNSTICK_OFFS = [0, 0.7854, -0.7854, 1.5708, -1.5708, 2.3562, -2.3562, 3.1416];
+
+  function unstickFollow(bug, dt, speed, list, bodyR, nr) {
+    bug._unstickT -= dt;
+    if (bug._unstickT <= 0) {
+      bug._unstickT = 0; clearRoute(bug); bug._mcT = 0; bug._mcX = bug.x; bug._mcY = bug.y;
+      return true;
+    }
+    var ux = bug._unstickDX || 1, uy = bug._unstickDY || 0;
+    var n = navm();
+    if (!stepLineClear(n, bug.x, bug.y, bug.x + ux * 34, bug.y + uy * 34, bodyR, nr)) {
+      chooseUnstickDir(bug, Math.atan2(uy, ux), list, bodyR, nr);
+      ux = bug._unstickDX; uy = bug._unstickDY;
+    }
+    var sp = speed * 0.88;
+    var tvx = ux * sp, tvy = uy * sp, k = Math.min(1, 12 * dt);
+    bug.vx = (bug.vx || 0) + (tvx - bug.vx) * k;
+    bug.vy = (bug.vy || 0) + (tvy - bug.vy) * k;
+    var vsp = Math.hypot(bug.vx, bug.vy);
+    if (vsp > speed && vsp > 0) { bug.vx *= speed / vsp; bug.vy *= speed / vsp; }
+    bug.x += bug.vx * dt; bug.y += bug.vy * dt;
+    return false;
+  }
 
   function routeTo(bug, tx, ty) {
     var n = navm();
     if (!n) return false;
     var pts = n.path(bug.x, bug.y, tx, ty, navRadius(bug));
     if (!pts || !pts.length) return false;
-    setRoute(bug, pts);
+    setRoute(bug, pts, tx, ty);
     return true;
   }
 
   function routeToRandom(bug, minD, maxD, box) {
     var n = navm();
-    if (!n) return false;
-    for (var t = 0; t < 8; t++) {
-      var p = n.randomPoint(bug.x, bug.y, minD, maxD, box, navRadius(bug));
-      if (p && routeTo(bug, p.x, p.y)) return true;
+    if (!n || bug._unstickT > 0) return false;
+    var nr = navRadius(bug), list = allBugs();
+    var cands = [];
+    for (var t = 0; t < 14; t++) {
+      var p = n.randomPoint(bug.x, bug.y, minD, maxD, box, nr);
+      if (p) cands.push({ x: p.x, y: p.y, s: crowdCost(p.x, p.y, bug, list, false) });
+    }
+    cands.sort(function (a, b) { return a.s - b.s; });
+    for (var i = 0; i < cands.length && i < 4; i++) {
+      if (routeTo(bug, cands[i].x, cands[i].y)) return true;
     }
     return false;
   }
 
-  // Точка отхода: из случайных клеток берём самую далёкую от (упредительного)
-  // курсора с поправкой на длину пути, затем ведём туда A*-маршрутом.
+  // Точка отхода: удаление от курсора с поправкой на соседей и занятость
+  // коридора; A* вызывается только для лучших кандидатов.
   function escapeRoute(bug, cursor, opts) {
+    if (bug._unstickT > 0) return false;
     opts = opts || {};
     var n = navm();
     if (!n || !cursor || cursor.x < -500) return false;
@@ -171,40 +284,164 @@ window.BUGS.behaviors = (function () {
     var maxD = opts.maxD != null ? opts.maxD : 420;
     var tries = opts.tries || 24;
     var penalty = opts.penalty != null ? opts.penalty : 0.25;
-    var best = null, bestScore = -Infinity;
+    var nr = navRadius(bug), list = allBugs();
+    var cands = [];
     for (var i = 0; i < tries; i++) {
-      var q = n.randomPoint(bug.x, bug.y, minD, maxD, null, navRadius(bug));
+      var q = n.randomPoint(bug.x, bug.y, minD, maxD, null, nr);
       if (!q) continue;
-      var score = Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(q.x - bug.x, q.y - bug.y) * penalty;
-      if (score > bestScore) { bestScore = score; best = q; }
+      var score = Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(q.x - bug.x, q.y - bug.y) * penalty -
+        crowdCost(q.x, q.y, bug, list, true) * (bug.boss ? 0.15 : 0.85);
+      cands.push({ x: q.x, y: q.y, s: score });
     }
-    if (!best) return false;
-    return routeTo(bug, best.x, best.y);
+    cands.sort(function (a, b) { return b.s - a.s; });
+    var maxAStar = bug.boss ? 10 : 4;
+    for (var k = 0; k < cands.length && k < maxAStar; k++) {
+      if (routeTo(bug, cands[k].x, cands[k].y)) return true;
+    }
+    return false;
   }
 
-  // Ведём по точкам маршрута. turn=0 — точно держим скорость, >0 — плавный
-  // доворот (инерция). true — маршрут закончен.
+  function pointNearNeighbor(px, py, self, list) {
+    for (var i = 0; list && i < list.length; i++) {
+      var o = list[i];
+      if (!neighborActive(o, self)) continue;
+      var dx = o.x - px, dy = o.y - py, d2 = dx * dx + dy * dy;
+      var lim = ((o.vx || 0) * (o.vx || 0) + (o.vy || 0) * (o.vy || 0)) < 1600 ? 34 : 25;
+      if (d2 < lim * lim) return true;
+    }
+    return false;
+  }
+
+  var AV_OUT = [0, 0];
+  function avoidSum(bug, ux, uy, list, side, avoidR, out) {
+    var ax = 0, ay = 0;
+    for (var i = 0; list && i < list.length; i++) {
+      var o = list[i];
+      if (!neighborActive(o, bug)) continue;
+      var dx = o.x - bug.x, dy = o.y - bug.y, d2 = dx * dx + dy * dy;
+      if (d2 >= avoidR * avoidR || d2 < 1) continue;
+      var d = Math.sqrt(d2), fx = dx / d, fy = dy / d;
+      var ahead = fx * ux + fy * uy;
+      if (ahead < 0.05) continue;
+      var w = (1 - d / avoidR) * ahead;
+      ax += (-uy * side - fx * 0.6) * w;
+      ay += (ux * side - fy * 0.6) * w;
+    }
+    out[0] = ax; out[1] = ay;
+  }
+
+  // Ведём по точкам маршрута с локальным обходом соседей, проверкой видимости
+  // точки после внешних сдвигов и выходом из буксовки. turn=0 — без жёсткого рывка вектора.
   function followRoute(bug, dt, speed, turn) {
+    var n = navm(), list = allBugs(), ov = window.BUGS.overlay;
+    var bodyR = ov && ov.bodySeparationRadius ? ov.bodySeparationRadius(bug) : 22;
+    var nr = navRadius(bug);
+    if (bug._unstickT > 0) return unstickFollow(bug, dt, speed, list, bodyR, nr);
     var pts = bug.route;
     if (!pts || !pts.length) return true;
     var i = bug.routeI || 0;
+    if (i >= pts.length) { clearRoute(bug); return true; }
+
+    if (bug.routeGoal && n) {
+      bug._routeCheckT = (bug._routeCheckT == null ? 0.1 : bug._routeCheckT) - dt;
+      if (bug._routeCheckT <= 0) {
+        bug._routeCheckT = 0.09 + Math.random() * 0.03;
+        var cp = pts[i];
+        if (!n.lineClear(bug.x, bug.y, cp.x, cp.y, nr)) {
+          var goal = bug.routeGoal, goalD = Math.hypot(goal.x - cp.x, goal.y - cp.y), foundI = -1;
+          for (var j = i + 1; j < pts.length && j <= i + 6; j++) {
+            var np = pts[j];
+            if (Math.hypot(goal.x - np.x, goal.y - np.y) < goalD &&
+                n.lineClear(bug.x, bug.y, np.x, np.y, nr)) { foundI = j; break; }
+          }
+          if (foundI >= 0) { i = foundI; bug.routeI = i; }
+          else {
+            var gx = goal.x, gy = goal.y;
+            if (routeTo(bug, gx, gy)) { pts = bug.route; i = bug.routeI || 0; }
+            else { clearRoute(bug); bug.vx = 0; bug.vy = 0; return true; }
+          }
+        }
+      }
+    }
+
+    var skipNear = Math.max(16, bodyR * 0.9);
     while (i < pts.length) {
       var p = pts[i];
       var dx = p.x - bug.x, dy = p.y - bug.y;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d < 10) { i++; continue; }
-      var tvx = dx / d * speed, tvy = dy / d * speed;
-      if (turn) {
-        var k = Math.min(1, turn * dt);
-        bug.vx += (tvx - bug.vx) * k;
-        bug.vy += (tvy - bug.vy) * k;
-      } else { bug.vx = tvx; bug.vy = tvy; }
+      if (i < pts.length - 1 && n) {
+        if (d < skipNear || (d < 140 && pointNearNeighbor(p.x, p.y, bug, list))) {
+          var np2 = pts[i + 1];
+          if (n.lineClear(bug.x, bug.y, np2.x, np2.y, nr)) { i++; continue; }
+        }
+      } else if (i === pts.length - 1 && d < 42 && pointNearNeighbor(p.x, p.y, bug, list)) {
+        clearRoute(bug);
+        bug._mcT = 0; bug._mcX = null;
+        if (!bug.boss && !(bug._unstickT > 0)) {
+          bug._unstickT = 0.4 + Math.random() * 0.15;
+          chooseUnstickDir(bug, Math.atan2(dy, dx), list, bodyR, nr);
+          unstickFollow(bug, dt, speed, list, bodyR, nr);
+        } else { bug.vx *= 0.4; bug.vy *= 0.4; }
+        return true;
+      }
+      var ux = dx / d, uy = dy / d;
+      var avoidR = Math.min(130, Math.max(92, speed * 0.55 + bodyR));
+      var committed = (bug._avoidSideT || 0) > 0;
+      var side = committed ? (bug._avoidSide || 1) : (bug._avoidSide || 1);
+      bug._avoidSideT = Math.max(0, (bug._avoidSideT || 0) - dt);
+      avoidSum(bug, ux, uy, list, side, avoidR, AV_OUT);
+      var dirX = ux + AV_OUT[0] * 1.3, dirY = uy + AV_OUT[1] * 1.3;
+      var dl = Math.hypot(dirX, dirY) || 1;
+      dirX /= dl; dirY /= dl;
+      var probe = Math.min(36, Math.max(20, speed * 0.2)), sideClear = true;
+      if (AV_OUT[0] !== 0 || AV_OUT[1] !== 0) {
+        sideClear = stepLineClear(n, bug.x, bug.y, bug.x + dirX * probe, bug.y + dirY * probe, bodyR, nr);
+        if (!sideClear && !committed) {
+          avoidSum(bug, ux, uy, list, -side, avoidR, AV_OUT);
+          dirX = ux + AV_OUT[0] * 1.3; dirY = uy + AV_OUT[1] * 1.3;
+          dl = Math.hypot(dirX, dirY) || 1; dirX /= dl; dirY /= dl;
+          side = -side;
+          sideClear = stepLineClear(n, bug.x, bug.y, bug.x + dirX * probe, bug.y + dirY * probe, bodyR, nr);
+        }
+        bug._avoidSide = side; bug._avoidSideT = 0.65;
+      }
+      var align = dirX * ux + dirY * uy;
+      var spd = speed * (align < 1 ? Math.max(0.5, 0.45 + align * 0.55) : 1);
+      if (!sideClear && committed) spd *= 0.45;
+      var tvx = dirX * spd, tvy = dirY * spd;
+      var k = Math.min(1, (turn > 0 ? turn : 13) * dt);
+      bug.vx = (bug.vx || 0) + (tvx - bug.vx) * k;
+      bug.vy = (bug.vy || 0) + (tvy - bug.vy) * k;
+      var vsp = Math.hypot(bug.vx, bug.vy);
+      if (vsp > speed && vsp > 0) { bug.vx *= speed / vsp; bug.vy *= speed / vsp; }
       bug.x += bug.vx * dt;
       bug.y += bug.vy * dt;
       bug.routeI = i;
+
+      if (bug.routeGoal && speed > 25 && dt > 0 && !bug.boss) {
+        var goalNow = bug.routeGoal;
+        if (Math.hypot(goalNow.x - bug.x, goalNow.y - bug.y) > 20) {
+          if (bug._mcX == null) { bug._mcX = bug.x; bug._mcY = bug.y; bug._mcLX = bug.x; bug._mcLY = bug.y; bug._mcT = 0; bug._mcPath = 0; }
+          bug._mcPath = (bug._mcPath || 0) + Math.hypot(bug.x - bug._mcLX, bug.y - bug._mcLY);
+          bug._mcLX = bug.x; bug._mcLY = bug.y;
+          bug._mcT = (bug._mcT || 0) + dt;
+          if (bug._mcT >= 0.34) {
+            var net = Math.hypot(bug.x - bug._mcX, bug.y - bug._mcY);
+            var mPath = bug._mcPath || 0;
+            bug._mcX = bug.x; bug._mcY = bug.y; bug._mcT = 0; bug._mcPath = 0;
+            if (net < 8) {
+              clearRoute(bug);
+              bug._unstickT = 0.45 + Math.random() * 0.15;
+              chooseUnstickDir(bug, Math.atan2(dy, dx), list, bodyR, nr);
+              unstickFollow(bug, dt, speed, list, bodyR, nr);
+            }
+          }
+        } else { bug._mcT = 0; bug._mcX = bug.x; bug._mcY = bug.y; bug._mcLX = bug.x; bug._mcLY = bug.y; bug._mcPath = 0; }
+      }
       return false;
     }
-    bug.route = null; bug.routeI = 0;
+    clearRoute(bug);
     return true;
   }
 
@@ -216,6 +453,14 @@ window.BUGS.behaviors = (function () {
   // Запасной ход, если карты нет или маршрут не построился: старое движение
   // по прямой с отскоком от стен (поведение не замирает).
   function legacyLinear(bug, dt) {
+    if (bug._unstickT > 0) {
+      var ov = window.BUGS.overlay;
+      var bodyR = ov && ov.bodySeparationRadius ? ov.bodySeparationRadius(bug) : 22;
+      var sp = Math.max(BASE_SPEED, Math.hypot(bug.vx || 0, bug.vy || 0));
+      unstickFollow(bug, dt, sp, allBugs(), bodyR, navRadius(bug));
+      keepInBounds(bug);
+      return;
+    }
     ensureVelocity(bug);
     bug.x += bug.vx * dt;
     bug.y += bug.vy * dt;
@@ -254,11 +499,12 @@ window.BUGS.behaviors = (function () {
       var q = pts[i];
       if (q.x < z.left - 2 || q.x > z.right + 2 || q.y < z.top - 2 || q.y > z.bottom + 2) return false;
     }
-    setRoute(bug, pts);
+    setRoute(bug, pts, p.x, p.y);
     return true;
   }
 
   function tinyBot(bug, dt, cursor) {
+    if (bug._unstickT > 0) { followRoute(bug, dt, BASE_SPEED * 0.8, 0); return; }
     var z = textZone();
     var n = navm();
     if (!z || !n) { legacyLinear(bug, dt); return; }
@@ -268,33 +514,38 @@ window.BUGS.behaviors = (function () {
     if (a.mode === 'drift') {
       if (dd < 110) {
         a.mode = 'freeze'; a.t = 0.5 + Math.random() * 0.5;
-        bug.vx = 0; bug.vy = 0; bug.route = null; bug.trail = 0;
+        bug.vx = 0; bug.vy = 0; clearRoute(bug); bug.trail = 0;
         return;
       }
       a.t -= dt;
       if (!bug.route || a.t <= 0) {
         a.t = 1.6 + Math.random() * 1.4;
-        var got = false;
-        for (var k = 0; k < 12 && !got; k++) {
-          var q = n.randomPoint(bug.x, bug.y, 20, 180, z, navRadius(bug));
-          if (q) got = routeInZone(bug, q, z);
+        var nr = navRadius(bug), list = allBugs(), cands = [];
+        for (var k = 0; k < 14; k++) {
+          var q = n.randomPoint(bug.x, bug.y, 20, 180, z, nr);
+          if (q) cands.push({ x: q.x, y: q.y, s: crowdCost(q.x, q.y, bug, list, false) * 0.85 });
         }
-        if (!got) { bug.vx = 0; bug.vy = 0; a.t = 0.7; return; }
+        cands.sort(function (c1, c2) { return c1.s - c2.s; });
+        var got = false;
+        for (var ci = 0; ci < cands.length && ci < 4 && !got; ci++) {
+          got = routeInZone(bug, cands[ci], z);
+        }
+        if (!got) { bug.vx = 0; bug.vy = 0; clearRoute(bug); a.t = 0.7; return; }
       }
       if (followRoute(bug, dt, BASE_SPEED * 0.55, 0)) a.t = 0;
       return;
     }
 
     if (a.mode === 'freeze') {
-      bug.vx = 0; bug.vy = 0; bug.route = null; bug.trail = 0;
+      bug.vx = 0; bug.vy = 0; clearRoute(bug); bug.trail = 0; bug._unstickT = 0;
       if (dd > 150) { a.mode = 'drift'; a.t = 0; return; }
       a.cool -= dt;
       if (dd < 62 && a.cool <= 0) {
-        var best = null, bestS = -1;
+        var best = null, bestS = -1, nr2 = navRadius(bug), list2 = allBugs();
         for (var j = 0; j < 16; j++) {
-          var q2 = n.randomPoint(bug.x, bug.y, 30, 400, z, navRadius(bug));
+          var q2 = n.randomPoint(bug.x, bug.y, 30, 400, z, nr2);
           if (!q2) continue;
-          var s = Math.hypot(q2.x - cursor.x, q2.y - cursor.y);
+          var s = Math.hypot(q2.x - cursor.x, q2.y - cursor.y) - crowdCost(q2.x, q2.y, bug, list2, false) * 0.7;
           if (s > bestS) { bestS = s; best = q2; }
         }
         if (best && routeInZone(bug, best, z)) { a.mode = 'dash'; a.t = 1.1; }
@@ -304,9 +555,9 @@ window.BUGS.behaviors = (function () {
 
     // dash: короткий панический рывок в дальний уголок зоны
     a.t -= dt;
-    if (!bug.route) { a.mode = 'freeze'; a.t = 0.4; return; }
+    if (!bug.route) { a.mode = 'freeze'; a.t = 0.4; clearRoute(bug); return; }
     if (followRoute(bug, dt, BASE_SPEED * 1.7, 0) || a.t <= 0) {
-      bug.route = null; bug.vx = 0; bug.vy = 0; a.mode = 'freeze'; a.t = 0.4; a.cool = 0.35;
+      clearRoute(bug); bug.vx = 0; bug.vy = 0; a.mode = 'freeze'; a.t = 0.4; a.cool = 0.35;
     }
   }
 
@@ -341,13 +592,13 @@ window.BUGS.behaviors = (function () {
     a.t -= dt;
 
     if (a.phase === 'rest') {
-      bug.vx = 0; bug.vy = 0;
+      bug.vx = 0; bug.vy = 0; clearRoute(bug); bug._unstickT = 0;
       if (dd < 120) { a.phase = 'wind'; a.t = 0.13; a.flee = true; }
       else if (a.t <= 0) { a.phase = 'wind'; a.t = 0.24 + Math.random() * 0.08; a.flee = false; }
       return;
     }
     if (a.phase === 'wind') {
-      bug.vx = 0; bug.vy = 0;
+      bug.vx = 0; bug.vy = 0; clearRoute(bug); bug._unstickT = 0;
       if (a.t <= 0) {
         var ok = false;
         if (a.flee) ok = escapeRoute(bug, cursor, { minD: 110, maxD: 270, lead: 0.2, tries: 18, penalty: 0.2 });
@@ -362,7 +613,7 @@ window.BUGS.behaviors = (function () {
     var arrived = followRoute(bug, dt, BASE_SPEED * 3.4, 0);
     if (arrived || a.t <= 0) {
       a.phase = 'rest'; a.t = 0.5 + Math.random() * 0.55; a.flee = false;
-      bug.route = null; bug.vx = 0; bug.vy = 0;
+      clearRoute(bug); bug.vx = 0; bug.vy = 0;
     }
   }
 
@@ -374,27 +625,31 @@ window.BUGS.behaviors = (function () {
     var dd = cursorDist(bug, cursor);
 
     if (bug.state === 'asleep') {
-      bug.vx = 0; bug.vy = 0;
+      bug.flying = false;
+      bug.vx = 0; bug.vy = 0; clearRoute(bug); bug._unstickT = 0;
       if (dd < 62 || bug.timer <= 0) {
         bug.state = 'awake';
         bug.timer = 4.5;
         var ok = dd < 62
           ? escapeRoute(bug, cursor, { minD: 140, maxD: 380, lead: 0.1, tries: 16, penalty: 0.3 })
           : routeToRandom(bug, 120, 380);
-        if (!ok) { bug.state = 'asleep'; bug.timer = 1.5; }
+        if (!ok) { bug.state = 'asleep'; bug.timer = 1.5; bug.flying = false; clearRoute(bug); }
+        else if (bug.state === 'awake') bug.flying = Math.random() < 0.7;
       }
       return;
     }
 
     if (!bug.route) {
-      if (!routeToRandom(bug, 120, 380)) { bug.state = 'asleep'; bug.timer = 2; return; }
+      if (!routeToRandom(bug, 120, 380)) { bug.state = 'asleep'; bug.timer = 2; bug.flying = false; clearRoute(bug); return; }
       bug.timer = 4.5;
+      bug.flying = Math.random() < 0.7;
     }
-    var arrived = followRoute(bug, dt, BASE_SPEED * 1.4, 0);
+    var arrived = followRoute(bug, dt, bug.flying ? BASE_SPEED * 1.8 : BASE_SPEED * 1.4, 0);
     if (arrived || bug.timer <= 0) {
       bug.state = 'asleep';
       bug.timer = 2.5 + Math.random() * 2.5;
-      bug.route = null; bug.vx = 0; bug.vy = 0; bug.trail = 0;
+      clearRoute(bug); bug.vx = 0; bug.vy = 0; bug.trail = 0;
+      bug.flying = false;
     }
   }
 
@@ -465,16 +720,19 @@ window.BUGS.behaviors = (function () {
     a.hidden = true;
     a.relocate = !!alarmed;
     a.t = alarmed ? 0.32 + Math.random() * 0.14 : 0.34 + Math.random() * 0.1;
-    bug.vx = 0; bug.vy = 0; bug.route = null; bug.trail = 0;
+    bug.flying = false;
+    bug.vx = 0; bug.vy = 0; clearRoute(bug); bug.trail = 0;
     if (bug.el) { bug.el.style.opacity = '0'; bug.el.style.pointerEvents = 'none'; }
   }
 
   function blink(bug, dt, cursor) {
-    var a = bug.ai || (bug.ai = { hidden: false, t: 0.7 + Math.random() * 0.3, relocate: false, scare: 0 });
+    var a = bug.ai || (bug.ai = { hidden: false, t: 0.7 + Math.random() * 0.3, relocate: false, scare: 0, flyT: 0, nextFly: 0.25 + Math.random() * 0.35 });
+    if (a.flyT == null) a.flyT = 0;
+    if (a.nextFly == null) a.nextFly = 0.25 + Math.random() * 0.35;
 
     if (a.hidden) {
       a.t -= dt;
-      bug.vx = 0; bug.vy = 0; bug.route = null;
+      bug.vx = 0; bug.vy = 0; clearRoute(bug);
       if (a.t <= 0) {
         if (a.relocate) {
           a.relocate = false;
@@ -502,8 +760,22 @@ window.BUGS.behaviors = (function () {
       a.scare = (a.scare || 0) + dt;
       if (a.scare >= 0.22) { a.scare = 0; blinkHide(bug, a, true); return; }
     } else a.scare = 0;
+
+    if (a.flyT > 0) {
+      a.flyT -= dt;
+      bug.flying = a.flyT > 0;
+    } else {
+      bug.flying = false;
+      a.nextFly -= dt;
+      if (a.nextFly <= 0) {
+        a.flyT = 0.45 + Math.random() * 0.3;
+        a.nextFly = 0.9 + Math.random() * 0.8;
+        bug.flying = true;
+      }
+    }
+
     if (!bug.route) { if (!routeToRandom(bug, 70, 220)) { legacyLinear(bug, dt); return; } }
-    followRoute(bug, dt, BASE_SPEED * 1.05, 0);
+    followRoute(bug, dt, bug.flying ? BASE_SPEED * 1.45 : BASE_SPEED * 1.05, 0);
   }
 
   // «Ускользающий»: видит упреждение курсора, уходит по карте в самую
@@ -567,7 +839,7 @@ window.BUGS.behaviors = (function () {
     }
 
     if (a.mode === 'feign') {
-      bug.vx = 0; bug.vy = 0; bug.route = null; bug.trail = 0;
+      bug.vx = 0; bug.vy = 0; clearRoute(bug); bug.trail = 0; bug._unstickT = 0;
       a.t -= dt;
       if (a.t <= 0) { a.mode = 'walk'; a.t = 1.4 + Math.random() * 1.4; }
       return;
@@ -577,7 +849,7 @@ window.BUGS.behaviors = (function () {
     if (!bug.route) { if (!routeToRandom(bug, 70, 300)) { legacyLinear(bug, dt); return; } }
     followRoute(bug, dt, BASE_SPEED * 1.05, 0);
     setTrail(bug, false);
-    if (a.t <= 0) { a.mode = 'feign'; a.t = 1.0 + Math.random() * 1.2; bug.vx = 0; bug.vy = 0; bug.route = null; }
+    if (a.t <= 0) { a.mode = 'feign'; a.t = 1.0 + Math.random() * 1.2; bug.vx = 0; bug.vy = 0; clearRoute(bug); }
   }
 
   // Половинки дубликата: после разлёта шныряют по карте и удирают от курсора.
@@ -647,8 +919,16 @@ window.BUGS.behaviors = (function () {
   var bossHist = [];
   var bossClock = 0;
   var BOSS_HIST_MAX = 720;
+  var cloneSlotOwners = [];
+  var cloneSlotBaseAng = Math.random() * Math.PI * 2;
+  var cloneSlotSpin = 0.16;
 
-  function bossResetTrail() { bossHist = []; }
+  function bossResetTrail() {
+    bossHist = [];
+    cloneSlotOwners = [];
+    cloneSlotBaseAng = Math.random() * Math.PI * 2;
+    cloneSlotSpin = (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.06);
+  }
 
   function bossHistAt(t) {
     for (var i = bossHist.length - 1; i >= 0; i--) {
@@ -693,20 +973,68 @@ window.BUGS.behaviors = (function () {
     }
   }
 
-  // удерживаем босса ближе к центру игровой зоны (не у краёв и не под HUD)
+  function bossBodyRadius(bug) {
+    var ov = window.BUGS.overlay;
+    if (ov && ov.collisionRadius) return ov.collisionRadius(bug);
+    return Math.max(16, (bug.cfg ? bug.cfg.size : 1.4) * (bug.scale || 1) * 24.3);
+  }
+
+  // Допустимая зона босса и клонов: 76%×68% экрана с отступом под размер тела.
+  function bossCenterBox(bug, extraPad) {
+    var W = window.innerWidth, H = window.innerHeight;
+    var cx = W / 2, cy = H / 2;
+    var pad = Math.max(MARGIN + 6, bossBodyRadius(bug) + 4) + (extraPad || 0);
+    return {
+      left: Math.max(pad, cx - W * 0.38),
+      right: Math.min(W - pad, cx + W * 0.38),
+      top: Math.max(pad, cy - H * 0.34),
+      bottom: Math.min(H - pad, cy + H * 0.34)
+    };
+  }
+
+  function findBossBug() {
+    var ov = window.BUGS.overlay;
+    if (!ov || !ov.getBugs) return null;
+    var list = ov.getBugs();
+    for (var i = 0; i < list.length; i++) if (list[i].boss) return list[i];
+    return null;
+  }
+
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  // удерживаем босса и клонов в широкой зоне (не у краёв и не под HUD)
   function keepBossCentered(bug) {
-    var cx = window.innerWidth / 2;
-    var cy = window.innerHeight / 2;
-    var rx = window.innerWidth * 0.30;
-    var ry = window.innerHeight * 0.28;
-    var minX = cx - rx, maxX = cx + rx;
-    var minY = cy - ry, maxY = cy + ry;
+    var box = bossCenterBox(bug, 0);
+    var minX = box.left, maxX = box.right, minY = box.top, maxY = box.bottom;
     var hz = window.BUGS.hudZone;
-    if (hz && bug.y > hz.top) minX = Math.max(minX, hz.right + 16); // не под блокнотом-HUD
-    if (bug.x <= minX || bug.x >= maxX) bug.vx *= -1;
-    if (bug.y <= minY || bug.y >= maxY) bug.vy *= -1;
-    bug.x = clamp(bug.x, minX, maxX);
-    bug.y = clamp(bug.y, minY, maxY);
+    if (hz) {
+      var hPad = Math.max(16, bossBodyRadius(bug) * 0.65);
+      var l = hz.left - hPad, r = hz.right + hPad, t = hz.top - hPad, b = hz.bottom + hPad;
+      if (bug.x > l && bug.x < r && bug.y > t && bug.y < b) {
+        var dl = bug.x - l, dr = r - bug.x, du = bug.y - t, dd = b - bug.y;
+        var opts = [
+          { d: dr, axis: 'x', v: r, ok: r <= maxX },
+          { d: du, axis: 'y', v: t, ok: t >= minY },
+          { d: dd, axis: 'y', v: b, ok: b <= maxY },
+          { d: dl, axis: 'x', v: l, ok: l >= minX }
+        ].sort(function (p, q) { return p.d - q.d; });
+        for (var i = 0; i < opts.length; i++) {
+          var o = opts[i];
+          if (!o.ok) continue;
+          if (o.axis === 'x') { bug.x = o.v; if ((o.v > l) ? bug.vx < 0 : bug.vx > 0) bug.vx = 0; }
+          else { bug.y = o.v; if (o.v === t ? bug.vy > 0 : bug.vy < 0) bug.vy = 0; }
+          break;
+        }
+      }
+    }
+    if (bug.x < minX) { bug.x = minX; if (bug.vx < 0) bug.vx = 0; }
+    else if (bug.x > maxX) { bug.x = maxX; if (bug.vx > 0) bug.vx = 0; }
+    if (bug.y < minY) { bug.y = minY; if (bug.vy < 0) bug.vy = 0; }
+    else if (bug.y > maxY) { bug.y = maxY; if (bug.vy > 0) bug.vy = 0; }
   }
 
   // начало нового окна уязвимости
@@ -719,7 +1047,7 @@ window.BUGS.behaviors = (function () {
     if (B.failStreak >= 3) d += 0.5;
     B.windowTimer = Math.min(d, BOSS_WINDOW_MAX);
     // v54: новое окно — начинаем маршрут заново (паника/усталость живут в bug.ai).
-    bug.route = null; bug.routeI = 0; bug.timer = 0;
+    clearRoute(bug); bug.timer = 0;
     if (bug.ai) bug.ai.next = 0;
     if (bug.el) bug.el.classList.add('is-vulnerable');
   }
@@ -734,7 +1062,7 @@ window.BUGS.behaviors = (function () {
     var a = bug.ai || (bug.ai = { next: 0, panic: 0, tired: 0, round: B.round });
     if (a.round !== B.round) {
       a.round = B.round; a.next = 0; a.panic = 0; a.tired = 0;
-      bug.route = null; bug.routeI = 0;
+      clearRoute(bug);
     }
 
     if (REDUCED) {
@@ -779,6 +1107,7 @@ window.BUGS.behaviors = (function () {
         var spd = BASE_SPEED * (a.tired > 0 ? 0.95 : 1.45) * mult;
         if (dd < 80 && a.tired <= 0) spd *= 1.08; // короткий рывок, если курсор совсем рядом
         followRoute(bug, dt, spd, 7);
+        keepBossCentered(bug);
         setTrail(bug, a.tired <= 0);
         if (bug.el) bug.el.classList.toggle('is-tired', a.tired > 0);
         return;
@@ -797,9 +1126,10 @@ window.BUGS.behaviors = (function () {
     if (a.tired > 0) a.tired -= dt;
     if (bug.el && a.tired <= 0) bug.el.classList.remove('is-tired');
 
-    if (!bug.route) routeToRandom(bug, 90, 360);
+    if (!bug.route) routeToRandom(bug, 140, 480, bossCenterBox(bug, 4));
     if (bug.route) {
       followRoute(bug, dt, BASE_SPEED * 0.58 * mult, 5);
+      keepBossCentered(bug);
       setTrail(bug, false);
       return;
     }
@@ -1001,8 +1331,122 @@ window.BUGS.behaviors = (function () {
     bug.vx = 0; bug.vy = 0;
   }
 
-  // v45: клон босса. Внешне неотличим, но путь повторяет за оригиналом с
-  // запозданием 0.24–0.52 с, а «атаку» (присед → прыжок) лишь имитирует.
+  function initCloneSlot(bug, a, wave) {
+    var ov = window.BUGS.overlay;
+    var all = ov && ov.getBugs ? ov.getBugs() : [];
+    var siblings = all.filter(function (b) { return b.role === 'clone' && b.el && b.el.isConnected; });
+    var total = Math.max(2, Math.min(4, Math.max(wave || 2, siblings.length)));
+    cloneSlotOwners = cloneSlotOwners.filter(function (o) { return o.bug && o.bug.el && o.bug.el.isConnected; });
+    var boss = findBossBug();
+    var curAng = boss ? Math.atan2(bug.y - boss.y, bug.x - boss.x) : Math.random() * Math.PI * 2;
+    if (boss && Math.hypot(bug.x - boss.x, bug.y - boss.y) < 16) curAng = Math.random() * Math.PI * 2;
+    var step = Math.PI * 2 / total;
+    var bestK = -1, bestDiff = Infinity;
+    for (var k = 0; k < total; k++) {
+      var taken = false;
+      for (var o = 0; o < cloneSlotOwners.length; o++) if (cloneSlotOwners[o].sector === k) taken = true;
+      if (taken) continue;
+      var diff = Math.abs(wrapAngle(cloneSlotBaseAng + k * step - curAng));
+      if (diff < bestDiff) { bestDiff = diff; bestK = k; }
+    }
+    if (bestK < 0) bestK = cloneSlotOwners.length % total;
+    cloneSlotOwners.push({ bug: bug, sector: bestK });
+    a.slotBase = cloneSlotBaseAng + bestK * step + (Math.random() * 2 - 1) * 0.12;
+    a.slotOffset = 0;
+    a.slotOffsetTo = 0;
+    a.slotShiftT = 3 + Math.random() * 2;
+    a.slotR = 285 + Math.random() * 45;
+    a.slotRTo = a.slotR;
+    a.anchorX = null;
+    a.anchorY = null;
+  }
+
+  function cloneSlotPointOk(x, y, box, rad) {
+    if (x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
+    if (inHud(x, y, Math.max(18, rad * 0.55))) return false;
+    var n = navm();
+    if (n && n.passable) return n.passable(x, y, rad);
+    var ob = window.BUGS.obstacles;
+    return !(ob && ((ob.hits && ob.hits(x, y, rad)) || (ob.walkable && !ob.walkable(x, y, rad))));
+  }
+
+  function chooseCloneJumpDir(bug, baseAng, dist, cursor, slotAng) {
+    var outerBox = bossCenterBox(bug, 4), ib = cloneSafeBox(36);
+    var box = { left: Math.max(outerBox.left, ib.left), right: Math.min(outerBox.right, ib.right), top: Math.max(outerBox.top, ib.top), bottom: Math.min(outerBox.bottom, ib.bottom) };
+    var rad = navRadius(bug), n = navm();
+    if (n && n.ensure) n.ensure(rad);
+    var list = window.BUGS.overlay && window.BUGS.overlay.getBugs ? window.BUGS.overlay.getBugs() : [];
+    var bossB = null, clones = [];
+    for (var li = 0; li < list.length; li++) {
+      var lb = list[li];
+      if (lb.boss) bossB = lb;
+      else if (lb.role === 'clone' && lb !== bug && lb.el && lb.el.isConnected) clones.push(lb);
+    }
+    function landScore(ex, ey, clear, inBox, ang) {
+      var cd = cursor && cursor.x > -500 ? Math.hypot(ex - cursor.x, ey - cursor.y) : 300;
+      var dBoss = bossB && bossB !== bug ? Math.hypot(ex - bossB.x, ey - bossB.y) : 400;
+      var dOther = 400;
+      for (var ci = 0; ci < clones.length; ci++) {
+        var cc = clones[ci];
+        var dn = Math.hypot(ex - cc.x, ey - cc.y);
+        if (cc.ai && cc.ai.goalX != null) dn = Math.min(dn, Math.hypot(ex - cc.ai.goalX, ey - cc.ai.goalY));
+        dOther = Math.min(dOther, dn);
+      }
+      var score = (clear ? 1000 : -300) + (inBox ? 300 : -500) + Math.min(cd, 300) * 0.25 - Math.abs(wrapAngle(ang - baseAng)) * 20;
+      if (slotAng != null) score -= Math.abs(wrapAngle(ang - slotAng)) * 18;
+      if (dBoss < 235) score -= (235 - dBoss) * 4.5;
+      if (dOther < 225) score -= (225 - dOther) * 4.5;
+      score += Math.min(dBoss, dOther, 330) * 0.3;
+      return score;
+    }
+    var offsets = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3];
+    var bestAng = baseAng, bestScore = -Infinity;
+    for (var i = 0; i < offsets.length; i++) {
+      var ang = baseAng + offsets[i];
+      var ex = bug.x + Math.cos(ang) * dist, ey = bug.y + Math.sin(ang) * dist;
+      var inBox = ex >= box.left && ex <= box.right && ey >= box.top && ey <= box.bottom;
+      var clear = inBox && cloneSlotPointOk(ex, ey, box, rad) && (!n || !n.lineClear || n.lineClear(bug.x, bug.y, ex, ey, rad));
+      var score = landScore(ex, ey, clear, inBox, ang);
+      if (score > bestScore) { bestScore = score; bestAng = ang; }
+    }
+    if (bestScore < 400) {
+      // Фолбэк — не к центру коробки (туда же, где босс), а в точку с максимальной
+      // свободной дистанцией до босса и остальных клонов внутри допустимой зоны.
+      for (var k = 0; k < 16; k++) {
+        var kang = k * Math.PI / 8;
+        for (var kd = 0; kd < 2; kd++) {
+          var kdist = dist * (kd === 0 ? 0.7 : 0.45);
+          var kx = clamp(bug.x + Math.cos(kang) * kdist, box.left, box.right);
+          var ky = clamp(bug.y + Math.sin(kang) * kdist, box.top, box.bottom);
+          if (!cloneSlotPointOk(kx, ky, box, rad)) continue;
+          var kscore = landScore(kx, ky, true, true, kang) - Math.hypot(kx - bug.x, ky - bug.y) * 0.15;
+          if (kscore > bestScore) { bestScore = kscore; bestAng = Math.atan2(ky - bug.y, kx - bug.x); }
+        }
+      }
+    }
+    if (bestScore < 400 && slotAng != null) return slotAng;
+    return bestAng;
+  }
+
+  function cloneSafeBox(inset) {
+    var W = window.innerWidth, H = window.innerHeight, ins = inset || 0;
+    return {
+      left: W * 0.5 - W * 0.38 + ins,
+      right: W * 0.5 + W * 0.38 - ins,
+      top: H * 0.5 - H * 0.34 + ins,
+      bottom: H * 0.5 + H * 0.34 - ins
+    };
+  }
+
+  function keepCloneCentered(bug) {
+    keepBossCentered(bug);
+    var b2 = cloneSafeBox(24);
+    var tx = clamp(bug.x, b2.left, b2.right), ty = clamp(bug.y, b2.top, b2.bottom);
+    if ((tx !== bug.x || ty !== bug.y) && cloneSlotPointOk(tx, ty, b2, navRadius(bug))) { bug.x = tx; bug.y = ty; }
+  }
+
+  // v45: клон босса. Внешне неотличим, повторяет лаговую точку босса со своим
+  // широким сектором вокруг неё и имитирует присед (0.18 с) → прыжок (0.5 с).
   function bossClone(bug, dt, cursor) {
     var a = bug.ai || (bug.ai = {
       lag: 0.24 + Math.random() * 0.28,
@@ -1015,6 +1459,7 @@ window.BUGS.behaviors = (function () {
     });
     var wave = bug.cloneWave || 2;
     var mult = BOSS_SPEED[wave - 1] || 1.3;
+    if (a.slotBase == null) initCloneSlot(bug, a, wave);
 
     if (a.phase === 'crouch') {
       a.t -= dt;
@@ -1022,7 +1467,7 @@ window.BUGS.behaviors = (function () {
       if (a.t <= 0) {
         a.phase = 'jump';
         a.t = 0.5;
-        var burst = (430 + Math.random() * 180) * (wave === 3 ? 1.5 : 1.2) * 0.86;
+        var burst = a.burst || ((430 + Math.random() * 180) * (wave === 3 ? 1.5 : 1.2) * 0.86);
         bug.vx = Math.cos(a.dir) * burst;
         bug.vy = Math.sin(a.dir) * burst;
         if (bug.el) bug.el.classList.remove('is-crouching');
@@ -1033,10 +1478,11 @@ window.BUGS.behaviors = (function () {
       a.t -= dt;
       bug.x += bug.vx * dt;
       bug.y += bug.vy * dt;
-      keepBossCentered(bug);
+      keepCloneCentered(bug);
       if (a.t <= 0) {
         a.phase = 'drift';
         a.next = 2.5 + Math.random() * 2.5;
+        clearRoute(bug); a.goalT = 0;
         bug.vx *= 0.3; bug.vy *= 0.3;
       }
       return;
@@ -1045,23 +1491,144 @@ window.BUGS.behaviors = (function () {
     a.next -= dt;
     if (a.attacky && a.next <= 0) {
       a.phase = 'crouch'; a.t = 0.18; a.next = 3 + Math.random() * 2.5;
-      if (cursor && cursor.x > -500) {
-        a.dir = Math.atan2(cursor.y - bug.y, cursor.x - bug.x) + (Math.random() * 2 - 1) * 0.5;
-      } else {
-        a.dir = Math.random() * Math.PI * 2;
+      a.burst = (430 + Math.random() * 180) * (wave === 3 ? 1.5 : 1.2) * 0.86;
+      var bossB = findBossBug();
+      var baseAng = a.slotAng != null ? a.slotAng : a.slotBase;
+      if (bossB) {
+        var bdx = bug.x - bossB.x, bdy = bug.y - bossB.y;
+        if (bdx * bdx + bdy * bdy > 24 * 24) baseAng = Math.atan2(bdy, bdx);
       }
+      baseAng += (Math.random() * 2 - 1) * 0.5;
+      a.dir = chooseCloneJumpDir(bug, baseAng, a.burst * 0.46, cursor, a.slotAng);
       bug.vx = 0; bug.vy = 0;
       if (bug.el) bug.el.classList.add('is-crouching');
       return;
     }
 
+    a.slotShiftT -= dt;
+    if (a.slotShiftT <= 0) {
+      a.slotShiftT = 3 + Math.random() * 2;
+      a.slotOffsetTo = (Math.random() * 2 - 1) * 0.3;
+      a.slotRTo = 280 + Math.random() * 60;
+    }
+    a.slotOffset += (a.slotOffsetTo - a.slotOffset) * Math.min(1, dt * 0.45);
+    a.slotR += (a.slotRTo - a.slotR) * Math.min(1, dt * 0.55);
+    a.slotAng = a.slotBase + bossClock * cloneSlotSpin + a.slotOffset;
+
     var tvx = 0, tvy = 0;
     var tgt = bossHistAt(bossClock - a.lag);
     if (tgt) {
-      var dx = tgt.x - bug.x, dy = tgt.y - bug.y;
-      var d = Math.hypot(dx, dy);
-      if (d > 12) {
-        var sp = Math.min(60 * mult, d * 2.2);
+      var bc = bossCenterBox(bug, 4), sb = cloneSafeBox(48);
+      var box = { left: Math.max(bc.left, sb.left), right: Math.min(bc.right, sb.right), top: Math.max(bc.top, sb.top), bottom: Math.min(bc.bottom, sb.bottom) };
+      var rad = navRadius(bug), n = navm();
+      var bossT = findBossBug();
+      if (a.anchorX == null) { a.anchorX = tgt.x; a.anchorY = tgt.y; }
+      var ak = Math.min(1, dt / 1.05);
+      a.anchorX += (tgt.x - a.anchorX) * ak;
+      a.anchorY += (tgt.y - a.anchorY) * ak;
+      a.anchorX = clamp(a.anchorX, box.left, box.right);
+      a.anchorY = clamp(a.anchorY, box.top, box.bottom);
+
+      var allB = window.BUGS.overlay && window.BUGS.overlay.getBugs ? window.BUGS.overlay.getBugs() : [];
+      var otherClones = [];
+      for (var bi = 0; bi < allB.length; bi++) {
+        var ob = allB[bi];
+        if (ob !== bug && ob.role === 'clone' && ob.el && ob.el.isConnected) otherClones.push(ob);
+      }
+      function candScore(px, py, dBoss) {
+        var angFromAnchor = Math.atan2(py - a.anchorY, px - a.anchorX);
+        var angDiff = Math.abs(wrapAngle(angFromAnchor - a.slotAng));
+        var score = Math.min(dBoss, 420) * 0.5 - angDiff * 80;
+        if (dBoss < 250) score -= (250 - dBoss) * 4;
+        for (var oi = 0; oi < otherClones.length; oi++) {
+          var oc = otherClones[oi];
+          var dNow = Math.hypot(px - oc.x, py - oc.y);
+          var dGoal = oc.ai && oc.ai.goalX != null ? Math.hypot(px - oc.ai.goalX, py - oc.ai.goalY) : dNow;
+          if (dGoal < 285) score -= (285 - dGoal) * 6;
+          if (dNow < 200) score -= (200 - dNow) * 3;
+          score += Math.min(dGoal, 470) * 0.7 + Math.min(dNow, 380) * 0.3;
+        }
+        if (a.banX != null && a.banT > bossClock) {
+          var bd = Math.hypot(px - a.banX, py - a.banY);
+          if (bd < 110) score -= (110 - bd) * 8;
+        }
+        if (a.goalX != null) score += Math.max(0, 1 - Math.hypot(px - a.goalX, py - a.goalY) / 260) * 110;
+        score -= Math.hypot(px - bug.x, py - bug.y) * 0.06;
+        return score;
+      }
+      function pushCand(px, py, minBossD) {
+        var dB = bossT ? Math.hypot(px - bossT.x, py - bossT.y) : 400;
+        if (dB < minBossD || !cloneSlotPointOk(px, py, box, rad)) return;
+        cands.push({ x: px, y: py, score: candScore(px, py, dB) });
+      }
+
+      var moved = a.lastX != null ? Math.hypot(bug.x - a.lastX, bug.y - a.lastY) : 99;
+      a.lastX = bug.x; a.lastY = bug.y;
+      if (a.goalX != null && moved < 50 * dt) a.stuckT = (a.stuckT || 0) + dt;
+      else a.stuckT = Math.max(0, (a.stuckT || 0) - dt * 2);
+      a.goalT = (a.goalT || 0) - dt;
+      var goalInvalid = a.goalX == null || a.goalX < box.left || a.goalX > box.right || a.goalY < box.top || a.goalY > box.bottom || !cloneSlotPointOk(a.goalX, a.goalY, box, rad);
+      if (a.stuckT > 0.45) {
+        goalInvalid = true;
+        a.banX = a.goalX; a.banY = a.goalY; a.banT = bossClock + 2.5;
+        a.stuckT = 0;
+      }
+      if (goalInvalid || a.goalT <= 0) {
+        var offs = [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3, 2.85, -2.85];
+        var rScales = [0.85, 1.12, 1.42];
+        var cands = [];
+        for (var ti = 0; ti < offs.length; ti++) {
+          for (var rs = 0; rs < rScales.length; rs++) {
+            var sr = a.slotR * rScales[rs];
+            pushCand(a.anchorX + Math.cos(a.slotAng + offs[ti]) * sr, a.anchorY + Math.sin(a.slotAng + offs[ti]) * sr, 205);
+          }
+        }
+        var stX = (box.right - box.left) / 10, stY = (box.bottom - box.top) / 5;
+        for (var gxi = 0; gxi <= 10; gxi++) {
+          for (var gyi = 0; gyi <= 5; gyi++) {
+            pushCand(box.left + gxi * stX, box.top + gyi * stY, 215);
+          }
+        }
+        if (!cands.length && n && n.randomPoint) {
+          for (var rp = 0; rp < 90 && cands.length < 18; rp++) {
+            var qp = n.randomPoint(a.anchorX, a.anchorY, 110, 500, box, rad) || n.randomPoint(bug.x, bug.y, 180, 540, box, rad);
+            if (qp) pushCand(qp.x, qp.y, 150);
+          }
+        }
+        var picked = false;
+        if (cands.length) {
+          cands.sort(function (p, q) { return q.score - p.score; });
+          for (var ri2 = 0; ri2 < cands.length && ri2 < 16 && !picked; ri2++) {
+            if (routeTo(bug, cands[ri2].x, cands[ri2].y)) {
+              a.goalX = cands[ri2].x; a.goalY = cands[ri2].y; picked = true;
+            }
+          }
+          if (!picked) {
+            a.goalX = cands[0].x; a.goalY = cands[0].y;
+            clearRoute(bug);
+            picked = true;
+          }
+        }
+        if (picked) a.goalT = 0.85 + Math.random() * 0.45;
+        else a.goalT = 0.6 + Math.random() * 0.2;
+      }
+      var gx = a.goalX != null ? a.goalX : clamp(bug.x + Math.cos(a.slotAng) * 220, box.left, box.right);
+      var gy = a.goalY != null ? a.goalY : clamp(bug.y + Math.sin(a.slotAng) * 220, box.top, box.bottom);
+      var gd = Math.hypot(gx - bug.x, gy - bug.y);
+      var wx = gx, wy = gy, pts = bug.route, ri = bug.routeI || 0;
+      if (pts && pts.length) {
+        while (ri < pts.length - 1 && Math.hypot(pts[ri].x - bug.x, pts[ri].y - bug.y) < 24) ri++;
+        if (n && n.lineClear) {
+          for (var vj = pts.length - 1; vj >= ri; vj--) {
+            if (n.lineClear(bug.x, bug.y, pts[vj].x, pts[vj].y, rad)) { ri = vj; break; }
+          }
+        }
+        bug.routeI = ri;
+        wx = pts[ri].x; wy = pts[ri].y;
+      }
+      var dx = wx - bug.x, dy = wy - bug.y, d = Math.hypot(dx, dy);
+      if (gd > 34 && d > 1) {
+        var sp = Math.min(128 * mult, Math.max(62 * mult, gd * 2.3));
         tvx = dx / d * sp; tvy = dy / d * sp;
       }
     } else {
@@ -1074,10 +1641,65 @@ window.BUGS.behaviors = (function () {
     if (cursor && cursor.x > -500) {
       var cdx = bug.x - cursor.x, cdy = bug.y - cursor.y;
       var cd2 = cdx * cdx + cdy * cdy;
-      if (cd2 < 110 * 110) {
+      if (cd2 < 134 * 134) {
         var cd = Math.sqrt(cd2) || 1;
-        tvx = cdx / cd * 72 * mult;
-        tvy = cdy / cd * 72 * mult;
+        tvx = cdx / cd * 86 * mult + tvx * 0.2;
+        tvy = cdy / cd * 86 * mult + tvy * 0.2;
+      }
+    }
+
+    var tvLen = Math.hypot(tvx, tvy), maxTv = 140 * mult;
+    if (tvLen > maxTv) { tvx = tvx / tvLen * maxTv; tvy = tvy / tvLen * maxTv; }
+
+    // Разделение с боссом и другими клонами идёт поверх потолка скорости цели:
+    // иначе цель за соседом гасит отталкивание, и пара «залипает» рядом.
+    var ov = window.BUGS.overlay;
+    var list = ov && ov.getBugs ? ov.getBugs() : [];
+    var sepR = 360, svx = 0, svy = 0;
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i];
+      if (o === bug || (!o.boss && o.role !== 'clone')) continue;
+      if (o.boss && (o.boss.phase === 'spawning' || o.boss.phase === 'exploding')) continue;
+      var rdx = bug.x - o.x, rdy = bug.y - o.y, rd = Math.hypot(rdx, rdy);
+      if (rd < sepR) {
+        if (rd < 1) { rdx = Math.cos(a.slotAng); rdy = Math.sin(a.slotAng); rd = 1; }
+        var kSep = 1 - rd / sepR;
+        var uxN = rdx / rd, uyN = rdy / rd, vn = tvx * uxN + tvy * uyN;
+        if (vn < 0) {
+          var cutW = Math.min(1, (sepR - rd) / 140);
+          tvx += uxN * (-vn) * cutW; tvy += uyN * (-vn) * cutW;
+        }
+        var f = (kSep * kSep * 260 + kSep * 110) * mult;
+        var tF = (rd < 220 ? (1 - rd / 220) * 85 : 0) * mult;
+        svx += rdx / rd * f + (-rdy / rd) * tF;
+        svy += rdy / rd * f + (rdx / rd) * tF;
+      }
+    }
+    var svLen = Math.hypot(svx, svy), maxSv = 210 * mult;
+    if (svLen > maxSv) { svx = svx / svLen * maxSv; svy = svy / svLen * maxSv; }
+    tvx += svx; tvy += svy;
+
+    // Локальная проверка курса на реальную проходимость (не сетку lineClear): если путь
+    // в ближайших 7–28 px закрыт мебелью или HUD, сразу разворачиваем скорость в ближайший
+    // свободный курс, не давая сглаженной инерции вдавливать клона в угол.
+    var obC = window.BUGS.obstacles;
+    if (obC) {
+      var crC = navRadius(bug);
+      var spWant = Math.hypot(tvx, tvy), baseA2 = spWant > 1 ? Math.atan2(tvy, tvx) : a.slotAng;
+      var clearOff = -99;
+      for (var candI = 0; candI < 24; candI++) {
+        var offA = candI === 0 ? 0 : (candI % 2 ? 1 : -1) * Math.ceil(candI / 2) * (Math.PI / 12);
+        var angC = baseA2 + offA, ca = Math.cos(angC), sa = Math.sin(angC), okAll = true;
+        for (var pd = 7; pd <= 28; pd += 10.5) {
+          var pxC = bug.x + ca * pd, pyC = bug.y + sa * pd;
+          if (inHud(pxC, pyC, 14) || obC.hits(pxC, pyC, crC) || (obC.walkable && !obC.walkable(pxC, pyC, crC))) { okAll = false; break; }
+        }
+        if (okAll) { clearOff = offA; break; }
+      }
+      if (clearOff > -50 && clearOff !== 0) {
+        var angOk = baseA2 + clearOff, spUse = Math.min(spWant > 1 ? spWant : 110 * mult, 145 * mult);
+        tvx = Math.cos(angOk) * spUse; tvy = Math.sin(angOk) * spUse;
+        bug.vx = tvx; bug.vy = tvy;
       }
     }
 
@@ -1086,7 +1708,7 @@ window.BUGS.behaviors = (function () {
     bug.vy += (tvy - bug.vy) * k;
     bug.x += bug.vx * dt;
     bug.y += bug.vy * dt;
-    keepBossCentered(bug);
+    keepCloneCentered(bug);
   }
 
   return {
@@ -1106,6 +1728,8 @@ window.BUGS.behaviors = (function () {
     bossResetTrail: bossResetTrail,
     bossStartRecover: bossStartRecover,
     bossCorner: bossCorner,
+    routeTo: routeTo,
+    followRoute: followRoute,
     randomPos: randomPos,
     textZone: textZone
   };
