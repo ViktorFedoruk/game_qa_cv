@@ -110,6 +110,83 @@ test('слабый GPU-профиль без WebGL: авто по renderer, ?fx=
   assert.doesNotMatch(read('src/styles/20-layout.css'), /\.fx-light/);
 });
 
+test('классификация Intel GPU: UHD 7xx и Iris Xe в полном профиле, HD и UHD 5xx/6xx в fx-low', () => {
+  const code = read('src/desktop/gpu-profile.js');
+  function runGpu(renderer, search = '') {
+    const classes = new Set();
+    const gl = {
+      RENDERER: 1,
+      getExtension: (name) => name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 99 }
+        : (name === 'WEBGL_lose_context' ? { loseContext() {} } : null),
+      getParameter: (p) => p === 99 ? renderer : renderer
+    };
+    const sandbox = {
+      URLSearchParams,
+      location: { search },
+      document: {
+        documentElement: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } },
+        createElement: () => ({ width: 0, height: 0, getContext: () => (renderer ? gl : null) })
+      },
+      window: {}
+    };
+    vm.runInNewContext(code, sandbox, { filename: 'gpu-profile.js' });
+    return { weak: classes.has('fx-low'), info: sandbox.window.__CV_GPU };
+  }
+  const weakRenderers = [
+    'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (Intel, Intel(R) UHD Graphics 630 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'Intel(R) HD Graphics 4000',
+    'ANGLE (Intel, Intel(R) HD Graphics 4600 Direct3D11 vs_4_0 ps_4_0, D3D11)',
+    'AMD Radeon RX 580'
+  ];
+  const fullRenderers = [
+    'ANGLE (Intel, Intel(R) UHD Graphics 770 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (Intel, Intel(R) UHD Graphics 730 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'Intel(R) UHD Graphics',
+    'ANGLE (Intel, Intel(R) UHD Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'Intel(R) Iris(R) Xe Graphics',
+    'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)'
+  ];
+  for (const r of weakRenderers) assert.equal(runGpu(r).weak, true, r + ' должен получать fx-low');
+  for (const r of fullRenderers) assert.equal(runGpu(r).weak, false, r + ' не должен получать fx-low');
+  assert.equal(runGpu('Intel(R) UHD Graphics 620', '?fx=full').weak, false, '?fx=full отключает авто-профиль');
+  assert.equal(runGpu('Intel(R) UHD Graphics 770', '?fx=low').weak, true, '?fx=low включает профиль принудительно');
+});
+
+test('obstacles: рост радиуса босса у мебели выводит босса из предметов без прыжков за кадр', () => {
+  const code = read('src/bugs/obstacles.js');
+  const listeners = {};
+  const win = { innerWidth: 1440, innerHeight: 900, addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); } };
+  const sandbox = { window: win, document: { querySelector: () => null }, console };
+  vm.runInNewContext(code, sandbox, { filename: 'obstacles.js' });
+  const ob = win.BUGS.obstacles;
+  let seed = 987654321;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const [w, h] of [[1440, 900], [390, 844], [1920, 1080]]) {
+    win.innerWidth = w; win.innerHeight = h;
+    (listeners.resize || []).forEach((f) => f());
+    let cases = 0, over16 = 0, steps = 0, badFinal = 0;
+    for (let i = 0; i < 6000; i++) {
+      const x = 40 + rnd() * (w - 80), y = 80 + rnd() * (h - 160);
+      if (ob.hits(x, y, 24) || !ob.hits(x, y, 38)) continue;
+      cases++;
+      const b = { x, y, vx: 0, vy: 0, boss: true };
+      for (let k = 0; k < 36; k++) {
+        const r = 24 + 14 * ((k + 1) / 36);
+        const px = b.x, py = b.y;
+        ob.resolve(b, px, py, r);
+        if (Math.hypot(b.x - px, b.y - py) > 16.1) over16++;
+        steps++;
+      }
+      for (let k = 0; k < 12; k++) { const px = b.x, py = b.y; ob.resolve(b, px, py, 38); }
+      if (ob.hits(b.x, b.y, 38)) badFinal++;
+    }
+    assert.ok(cases > 150, 'найдены стартовые точки у мебели для ' + w + 'x' + h);
+    assert.equal(badFinal, 0, w + 'x' + h + ': босс остался в мебели после роста');
+    assert.ok(over16 / steps < 0.005, w + 'x' + h + ': доля прыжков >16px = ' + (over16 / steps).toFixed(4));
+  }
+});
+
 test('fx-low: постер вместо inline-iframe с переключением языка; vd-lite и warmWave учитывают fx-low', () => {
   const script = read('script.js');
   assert.match(script, /function vpnPosterPreview\(\) \{[\s\S]*?max-width: 600px[\s\S]*?contains\('fx-low'\)/);

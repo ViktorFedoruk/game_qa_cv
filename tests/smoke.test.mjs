@@ -1033,6 +1033,125 @@ test('smoke: колесо вниз/вверх и стрелка листают �
   assert.deepEqual(page.consoleErrors, []);
 });
 
+test('smoke: fx-low и барабан выдерживают прерывания recenter, быстрые Home/End и resize в переходе', async () => {
+  const exBefore = page.exceptions.length, errBefore = page.consoleErrors.length;
+  try {
+    // Прерывание animated recenter через focusin/open и быстрый open/close/syncEnd.
+    await page.navigate(url + '&fx=low&scroll=native');
+    await waitFor(async () => page.ev('!!window.__drumIsOpen'), { message: 'drum api' });
+    const recLeak = await page.ev(`new Promise(function(res){
+      var links = document.querySelectorAll('.nav-menu .nav-link');
+      links.forEach(function(a, i){ a.classList.toggle('active', i === 4); });
+      setTimeout(function(){
+        var before = document.documentElement.classList.contains('nav-syncing');
+        var nav = document.getElementById('mainNav');
+        nav.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        setTimeout(function(){
+          nav.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+          setTimeout(function(){
+            window.__drumSyncEnd(2, false);
+            setTimeout(function(){
+              res({ before: before, cls: document.documentElement.className, navH: nav.style.height, menuH: document.querySelector('.nav-menu').style.height });
+            }, 60);
+          }, 60);
+        }, 600);
+      }, 60);
+    })`);
+    assert.equal(recLeak.before, true, 'внешняя смена active запустила recenter(true)');
+    assert.equal(recLeak.navH, ''); assert.equal(recLeak.menuH, '');
+    assert.doesNotMatch(recLeak.cls, /nav-syncing/);
+
+    // Анимированный переход в fx-low: авроры снимаются с отдельных слоёв (animation:none)
+    // и возвращаются с той же фазой; Home/End и resize посреди полёта не ломают твин.
+    await page.navigate(url + '&fx=low');
+    await waitFor(async () => page.ev('typeof window.__deckGoTo === "function"'), { message: 'deck API' });
+    await sleep(500);
+    await page.ev('window.__deckGoTo(3)');
+    await sleep(120);
+    await page.ev('window.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }))');
+    await sleep(60);
+    await page.ev('window.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }))');
+    await sleep(40);
+    const mid = await page.ev(`JSON.stringify((function(){
+      return {
+        tw: !!window.__deckTween, y: window.scrollY,
+        aurAnim: Array.from(document.querySelectorAll('.aurora')).map(function(e){ return getComputedStyle(e).animationName; })
+      };
+    })())`);
+    const m = JSON.parse(mid);
+    assert.equal(m.tw, true, 'первый переход не сброшен ранним выходом Home');
+    assert.equal(m.y, 0, 'scrollY остаётся замороженным');
+    assert.ok(m.aurAnim.length > 0 && m.aurAnim.every((a) => a === 'none'), 'во время deck-tween у аврор animation:none: ' + m.aurAnim);
+
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 820, deviceScaleFactor: 1, mobile: false });
+    await waitFor(async () => page.ev('!window.__deckTween'), { timeout: 3000, message: 'tween end after resize' });
+    await sleep(150);
+    const end = await page.ev(`JSON.stringify((function(){
+      var main = document.getElementById('mainContent');
+      return {
+        y: Math.round(window.scrollY),
+        targets: Array.from(document.querySelectorAll('.landing-section')).map(function(s){ return Math.round(s.offsetTop); }),
+        pos: getComputedStyle(main).position, filter: main.style.filter,
+        navH: document.getElementById('mainNav').style.height, menuH: document.querySelector('.nav-menu').style.height,
+        cls: document.documentElement.className,
+        aurAnim: Array.from(document.querySelectorAll('.aurora')).map(function(e){ return getComputedStyle(e).animationName; })
+      };
+    })())`);
+    const e = JSON.parse(end);
+    assert.equal(e.pos, 'static'); assert.equal(e.filter, '');
+    assert.equal(e.navH, ''); assert.equal(e.menuH, '');
+    assert.doesNotMatch(e.cls, /deck-tween|nav-syncing|deck-skip-work|snap-off/);
+    assert.ok(e.targets.some((t) => Math.abs(t - e.y) <= 2), 'финальный scrollY совпадает с одним из разделов: ' + JSON.stringify(e));
+    assert.ok(e.aurAnim.every((a) => /^drift-/.test(a)), 'после перехода дрейф аврор возобновлён: ' + e.aurAnim);
+  } finally {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  }
+  assert.equal(page.exceptions.length, exBefore, 'исключения: ' + page.exceptions.slice(exBefore).join('; '));
+  assert.equal(page.consoleErrors.length, errBefore, 'console.error: ' + page.consoleErrors.slice(errBefore).join('; '));
+});
+
+test('smoke: пул частиц и очистка оверлея — старые таймеры не снимают частицы новой игры', async () => {
+  const exBefore = page.exceptions.length;
+  const res = await page.ev(`(async function(){
+    function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+    var ov = window.BUGS.overlay, st = window.BUGS.state;
+    function burst(){
+      var list = ov.getBugs().filter(function(b){
+        return !b.boss && b.role === 'normal' && b.cfg.behavior !== 'split' && b.cfg.behavior !== 'decoy' && b.el.style.pointerEvents !== 'none';
+      });
+      var b = list[0];
+      if (!b) return;
+      document.body.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, clientX: b.x, clientY: b.y }));
+      ov.step(0.12, { x: b.x, y: b.y });
+      document.body.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+    }
+    try {
+      st.runtime.intro = false; st.runtime.paused = false;
+      ov.create(); ov.spawn();
+      var t1 = performance.now();
+      burst();
+      await sleep(200); // частицы первой сессии живут, их таймеры истекут через ~320 мс после выхода
+      ov.destroy();
+      st.resetRuntime();
+      ov.create(); ov.spawn();
+      st.runtime.intro = false; st.runtime.paused = false;
+      burst();
+      var nodes2 = Array.from(document.querySelectorAll('.bug-particle'));
+      // Проверяем позже срабатывания старых таймеров (t1+520), но раньше собственных (t2+520).
+      await sleep(Math.max(0, t1 + 555 - performance.now()));
+      var connected = nodes2.filter(function(n){ return n.isConnected; }).length;
+      return { total2: nodes2.length, connected2: connected, leftInDom: document.querySelectorAll('.bug-particle').length };
+    } finally {
+      ov.destroy();
+      st.resetRuntime();
+      window.BUGS.hudZone = null;
+    }
+  })()`);
+  assert.ok(res.total2 > 0, 'вторая сессия создала частицы');
+  assert.equal(res.connected2, res.total2, 'частицы новой игры не сняты старыми таймерами: ' + JSON.stringify(res));
+  assert.deepEqual(page.exceptions.slice(exBefore), []);
+});
+
 
 test('smoke: 3D-спрайты жуков — атлас, строка bossClone, поворот по курсу и fx-low без анимаций кадров', async () => {
   const exBefore = page.exceptions.length;

@@ -16,9 +16,10 @@
   var info = { weakGpu: false, renderer: '', lowMode: '', reason: '', probe: '' };
   window.__CV_GPU = info;
 
-  // Слабые GPU: старые дискретные и встроенные карты. Мощные (RTX/RX 6xxx/
-  // Apple Silicon/новые Intel Iris Xe) не попадают и остаются в полном профиле.
-  var WEAK_RE = /radeon.*(?:pro\s*[45]\d\d|rx\s*[45]\d\d|hd\s*[5-8]\d{3}|r[579]\s*m?[23]\d\d)(?!\d)|intel.*(?:hd|uhd)\s+graphics|firepro|geforce\s+(?:gt|gtx)\s+[4-9]\d\d(?!\d)/i;
+  // Слабые GPU: старые дискретные и встроенные карты (в т.ч. Intel HD Graphics и UHD 5xx/6xx).
+  // Мощные и современные встроенные (RTX/RX 6xxx/Apple Silicon/Iris Xe, а также Intel UHD
+  // 7xx/8xx и UHD без номера модели — типичная строка современных GT1) остаются в полном профиле.
+  var WEAK_RE = /radeon.*(?:pro\s*[45]\d\d|rx\s*[45]\d\d|hd\s*[5-8]\d{3}|r[579]\s*m?[23]\d\d)(?!\d)|intel(?:\(r\))?\s+(?:hd\s+graphics(?:\s+\d{3,4}(?!\d))?|uhd\s+graphics\s+[56]\d{2}(?!\d))|firepro|geforce\s+(?:gt|gtx)\s+[4-9]\d\d(?!\d)/i;
 
   if (forceLow) {
     info.weakGpu = true;

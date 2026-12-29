@@ -82,7 +82,17 @@
   function maxScroll(h) { return Math.max(0, CONTENT - h); }
   function ease(t) { return 1 - Math.pow(1 - t, 2); }
   var navAnimating = false;
-  function stop() { if (raf) { cancelAnimationFrame(raf); raf = null; } navAnimating = false; }
+  // Класс nav-syncing для локального recenter(true): при отмене rAF через stop() колбэк
+  // завершения не вызывается, поэтому класс снимаем здесь (не трогаем чужой класс твина).
+  var recenterSync = false;
+  function stop() {
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    navAnimating = false;
+    if (recenterSync) {
+      recenterSync = false;
+      if (!window.__deckTween) root.classList.remove('nav-syncing');
+    }
+  }
 
   function animate(h1, t1, s1, dur, h0, t0, s0, done) {
     stop();
@@ -168,7 +178,12 @@
   var syncDriving = false;
   window.__drumSync = function (idxF) {
     if (!mq.matches || opened) return;
-    if (!syncDriving) { syncDriving = true; stop(); }
+    if (!syncDriving) {
+      syncDriving = true;
+      stop();
+      menu.style.height = '';
+      nav.style.height = '';
+    }
     var n = links().length;
     var f = Math.max(0, Math.min(n - 1, idxF));
     applyRoll(f * SLOT);           // без Math.round: трансформ субпиксельный
@@ -182,11 +197,14 @@
     if (!mq.matches) return;
     syncDriving = false;
     stop();
+    menu.style.height = '';
+    nav.style.height = '';
     setActiveOnly(to);
     updateDists();
     if (opened) {
       applyRoll(0);
       nav.style.top = Math.round(openTopFor(to)) + 'px';
+      if (!window.__deckTween) root.classList.remove('nav-syncing');
       return;
     }
     if (keepAnimated) {
@@ -244,16 +262,20 @@
     if (animated) {
       var h0 = menu.getBoundingClientRect().height;
       if (h0 < 1) h0 = CLOSED;
-      root.classList.add('nav-syncing');
       animate(CLOSED, closedTop(), s, 260, h0, nav.getBoundingClientRect().top, rollPos, function () {
+        recenterSync = false;
         root.classList.remove('nav-syncing');
         if (done) done();
       });
+      recenterSync = true;
+      root.classList.add('nav-syncing');
     } else {
       stop();
       menu.style.height = '';
+      nav.style.height = '';
       nav.style.top = Math.round(closedTop()) + 'px';
       applyRoll(s);
+      if (!window.__deckTween) root.classList.remove('nav-syncing');
     }
   }
 
@@ -330,6 +352,11 @@
   links().forEach(function (a) { obs.observe(a, { attributes: true, attributeFilter: ['class'] }); });
 
   function reset() {
+    var inTween = !!window.__deckTween;
+    // Завершаем открытый flight при смене viewport: его rAF не должен перезаписывать
+    // top уже закрытого меню. Остальной синхронный прокат продолжает __drumSync.
+    if (window.__drumFlight) window.__drumFlight = false;
+    if (flightRaf) { cancelAnimationFrame(flightRaf); flightRaf = 0; }
     stop();
     menu.classList.remove('is-open');
     menu.classList.remove('is-expanded');
@@ -337,10 +364,20 @@
     nav.style.height = '';
     opened = false;
     nav.classList.remove('nav-open');
-    root.classList.remove('nav-syncing');
-    root.classList.remove('deck-skip-work');
-    if (mq.matches) { ensureTrack(); nav.style.transform = 'none'; recenter(false); }
-    else { unwrapTrack(); nav.style.transform = ''; nav.style.top = ''; menu.scrollTop = 0; }
+    if (!inTween) {
+      root.classList.remove('nav-syncing');
+      root.classList.remove('deck-skip-work');
+    }
+    if (mq.matches) {
+      ensureTrack();
+      nav.style.transform = 'none';
+      if (inTween) {
+        // Во время твина ленту на следующем кадре ведёт __drumSync — не сбрасываем её рывком.
+        nav.style.top = Math.round(closedTop()) + 'px';
+      } else {
+        recenter(false);
+      }
+    } else { unwrapTrack(); nav.style.transform = ''; nav.style.top = ''; menu.scrollTop = 0; }
   }
 
   window.addEventListener('resize', reset);
@@ -555,10 +592,19 @@
 
   function goTo(i, lock) {
     if (i < 0 || i >= sections.length) return;
+    // Единая защита от наложения переходов: во время виртуального твина pageYOffset
+    // заморожен, поэтому повторный вызов (например Home/End) иначе мог получить delta=0
+    // и выйти рано со сбросом animating при живом activeTween.
+    if (animating || activeTween) return;
     var target = sections[i].offsetTop;
     var start = window.pageYOffset;
     var delta = target - start;
-    if (Math.abs(delta) < 1) { animating = false; flush(); return; }
+    if (Math.abs(delta) < 1) {
+      if (window.__drumFlight && window.__drumFlightEnd) window.__drumFlightEnd();
+      animating = false;
+      flush();
+      return;
+    }
     if (STEP_DIP) { dipTo(target, flush); return; }
     // в тихом режиме, при reduced-motion, ?step=instant или без WAAPI — мгновенный переход
     if (reduce.matches || STEP_INSTANT || liteMode() || !CAN_ANIMATE) {
@@ -709,7 +755,6 @@
     if (i < 0) return;
     if (i === from) return;
     if (animating) return;
-    animating = true;
     if (window.__drumIsOpen && window.__drumIsOpen()) {
       window.__drumFlightStart(i);
       goTo(i, false);
@@ -765,8 +810,8 @@
     // должны листать дек: после закрытия VPN-оверлея фокус возвращается на vpnExpand, и
     // первая стрелка раньше уходила в нативную прокрутку (переход требовал второго нажатия).
     if ((k === ' ' || k === 'Enter') && t && t.closest && t.closest('button, [role="button"]')) return;
-    if (k === 'Home') { e.preventDefault(); goTo(0); return; }
-    if (k === 'End') { e.preventDefault(); goTo(sections.length - 1); return; }
+    if (k === 'Home') { e.preventDefault(); if (!animating) goTo(0); return; }
+    if (k === 'End') { e.preventDefault(); if (!animating) goTo(sections.length - 1); return; }
     var dir = 0;
     if (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) dir = 1;
     else if (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey)) dir = -1;

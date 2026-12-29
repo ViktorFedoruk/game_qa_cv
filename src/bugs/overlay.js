@@ -2172,6 +2172,8 @@ window.BUGS.overlay = (function () {
       var b = bugs[i];
       particlesAt(b.x, b.y, b.cfg.color);
       if (b.el) b.el.remove();
+      // barsEl лежит отдельно на body (не внутри b.el) — убираем явно.
+      if (b.barsEl) { b.barsEl.remove(); b.barsEl = null; }
     }
     bugs = [];
   }
@@ -2650,6 +2652,7 @@ window.BUGS.overlay = (function () {
   }
 
   function releaseParticle(node) {
+    if (node._relTimer) { clearTimeout(node._relTimer); node._relTimer = 0; }
     if (node.isConnected) node.remove();
     node._busy = false;
   }
@@ -2662,6 +2665,8 @@ window.BUGS.overlay = (function () {
     var sp = spread || 24;
     for (var i = 0; i < n; i++) {
       var p = getParticle();
+      // На случай переиспользования узла гасим прежний таймер освобождения.
+      if (p._relTimer) { clearTimeout(p._relTimer); p._relTimer = 0; }
       p.style.background = color;
       p.style.left = x + 'px';
       p.style.top = y + 'px';
@@ -2680,7 +2685,7 @@ window.BUGS.overlay = (function () {
         p.style.animation = '';
       }
       (function (node) {
-        setTimeout(function () { releaseParticle(node); }, 520);
+        node._relTimer = setTimeout(function () { releaseParticle(node); }, 520);
       })(p);
     }
   }
@@ -2856,12 +2861,11 @@ window.BUGS.overlay = (function () {
     bugs = [];
     halvesCaught = {};
     bossSpawned = false;
-    // освобождаем пул частиц (погасить висящие таймеры не нужно — они уберут
-    // узел по _busy, но чистим сами узлы, чтобы не копить их после выхода)
-    for (var j = 0; j < particlePool.length; j++) {
-      if (particlePool[j].isConnected) particlePool[j].remove();
-      particlePool[j]._busy = false;
-    }
+    // Освобождаем пул частиц вместе с их таймерами: иначе старый таймер после
+    // быстрого перезапуска снимет узел, который уже выдан новой игре.
+    for (var j = 0; j < particlePool.length; j++) releaseParticle(particlePool[j]);
+    if (fxFlashTimer) { clearTimeout(fxFlashTimer); fxFlashTimer = 0; }
+    if (fxFlashEl) { fxFlashEl.remove(); fxFlashEl = null; }
   }
 
   function isActive() { return !!layer; }

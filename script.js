@@ -59,6 +59,7 @@
         setupNavigation();
         setupClock();
         setupDustCanvas();
+        setupAuroraFreeze();
         setupLighting();
         setupDurations();
         setupAvatarOverlay();
@@ -669,6 +670,70 @@
             if (REDUCED) { draw(0, 1); }
             else { lastT = 0; lastDraw = 0; reschedule(); }
         });
+    }
+
+    /* ==================== AURORA LAYER FREEZE (fx-low) ==================== */
+
+    function setupAuroraFreeze() {
+        if (!('MutationObserver' in window) || !document.body) return;
+        // В LayerTree animation-play-state:paused НЕ снимает отдельные слои аврор
+        // (проверено с --enable-gpu: все 3 слоя остаются с draws=true и в твине, и под
+        // непрозрачным игровым столом). Снимаем их через animation:none, заранее записав
+        // текущую matrix в inline transform (визуально позиция не меняется), а при выходе
+        // возвращаем фазу через отрицательный animation-delay (-currentTime). Работает
+        // в микротаске MutationObserver — до отрисовки первого/последнего кадра состояния.
+        let active = false;
+        let frozen = [];
+
+        function shouldFreeze() {
+            if (!root.classList.contains('fx-low')) return false;
+            return root.classList.contains('deck-tween') || document.body.classList.contains('bugs-active');
+        }
+
+        function freeze() {
+            frozen = [];
+            const list = document.querySelectorAll('.bg-scene .aurora');
+            for (let i = 0; i < list.length; i++) {
+                const el = list[i];
+                if (window.getComputedStyle(el).display === 'none') continue;
+                const cs = window.getComputedStyle(el);
+                const anims = el.getAnimations ? el.getAnimations() : [];
+                let t = 0;
+                for (let k = 0; k < anims.length; k++) {
+                    if (anims[k].animationName && anims[k].animationName.indexOf('drift-') === 0) {
+                        t = typeof anims[k].currentTime === 'number' ? anims[k].currentTime : 0;
+                        break;
+                    }
+                }
+                if (cs.transform && cs.transform !== 'none') el.style.transform = cs.transform;
+                el.style.animation = 'none';
+                el.style.willChange = 'auto';
+                frozen.push({ el: el, t: t });
+            }
+        }
+
+        function unfreeze() {
+            for (let i = 0; i < frozen.length; i++) {
+                const f = frozen[i], el = f.el;
+                el.style.transform = '';
+                el.style.animation = '';
+                el.style.animationDelay = -f.t + 'ms';
+                el.style.willChange = '';
+            }
+            frozen = [];
+        }
+
+        function sync() {
+            const next = shouldFreeze();
+            if (next === active) return;
+            active = next;
+            if (active) freeze(); else unfreeze();
+        }
+
+        sync();
+        const mo = new MutationObserver(sync);
+        mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+        mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
 
     /* ==================== LIGHTING: parallax, shimmer, magnetic ==================== */

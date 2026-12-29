@@ -158,7 +158,9 @@ window.BUGS.obstacles = (function () {
   function walkable(x, y, radius) {
     radius = radius || NAV_RADIUS;
     measure();
-    var key = view.w + 'x' + view.h;
+    // Проходимость сетки зависит только от масштаба картинки (ir = radius/view.scale),
+    // а не от размеров окна: при resize ширины при фиксированной высоте поле не меняется.
+    var key = view.scale.toFixed(6);
     if (navCacheKey !== key) { navCache = Object.create(null); navCacheKey = key; }
     var rk = radius.toFixed(2), field = navCache[rk];
     if (!field) { field = buildNav(radius); navCache[rk] = field; }
@@ -183,18 +185,52 @@ window.BUGS.obstacles = (function () {
   // После роста (лечение/деление босса) старый центр может оказаться внутри нового
   // радиуса. Ищем ближайшую свободную точку по расходящимся окружностям и выходим
   // туда коротким сдвигом, а не оставляем центр в предмете до конца волны.
-  function nearestFree(x, y, radius, useNav) {
-    var maxD = Math.max(32, radius * 3);
-    for (var d = 2; d <= maxD; d += 3) {
-      var steps = Math.max(8, Math.ceil(2 * Math.PI * d / 6));
+  // maxSearch (необязательно) ограничивает радиус поиска для мягкого выхода при росте:
+  // сначала ищем ближайшую точку не дальше maxSearch, и только если вокруг стены нет
+  // свободных мест — ищем по всей игровой зоне. Центр кандидата держим внутри экрана.
+  function nearestFree(x, y, radius, useNav, maxSearch) {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var pad = Math.min(radius * 0.5, 24);
+    var minX = pad, maxX = Math.max(minX, vw - pad), minY = pad, maxY = Math.max(minY, vh - pad);
+    var maxD = maxSearch || Math.max(64, radius * 4);
+    for (var d = 2; d <= maxD; d += 2) {
+      var steps = Math.max(12, Math.ceil(2 * Math.PI * d / 5));
       for (var k = 0; k < steps; k++) {
         var a = k * 2 * Math.PI / steps;
         var nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d;
-        if (nx < 0 || ny < 0 || nx > window.innerWidth || ny > window.innerHeight) continue;
+        if (nx < minX || ny < minY || nx > maxX || ny > maxY) continue;
         if (!stepBlocked(nx, ny, radius, useNav)) return { x: nx, y: ny };
       }
     }
-    return null;
+    if (maxSearch) return null;
+    // Редкий fallback: широкий предмет/проход перекрылся при росте — берём ближайшую
+    // свободную точку по сетке экрана, чтобы не оставлять центр внутри мебели.
+    var best = null, bestD2 = Infinity;
+    for (var gy = minY; gy <= maxY; gy += 28) {
+      for (var gx = minX; gx <= maxX; gx += 28) {
+        if (stepBlocked(gx, gy, radius, useNav)) continue;
+        var ddx = gx - x, ddy = gy - y, dd2 = ddx * ddx + ddy * ddy;
+        if (dd2 < bestD2) { bestD2 = dd2; best = { x: gx, y: gy }; }
+      }
+    }
+    return best;
+  }
+
+  // Один шаг (не дальше maxStep) в сторону цели free с уменьшением расстояния до неё
+  // и без входа в мебель: жук скользит вдоль стен кармана вместо телепорта через них.
+  function stepTowardFree(x, y, tx, ty, radius, useNav, maxStep) {
+    var best = null, bestD2 = (tx - x) * (tx - x) + (ty - y) * (ty - y);
+    for (var r = 4; r <= maxStep; r += 3) {
+      for (var k = 0; k < 16; k++) {
+        var a = k * Math.PI / 8;
+        var nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
+        if (nx < 0 || ny < 0 || nx > window.innerWidth || ny > window.innerHeight) continue;
+        var ndx = tx - nx, ndy = ty - ny, nd2 = ndx * ndx + ndy * ndy;
+        if (nd2 >= bestD2 - 0.5) continue;
+        if (!stepBlocked(nx, ny, radius, useNav)) { bestD2 = nd2; best = { x: nx, y: ny }; }
+      }
+    }
+    return best;
   }
 
   // Если шаг завёл центр жука в препятствие — притормаживаем и скользим по краю.
@@ -209,9 +245,14 @@ window.BUGS.obstacles = (function () {
     // Предыдущая точка тоже в коллизии — это не шаг, а рост радиуса или телепорт.
     // Ищем ближайшую свободную позицию; маршрут сбрасываем, чтобы не тянул обратно.
     if (hits(prevX, prevY, radius)) {
-      var free = nearestFree(bug.x, bug.y, radius, useNav);
+      // Рост радиуса (лечение/волна босса): сначала ищем точку совсем рядом, чтобы
+      // жук выходил из предмета мягко за несколько кадров, а не прыгал на ~100 px.
+      var free = nearestFree(bug.x, bug.y, radius, useNav, 16) || nearestFree(bug.x, bug.y, radius, useNav);
       if (free) {
-        bug.x = free.x; bug.y = free.y; bug.vx = 0; bug.vy = 0;
+        var target = Math.hypot(free.x - bug.x, free.y - bug.y) <= 16
+          ? free
+          : (stepTowardFree(bug.x, bug.y, free.x, free.y, radius, useNav, 16) || free);
+        bug.x = target.x; bug.y = target.y; bug.vx = 0; bug.vy = 0;
         bug.route = null; bug.routeI = 0;
         return true;
       }

@@ -46,13 +46,13 @@ html.fx-low .nav-menu{ -webkit-mask-image:none !important; mask-image:none !impo
 html.fx-low .nav-track{ will-change:auto !important; }
 /* на время пролёта трек всё же двигается — только там ему и нужен слой */
 html.fx-low.nav-syncing .nav-track{ will-change:transform !important; }
-/* На время перехода слабый профиль замораживает фон: авроры не дрейфуют, пыль не рисует
-   (см. script.js). Без этого слайд на Intel HD 630 всё ещё терял 3 кадра из 60:
-   фон и переход делили один GPU. После возврата класса анимация продолжается с того же места. */
+/* На время перехода слабый профиль замораживает фон: авроры не дрейфуют, пыль не рисует.
+   CSS paused — fallback; script.js (setupAuroraFreeze) дополнительно ставит animation:none
+   с сохранённой матрицей: замер LayerTree показал, что paused оставляет 3 слоя аврор живыми,
+   а animation:none снимает их совсем. После выхода фаза продолжается с того же места. */
 html.fx-low.deck-tween .aurora{ animation-play-state:paused; }
-/* Во время пасхалки игровой стол (.bug-layer) полностью закрывает фон непрозрачной картинкой.
-   В fx-low на это время ставим дрейф аврор на паузу — их отдельные слои с will-change
-   перестают инвалидировать композитор каждый кадр. После выхода дрейф продолжается. */
+/* Во время пасхалки игровой стол (.bug-layer) закрывает фон непрозрачной картинкой:
+   setupAuroraFreeze в script.js снимает отдельные слои аврор до выхода из игры. */
 html.fx-low body.bugs-active .aurora{ animation-play-state:paused; }
 /* В fx-low вместо живого inline-iframe в #work показан статичный постер (как на мобиле):
    убирает 60 перерисовок SVG/с и первую загрузку iframe при прибытии на #work.
