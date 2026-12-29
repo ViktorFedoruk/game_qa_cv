@@ -3932,9 +3932,10 @@ html.fx-low .nav-menu.is-open .nav-link i{
   #why .advantage-card::before{ content:none; }
   #why .advantage-card h3{ font-family:Jost, sans-serif; font-size:9.5pt; font-weight:500; line-height:1.25; margin:0 0 1.5pt; color:#111 !important; }
   #why .advantage-card p{ font-size:8.2pt; line-height:1.4; color:#333 !important; margin:0; max-width:none; }
-  /* Опыт: убираем старый inset 10px 12px и двойную линию под заголовком секции */
-  .experience-card.timeline-card{ padding:4pt 0 7pt; }
-  .experience-card.timeline-card:first-child{ border-top:0; padding-top:0; }
+  /* Опыт: убираем старый inset 10px 12px и двойную линию под заголовком секции
+     (первый ребёнок контейнера — скрытый .timeline-laser-line, поэтому :first-child не работает) */
+  .experience-card.timeline-card{ padding:2pt 0 8pt; border-top:0; }
+  .experience-card.timeline-card ~ .experience-card.timeline-card{ border-top:.5pt solid #d5d5d5; }
 }
 
 /* ===== CV v2: SELECTED WORK + SKILLS AREAS (PRINT) ===== */
