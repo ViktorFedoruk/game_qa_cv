@@ -62,6 +62,8 @@
         setupAuroraFreeze();
         setupLighting();
         setupDurations();
+        // Пересчитываем стаж непосредственно перед печатью: вкладка могла быть открыта давно
+        window.addEventListener('beforeprint', setupDurations);
         setupAvatarOverlay();
         setupVpnOverlay();
         setupMobileAutoHide();
@@ -1359,22 +1361,25 @@
     }
 })();
 
-// Колонтитул браузера при печати: дата и нумерация остаются, а дублирующий заголовок убираем
+// Печать: чистое имя PDF и заголовок документа, после печати возвращаем актуальный title страницы
 (function printTitleGuard() {
-    var originalTitle = document.title;
-    window.addEventListener('beforeprint', function () { document.title = ' '; });
-    window.addEventListener('afterprint', function () { document.title = originalTitle; });
+    var savedTitle = '';
+    window.addEventListener('beforeprint', function () {
+        savedTitle = document.title;
+        document.title = document.documentElement.lang === 'en' ? 'Viktor_Fedoruk_QA_CV_EN' : 'Viktor_Fedoruk_QA_CV_RU';
+    });
+    window.addEventListener('afterprint', function () { document.title = savedTitle; });
 })();
 
-// Печать: дата в верхнем колонтитуле (CSS @page margin box), без URL и без дубля заголовка
+// Печать: месяц и год в верхнем колонтитуле (CSS @page margin box), без URL и времени суток
 (function printStamp() {
     var root = document.documentElement;
-    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    var MONTHS_RU = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     function stamp() {
         var d = new Date();
-        var text = pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() +
-                   '  ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-        root.style.setProperty('--print-date', '"' + text + '"');
+        var months = document.documentElement.lang === 'en' ? MONTHS_EN : MONTHS_RU;
+        root.style.setProperty('--print-date', '"' + months[d.getMonth()] + ' ' + d.getFullYear() + '"');
     }
     window.addEventListener('beforeprint', stamp);
     window.addEventListener('afterprint', function () { root.style.removeProperty('--print-date'); });

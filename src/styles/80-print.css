@@ -68,7 +68,7 @@
 /* ============ PDF / ПЕЧАТЬ: под текущий UI ============ */
   @page{
     size:A4;
-    margin:14mm 15mm;
+    margin:15mm 20mm;
     @top-left{
       content: var(--print-date, "");
       font-family: ui-monospace, monospace; font-size:7pt; letter-spacing:.08em; color:#9a9a9a;
@@ -80,11 +80,12 @@
       vertical-align:top; padding-top:2mm;
     }
   }
-  html{scroll-snap-type:none;}
+  /* color-scheme:light обязателен: при meta color-scheme=dark Chrome заливает всё поле листа #121212 */
+  html{scroll-snap-type:none; background:#fff !important; color-scheme:light !important;}
   html, body{ background:#fff !important; color:#111 !important; }.site-header, .main-nav, .language-switcher, .bg-scene, .skip-link,
   .avatar-overlay, #dustCanvas,
   .hero-badge, .hero-actions, .avatar-container, .hero-stats,
-  .main-footer, #why, #contact, .availability-card, .contact-cards,
+  .main-footer, #contact, .availability-card, .contact-cards,
   .bug-trigger, .bug-toasts, .bug-popup, .bug-hud-bottom, .bug-layer,
   .copy-btn, .edu-icon, .overlay-frame, .main-nav *, .m-slit *{ display:none !important; }
   *{ background: transparent !important;
@@ -127,8 +128,9 @@
   .hero-subtitle{ font-size:10.5pt; color:#333 !important; margin:0 0 4pt; }
   .hero-description{ font-size:8.8pt; line-height:1.45; color:#333 !important; max-width:66ch; margin:0 0 5pt; }
   .hero-contacts{ font-family:ui-monospace, monospace; font-size:7.4pt; letter-spacing:.03em; color:#555 !important; margin:0; }
-  .hero-contacts span::after{ content:'   ·   '; color:#c0c0c0; }
-  .hero-contacts span:last-child::after{ content:''; }
+  .hero-contacts a{ color:#555 !important; text-decoration:none !important; }
+  .hero-contacts > *::after, .hero-contacts > a[href^="http"]::after{ content:'   ·   '; color:#c0c0c0; }
+  .hero-contacts > *:last-child::after{ content:''; }
   /* выравнивание шапки по левому краю, как на сайте */
   #hero, #hero .hero-card, #hero .hero-grid, #hero .hero-info, .hero-title, .hero-subtitle, .hero-description, .hero-contacts{ text-align:left; }
 
@@ -263,6 +265,20 @@
     background:#111; -webkit-print-color-adjust:exact; print-color-adjust:exact;
   }
   .mtr-inner{ transform:none !important; opacity:1 !important; filter:none !important; }
+  /* стр.1: шапка + опыт + игровые проекты; стр.2: навыки + личные проекты + образование */
+  #skills{ break-before:page; page-break-before:always; }
+  .education-card .edu-year{ white-space:nowrap; }
+  .education-card:nth-child(2) .edu-year{ font-size:8pt !important; white-space:nowrap; }
+  /* Обо мне: компактная сетка 2x2 под шапкой на первой странице */
+  .landing-section{ margin-bottom:4pt; }
+  #why .advantages-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:0; gap:5pt 8mm; }
+  #why .advantage-card{ padding:0; border:0; break-inside:avoid; }
+  #why .advantage-card::before{ content:none; }
+  #why .advantage-card h3{ font-family:Jost, sans-serif; font-size:9.5pt; font-weight:500; line-height:1.25; margin:0 0 1.5pt; color:#111 !important; }
+  #why .advantage-card p{ font-size:8.2pt; line-height:1.4; color:#333 !important; margin:0; max-width:none; }
+  /* Опыт: убираем старый inset 10px 12px и двойную линию под заголовком секции */
+  .experience-card.timeline-card{ padding:4pt 0 7pt; }
+  .experience-card.timeline-card:first-child{ border-top:0; padding-top:0; }
 }
 
 /* ===== CV v2: SELECTED WORK + SKILLS AREAS (PRINT) ===== */
