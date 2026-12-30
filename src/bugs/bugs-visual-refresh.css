@@ -1614,25 +1614,17 @@ html .bug-trigger.bug-trigger-sprite .bug-trig-spr { display: none; }
     animation: none;
 }
 .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f4 { opacity: 1; }
-.bug-trigger.bug-trigger-sprite.is-landing .bug-trig-f3,
-.bug-trigger.bug-trigger-sprite.is-squatting .bug-trig-f3 { opacity: 1; }
-.bug-trigger.bug-trigger-sprite.trig-walk:not(.is-squatting) .bug-trig-f1 { opacity: 1; }
+.bug-trigger.bug-trigger-sprite.is-landing .bug-trig-f3 { opacity: 1; }
+/* В приседании и в статичном фолбэке ходьбы — симметричная опорная поза f2;
+   при ходьбе кадр выбирает JS по фазе фактического пути (последовательность 1-2-3-2) */
+.bug-trigger.bug-trigger-sprite.is-squatting .bug-trig-f2,
+.bug-trigger.bug-trigger-sprite.trig-walk:not(.is-squatting) .bug-trig-f2 { opacity: 1; }
 
 @keyframes bug-trig-flap {
     0% { opacity: 1; }
     24.9% { opacity: 1; }
     25% { opacity: 0; }
     100% { opacity: 0; }
-}
-@keyframes bug-trig-walk-a {
-    0% { opacity: 1; }
-    50% { opacity: 0; }
-    100% { opacity: 0; }
-}
-@keyframes bug-trig-walk-b {
-    0% { opacity: 0; }
-    50% { opacity: 1; }
-    100% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1646,13 +1638,6 @@ html .bug-trigger.bug-trigger-sprite .bug-trig-spr { display: none; }
     html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f5 { animation-delay: -.135s; }
     html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f6 { animation-delay: -.09s; }
     html:not(.perf-lite):not(.fx-low) .bug-trigger.bug-trigger-sprite.trig-fly .bug-trig-f7 { animation-delay: -.045s; }
-
-    .bug-trigger.bug-trigger-sprite.trig-walk:not(.is-squatting) .bug-trig-f1 {
-        animation: bug-trig-walk-a .24s steps(1, end) infinite;
-    }
-    .bug-trigger.bug-trigger-sprite.trig-walk:not(.is-squatting) .bug-trig-f2 {
-        animation: bug-trig-walk-b .24s steps(1, end) infinite;
-    }
 }
 @media (prefers-reduced-motion: reduce) {
     .bug-trigger.bug-trigger-sprite .bug-trig-f,

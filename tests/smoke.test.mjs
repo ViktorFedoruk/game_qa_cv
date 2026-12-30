@@ -1741,7 +1741,7 @@ test('smoke: 3D-спрайты жуков — атлас, строка bossClone
   assert.equal(page.consoleErrors.length, errBefore, 'console.error: ' + page.consoleErrors.slice(errBefore).join('; '));
 });
 
-test('smoke: триггер — янтарный спрайт, прилёт из-за экрана, посадка, ходьба по ребру и клик в полёте', async () => {
+test('smoke: триггер — янтарный спрайт, прилёт из-за экрана, посадка, ходьба по превью и клик в полёте', async () => {
   const exBefore = page.exceptions.length;
   const errBefore = page.consoleErrors.length;
 
@@ -1776,7 +1776,7 @@ test('smoke: триггер — янтарный спрайт, прилёт из
     };
   })())`);
   assert.equal(trigMeta.count, 8, 'у триггера 8 кадров спрайта');
-  assert.ok(Math.abs(parseFloat(trigMeta.bgSize) - 59.43 * 8) < 1, 'background-size триггера на 8 колонок: ' + trigMeta.bgSize);
+  assert.ok(Math.abs(parseFloat(trigMeta.bgSize) - 73.14 * 8) < 1, 'background-size триггера на 8 колонок: ' + trigMeta.bgSize);
   assert.equal(trigMeta.bgOk, true, 'слои триггера используют bugs-trigger-beetle.webp');
   assert.equal(trigMeta.filter, 'none', 'у триггера filter: none');
   assert.equal(trigMeta.legsHidden, true, 'старые CSS-лапки/тело триггера скрыты при готовом спрайте');
@@ -1784,24 +1784,47 @@ test('smoke: триггер — янтарный спрайт, прилёт из
   assert.ok(trigMeta.flapAnims.every((a) => a !== 'none'), 'колонки 4..7 анимируются в полёте');
 
   await waitFor(async () => page.ev('!!document.querySelector(".bug-trigger.show.trig-walk:not(.trig-fly):not(.is-landing)")'), { timeout: 5000, message: 'trigger lands and walks' });
-  await sleep(250);
+  await sleep(150);
 
-  const walk = await page.evj(`JSON.stringify((function(){
-    var t = document.querySelector('.bug-trigger');
-    var cs = getComputedStyle(t).transform;
-    var m = cs.match(/matrix\\(([^)]+)\\)/);
-    var parts = m ? m[1].split(',').map(parseFloat) : null;
-    var r = t.querySelector('.bug-trig-rot');
-    var rm = getComputedStyle(r).transform.match(/matrix\\(([^)]+)\\)/);
-    var deg = rm ? Math.atan2(parseFloat(rm[1].split(',')[1]), parseFloat(rm[1].split(',')[0])) * 180 / Math.PI : 0;
+  const walkSample = `(function(){
+    var t = document.querySelector('.bug-trigger'), c = document.getElementById('siteCard');
+    var br = c.querySelector('.case-banner').getBoundingClientRect(), tr = t.getBoundingClientRect();
     var f = Array.from(t.querySelectorAll('.bug-trig-f'));
     var on = f.map(function(x, i){ return parseFloat(getComputedStyle(x).opacity) > 0.5 ? i : -1; }).filter(function(i){ return i >= 0; });
-    return { tx: parts && parts[4], ty: parts && parts[5], deg: deg, on: on, walkAnim: getComputedStyle(f[1]).animationName };
-  })())`);
-  assert.ok(Math.abs(walk.ty - (-14)) < 2, 'после посадки триггер на верхнем ребре (ty=' + walk.ty + ')');
-  assert.ok(Math.abs(Math.abs(walk.deg) - 90) < 15, 'корпус развёрнут по курсу ходьбы (±90°, получено ' + walk.deg + ')');
-  assert.ok(walk.on.length === 1 && (walk.on[0] === 1 || walk.on[0] === 2 || walk.on[0] === 3), 'при ходьбе/приседе виден ровно один ожидаемый кадр: ' + walk.on.join(','));
-  assert.notEqual(walk.walkAnim, undefined);
+    var exp = document.querySelector('#siteCard .site-expand');
+    var wl = c.querySelector('.site-trig-waves');
+    var circ = wl ? wl.querySelector('circle') : null;
+    var ccs = circ ? getComputedStyle(circ) : null;
+    return { x: tr.left - br.left, y: tr.top - br.top, cw: br.width, ch: br.height, tw: tr.width, th: tr.height,
+      on: on, walkAnim: getComputedStyle(f[1]).animationName,
+      waves: wl ? wl.querySelectorAll('i').length : 0,
+      wavesInBanner: !!(wl && wl.parentElement === c.querySelector('.case-banner') && getComputedStyle(c.querySelector('.case-banner')).overflow === 'hidden'),
+      waveStrokeW: ccs ? ccs.strokeWidth : '', waveVecEff: ccs ? ccs.vectorEffect : '',
+      expandVisible: !!(exp && getComputedStyle(exp).visibility === 'visible' && parseFloat(getComputedStyle(exp).opacity) > 0.5) };
+  })()`;
+  const walk0 = JSON.parse(await page.ev('JSON.stringify(' + walkSample + ')'));
+  await sleep(650);
+  const walk1 = JSON.parse(await page.ev('JSON.stringify(' + walkSample + ')'));
+  assert.ok(walk0.x >= -16 && walk0.x <= walk0.cw - walk0.tw + 16, 'триггер в пределах превью/его кромки по X (' + walk0.x + ')');
+  assert.ok(walk0.y >= -16 && walk0.y <= walk0.ch - walk0.th + 16, 'триггер в пределах превью/его кромки по Y (' + walk0.y + ')');
+  const moved = Math.hypot(walk1.x - walk0.x, walk1.y - walk0.y);
+  assert.ok(moved > 10, 'триггер ходит по превью (сдвиг за 650 мс: ' + moved.toFixed(1) + ' px)');
+  assert.equal(walk0.waves, 3, 'у триггера 3 волновых кольца для приседания');
+  assert.equal(walk0.wavesInBanner, true, 'слой волн внутри .case-banner с overflow:hidden — волна не выходит за превью');
+  assert.equal(walk0.waveStrokeW, '1.5px', 'тонкая обводка волны 1.5px: ' + walk0.waveStrokeW);
+  assert.equal(walk0.waveVecEff, 'non-scaling-stroke', 'волна не утолщается при scale: ' + walk0.waveVecEff);
+  assert.equal(walk0.expandVisible, true, 'иконка ⤢ видна в карточке, пока триггер показан');
+  assert.equal(walk0.walkAnim, 'none', 'ходьба кадров идёт от фазы пути в JS, без CSS-таймера');
+
+  // Фаза походки от пути: за полтора цикла перебираются все три кадра ходьбы (1, 2, 3), включая зеркальный мах
+  const colsSeen = new Set();
+  for (let s = 0; s < 20; s++) {
+    const sm = JSON.parse(await page.ev('JSON.stringify(' + walkSample + ')'));
+    assert.ok(sm.on.length === 1 && (sm.on[0] === 1 || sm.on[0] === 2 || sm.on[0] === 3), 'при ходьбе виден ровно один кадр из 1..3: ' + sm.on.join(','));
+    colsSeen.add(sm.on[0]);
+    await sleep(65);
+  }
+  assert.equal(colsSeen.size, 3, 'походка перебирает все 3 кадра 1/2/3 по фазе пути, видели: ' + Array.from(colsSeen).join(','));
 
   assert.equal(page.exceptions.length, exBefore, 'исключения: ' + page.exceptions.slice(exBefore).join('; '));
   assert.equal(page.consoleErrors.length, errBefore, 'console.error: ' + page.consoleErrors.slice(errBefore).join('; '));
