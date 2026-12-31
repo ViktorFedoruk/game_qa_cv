@@ -1,12 +1,20 @@
-// Локальный статический сервер без зависимостей: node scripts/serve.mjs [порт]
+// Локальный статический сервер без зависимостей: node scripts/serve.mjs [порт] [--port N] [--host H]
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const port = Number(process.argv[2]) || 8765;
-const host = process.env.HOST || '127.0.0.1';
+const args = process.argv.slice(2);
+const opt = (name) => {
+  const i = args.indexOf(name);
+  if (i >= 0 && args[i + 1] && !args[i + 1].startsWith('-')) return args[i + 1];
+  const eq = args.find((a) => a.startsWith(name + '='));
+  return eq ? eq.slice(name.length + 1) : undefined;
+};
+const positionalPort = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '--port' && args[i - 1] !== '--host');
+const port = Number(opt('--port') || positionalPort) || 8765;
+const host = opt('--host') || process.env.HOST || '127.0.0.1';
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8',

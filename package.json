@@ -11,6 +11,7 @@
     "check:critical": "node scripts/build-critical.mjs --check",
     "build:critical:check": "node scripts/build-critical.mjs --check",
     "build:all": "node scripts/build-css.mjs && node scripts/build-critical.mjs --apply",
+    "dev": "node scripts/serve.mjs",
     "serve": "node scripts/serve.mjs",
     "test:static": "node --test tests/static.test.mjs tests/build-scripts.test.mjs",
     "test:smoke": "node --test --test-concurrency=1 tests/smoke.test.mjs",
